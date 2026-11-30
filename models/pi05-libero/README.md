@@ -50,12 +50,14 @@ Use `--url http://localhost:<port>` if you ran the server on another local port.
 
 Use a Reactor account with Serve, remote builds, and B200 capacity. In
 `reactor.yaml`, set `model.name` to `your-org/pi05-libero` using your account's
-slug. The command uploads the prepared weight set, builds the image, and waits
-for rollout.
+slug. Choose a region with B200 capacity for your account. The deploy command
+uploads the prepared weight set, builds the image, and waits for rollout.
 
 ```sh
 reactor auth login
-reactor deploy production --gpu NVIDIA_B200x1 --desired 1 --weights ./weights
+reactor project create your-org/pi05-libero --exists-ok
+reactor deploy production --gpu NVIDIA_B200x1 --desired 1 \
+  --require-regions us-east --weights ./weights
 ```
 
 Set `REACTOR_API_KEY` in the shell, then substitute your account's slug:
