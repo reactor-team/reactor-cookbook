@@ -12,6 +12,10 @@ from pi05_libero_assets import Pi05LiberoAssets
 from pi05_libero_model import Pi05LiberoInput
 from pi05_libero_wire import receive, send
 
+# The first OpenPI inference JIT-compiles for the GPU and can take minutes.
+FIRST_INFERENCE_TIMEOUT_SECONDS = 600
+INFERENCE_TIMEOUT_SECONDS = 120
+
 
 class Pi05LiberoBackend:
     def __init__(self, assets: Pi05LiberoAssets) -> None:
@@ -35,7 +39,7 @@ class Pi05LiberoBackend:
             self._channel.settimeout(300)
             if receive(self._channel) != b"ready":
                 raise RuntimeError("Unexpected OpenPI worker startup response.")
-            self._channel.settimeout(120)
+            self._channel.settimeout(FIRST_INFERENCE_TIMEOUT_SECONDS)
         except BaseException:
             self.close()
             raise
@@ -55,6 +59,7 @@ class Pi05LiberoBackend:
             actions = np.load(BytesIO(receive(self._channel)), allow_pickle=False)
             if actions.shape != (10, 7) or not np.isfinite(actions).all():
                 raise ValueError("OpenPI returned an invalid LIBERO action chunk.")
+            self._channel.settimeout(INFERENCE_TIMEOUT_SECONDS)
         except Exception:
             self.close()
             raise

@@ -65,8 +65,8 @@ uv run client/smoke.py --model your-org/pi05-libero
 ```
 
 Both smoke runs should print `action_prediction: (10, 7)` and the first row
-of floating-point actions. The first inference can take longer while JAX
-compiles. You can increase the client's `--timeout` if needed.
+of floating-point actions. On a fresh instance, JAX compiles on the first
+request. The smoke client allows up to 600 seconds for that call.
 
 ## Observation and action contract
 

@@ -9,7 +9,7 @@ from reactor_runtime import ApplicationError, StepOutcome
 from pi05_libero import Pi05Libero
 from pi05_libero_model import Pi05LiberoInput, Pi05LiberoResult
 from pi05_libero_types import Pi05LiberoState
-from upstream_backend import Pi05LiberoBackend
+from upstream_backend import INFERENCE_TIMEOUT_SECONDS, Pi05LiberoBackend
 
 
 class Camera:
@@ -89,7 +89,8 @@ async def test_model_error_sends_no_action():
 
 def test_backend_preserves_observation_and_checks_response(monkeypatch):
     backend = Pi05LiberoBackend.__new__(Pi05LiberoBackend)
-    backend._channel = None
+    timeouts = []
+    backend._channel = SimpleNamespace(settimeout=timeouts.append)
     actions = np.zeros((10, 7), dtype=np.float32)
 
     def check_sent(_channel, payload):
@@ -111,6 +112,7 @@ def test_backend_preserves_observation_and_checks_response(monkeypatch):
     image = np.ones((224, 224, 3), dtype=np.uint8)
     input = Pi05LiberoInput("pick up the block", np.zeros(8), image, 2 * image)
     np.testing.assert_array_equal(backend.generate(input), actions)
+    assert timeouts == [INFERENCE_TIMEOUT_SECONDS]
     actions[0, 0] = np.nan
     with pytest.raises(ValueError, match="invalid LIBERO action chunk"):
         backend.generate(input)

@@ -67,7 +67,7 @@ async def main() -> None:
     parser.add_argument(
         "--url", help="Override the local runtime URL or the hosted API URL"
     )
-    parser.add_argument("--timeout", type=float, default=180, help="Timeout in seconds")
+    parser.add_argument("--timeout", type=float, default=600, help="Timeout in seconds")
     args = parser.parse_args()
 
     local = args.model is None
