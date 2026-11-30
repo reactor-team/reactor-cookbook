@@ -3,7 +3,7 @@ $schema: reactor/v2
 
 model:
   name: evoke-post-distillation
-  version: v0.3.0
+  version: v0.3.1
   description: |
     Explore an autoregressive world through text, media, and six-axis camera motion.
   resources:
@@ -60,6 +60,8 @@ build:
     # CUDA 12.8, then EVOKE's stack. diffusers 0.39 is the first stable release
     # with EVOKE's inference API, OpenCV 4.11 supports NumPy 1.26, and
     # flash-attn-4 is the varlen attention backend that JIT-compiles per GPU.
+    # Pin both CUTLASS prereleases required by this FlashAttention release so uv
+    # can resolve them with its default prerelease policy.
     - >-
       export UV_CACHE_DIR=/tmp/evoke-uv UV_PYTHON_INSTALL_DIR=/opt/evoke-python
       && uv venv --python 3.10 /opt/Evoke/.reactor-venv
@@ -72,7 +74,8 @@ build:
       safetensors==0.8.0 huggingface-hub==1.15.0 numpy==1.26.4 einops==0.8.1
       omegaconf==2.3.0 opencv-python-headless==4.11.0.86 pillow==12.1.1
       imageio==2.37.2 imageio-ffmpeg==0.6.0 video-reader-rs==0.4.1 ftfy==6.3.1
-      flash-attn-4==4.0.0b26 regex==2026.1.15 sentencepiece==0.2.1
+      flash-attn-4==4.0.0b26 nvidia-cutlass-dsl==4.6.0.dev0
+      nvidia-cutlass-dsl-libs-base==4.6.0.dev0 regex==2026.1.15 sentencepiece==0.2.1
       packaging==25.0 pyyaml==6.0.3 scipy==1.15.3 pandas==2.3.3 tqdm==4.67.1
       requests==2.32.5 evo==1.36.5 addict==2.4.0 ninja==1.13.0 psutil==7.0.0
       'setuptools>=77' 'wheel>=0.45'
