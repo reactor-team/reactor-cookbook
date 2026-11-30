@@ -39,20 +39,17 @@ python prepare_weights.py --output ./weights
 ```
 
 `reactor.yaml` sets `runtime.weights_path: ./weights` and `HF_HUB_OFFLINE`, so a
-missing file stops startup with an error that names this command. Deploy the same
-folder with `reactor deploy production --weights ./weights`. Build from the adapter
-directory (`models/streamrender-h3/` in Cookbook):
+missing file stops startup with an error that names this command. Build locally
+from the adapter directory (`models/streamrender-h3/` in Cookbook).
 
 ```sh
 reactor build --no-dockerfile
 ```
 
-The image needs **2 GB of container shared memory** for the distributed semantic
-and video buffers. Configure `/dev/shm` in your deployment before launching it.
-The locally tested CLI does not expose that setting; Docker's default 64 MB
-causes the first semantic batch to fail. Launch the built image with Docker's
-`--shm-size=2g`, your weights mounted at the configured path, and your allocated
-GPUs. For the default four-GPU image, a local launch is:
+Allocate **2 GB of container shared memory** for the distributed semantic
+and video buffers. Docker's default 64 MB can fail on the first semantic batch.
+The current CLI provides `reactor run --shm-size 2g`. Use the validated four-GPU Docker
+command below.
 
 ```sh
 docker run --rm --gpus '"device=0,1,2,3"' --shm-size=2g \
@@ -70,8 +67,26 @@ a worker lifetime, but a new worker's temporary path can change its output.
 
 Use the image name printed by `reactor build` if it differs. The manifest sets
 `STREAMRENDER_GPUS=4`; add `-e STREAMRENDER_GPUS=8` and expose eight GPUs for that layout.
-Plain `reactor run` with its default shared memory remains an unvalidated launch
-path for this model. Wait for the Runtime `/health` endpoint to report `available`.
+Wait for the Runtime `/health` endpoint to report `available`.
+
+For [Reactor Serve](../README.md#deploy-on-reactor-serve), pick a region with four
+B200 GPUs and use the same weights folder. Serve sets container shared memory.
+
+```sh
+reactor deploy production --desired 1 --gpu NVIDIA_B200x4 --require-regions "$REGION" \
+  --weights ./weights
+```
+
+For a short Sandbox test on four RTX PRO 6000 GPUs, keep the text encoder sharded
+in GPU memory to reduce host memory during checkpoint loading.
+
+```sh
+reactor deploy staging --desired 1 --gpu NVIDIA_RTX6000_PROx4 --require-regions "$REGION" \
+  --weights ./weights --var STREAMRENDER_TEXT_ENCODER_CPU_OFFLOAD=0
+```
+
+The native FSDP layout and tensor dtypes are preserved. The text encoder adds
+about 12.3 GiB of resident weights per GPU in this configuration.
 
 ## Prepare the optional official examples
 

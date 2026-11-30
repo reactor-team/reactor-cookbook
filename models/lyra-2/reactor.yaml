@@ -1,7 +1,7 @@
 $schema: reactor/v2
 model:
   name: lyra-2-dmd
-  version: v0.4.0
+  version: v0.4.1
   description: Autoregressively explore an image-conditioned Lyra 2.0 video world one native 80-frame chunk at a time.
   resources:
     gpu: {type: NVIDIA_B200, count: 1}
@@ -43,6 +43,9 @@ build:
     TORCH_CUDA_ARCH_LIST: "10.0a"
     MAX_JOBS: "32"
   runtime_env:
+    # PyTorch DCP converts checkpoint slices on the CPU during loading.
+    OMP_NUM_THREADS: "4"
+    MKL_NUM_THREADS: "4"
     HF_HUB_OFFLINE: "1"
     NVTE_FUSED_ATTN: "0"
     NVTE_FLASH_ATTN: "1"

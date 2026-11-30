@@ -10,10 +10,38 @@ from __future__ import annotations
 import sys
 from contextlib import chdir
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
 from sgf_plus_model import RolloutComplete, Settings
+
+
+def _load_text_encoder(weights: Path):
+    import torch
+    from utils.wan_wrapper import WanTextEncoder
+    from wan.modules.t5 import umt5_xxl
+    from wan.modules.tokenizers import HuggingfaceTokenizer
+
+    class MappedWanTextEncoder(WanTextEncoder):
+        def __init__(self) -> None:
+            # The pinned checkpoint is already BF16, the final inference dtype.
+            # Attach its mapped storage without materializing an FP32 CPU model.
+            torch.nn.Module.__init__(self)
+            self.text_encoder = umt5_xxl(encoder_only=True, device="meta")
+            checkpoint = torch.load(
+                weights / "models_t5_umt5-xxl-enc-bf16.pth",
+                map_location="cpu",
+                weights_only=True,
+                mmap=True,
+            )
+            self.text_encoder.load_state_dict(checkpoint, strict=True, assign=True)
+            self.text_encoder.eval().requires_grad_(False)
+            self.tokenizer = HuggingfaceTokenizer(
+                name=str(weights / "google/umt5-xxl"), seq_len=512, clean="whitespace"
+            )
+
+    return MappedWanTextEncoder()
 
 
 @dataclass
@@ -56,18 +84,23 @@ class SGFBackend:
             raise ValueError(
                 "output_latents must contain at least two complete native blocks"
             )
+        text_encoder = _load_text_encoder(settings.weights / "wan_models/Wan2.1-T2V-1.3B")
         with chdir(settings.weights):
-            self.pipeline = CausalInferencePipeline(config, device=device)
+            self.pipeline = CausalInferencePipeline(
+                config, device=device, text_encoder=text_encoder
+            )
         checkpoint = torch.load(
             settings.weights / "hf_weights/chunkwise/model.pt",
             map_location="cpu",
             weights_only=True,
+            mmap=True,
         )["generator_ema"]
         checkpoint = {
             key.replace("model._fsdp_wrapped_module.", "model.", 1): value
             for key, value in checkpoint.items()
         }
         self.pipeline.generator.load_state_dict(checkpoint, strict=True)
+        del checkpoint
         self.pipeline.to(dtype=torch.bfloat16, device=device).eval().requires_grad_(
             False
         )

@@ -14,7 +14,6 @@ import numpy as np
 import torch
 from omegaconf import OmegaConf
 from PIL import Image
-from safetensors.torch import load_file
 
 if TYPE_CHECKING:
     from dreamx_camera import CameraChunk
@@ -141,46 +140,36 @@ class DreamXBackend:
         pipeline_class = self._upstream_module(
             "pipeline.pipeline_causal_camera"
         ).CausalCameraInferencePipeline
+        from dreamx_loader import DreamXTextEncoder, load_generator
+
         upstream_config = OmegaConf.load(self._config.upstream_config)
         default_config = OmegaConf.load(
             self._config.upstream_config.with_name("default_config.yaml")
         )
         upstream_config = OmegaConf.merge(default_config, upstream_config)
+        logger.info("Loading DreamX generator from %s", self._config.dreamx.path)
+        generator = load_generator(
+            self._config.dreamx.path,
+            self._dtype,
+            **upstream_config.model_kwargs,
+            is_causal=True,
+            num_output_frames=_LATENT_FRAMES_PER_CHUNK,
+            model_config_path=str(self._config.transformer_config),
+        ).to(device=self._device)
+        logger.info("Loading DreamX text encoder")
+        text_encoder = DreamXTextEncoder(
+            self._config.wan.path / "models_t5_umt5-xxl-enc-bf16.pth",
+            self._config.wan.path / "google/umt5-xxl",
+            self._dtype,
+        ).to(device=self._device)
 
         pipeline = pipeline_class(
             upstream_config,
             device=self._device,
-            num_output_frames=_LATENT_FRAMES_PER_CHUNK,
-            model_config_path=str(self._config.transformer_config),
-            text_encoder_path=str(
-                self._config.wan.path / "models_t5_umt5-xxl-enc-bf16.pth"
-            ),
-            tokenizer_path=str(self._config.wan.path / "google/umt5-xxl"),
+            generator=generator,
+            text_encoder=text_encoder,
             vae_path=str(self._config.wan.path / "Wan2.2_VAE.pth"),
-        )
-        checkpoint = load_file(str(self._config.dreamx.path), device="cpu")
-        state_dict = {f"model.{key}": value for key, value in checkpoint.items()}
-        model_parameters = {name for name, _ in pipeline.generator.named_parameters()}
-        loaded_parameters = model_parameters.intersection(state_dict)
-        if len(loaded_parameters) < int(len(model_parameters) * 0.95):
-            raise RuntimeError(
-                "DreamX checkpoint matched only "
-                f"{len(loaded_parameters)}/{len(model_parameters)} generator parameters"
-            )
-        missing, unexpected = pipeline.generator.load_state_dict(
-            state_dict, strict=False
-        )
-        logger.info(
-            "DreamX checkpoint loaded: parameters=%s missing=%s unexpected=%s",
-            len(loaded_parameters),
-            len(missing),
-            len(unexpected),
-        )
-        del checkpoint, state_dict
-
-        pipeline = pipeline.to(dtype=self._dtype)
-        pipeline.text_encoder.to(device=self._device)
-        pipeline.generator.to(device=self._device)
+        ).to(dtype=self._dtype)
         pipeline.vae.to(device=self._device)
         if int(pipeline.num_frame_per_block) != _LATENT_FRAMES_PER_CHUNK:
             raise RuntimeError(

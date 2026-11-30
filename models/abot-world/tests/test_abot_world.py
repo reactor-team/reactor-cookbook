@@ -18,6 +18,7 @@ from abot_world_model import (
     ABotWorldModel,
     NoAnchor,
     RolloutExhausted,
+    _load_text_encoder,
 )
 from abot_world_types import ABotWorldState
 from reactor_runtime import ApplicationError, ReactorApp, StepOutcome, UploadedFile
@@ -323,6 +324,57 @@ def test_native_model_world_cache_prompt_and_cleanup(tmp_path):
     assert pipeline.events[-2:] == ["vae_clear", "taehv_reset"]
     with pytest.raises(NoAnchor):
         model.generate(ABotInput(2, None, "World", {}))
+
+
+def test_text_encoder_load_preserves_bf16_values_and_requires_all_weights(
+    tmp_path: Path,
+) -> None:
+    torch = pytest.importorskip("torch")
+
+    class NativeTextEncoder(torch.nn.Module):
+        def forward(self, x):
+            return self.text_encoder(x)
+
+    def make_model(*, encoder_only, return_tokenizer, dtype, device):
+        assert encoder_only and not return_tokenizer
+        assert device.type == "meta"
+        return torch.nn.Linear(2, 2, dtype=dtype, device=device)
+
+    path = tmp_path / "text-encoder.pth"
+    config = SimpleNamespace(encoder_pth_path=str(path), tokenizer_path="tokenizer/")
+    modules = {
+        "torch": torch,
+        "umt5_xxl": make_model,
+        "text_encoder_type": NativeTextEncoder,
+        "tokenizer_type": lambda **settings: settings,
+    }
+    state = {
+        "weight": torch.tensor([[0.125, -0.26], [0.9, 0.02]]),
+        "bias": torch.tensor([-0.43, 0.125], dtype=torch.bfloat16),
+    }
+    reference = torch.nn.Linear(2, 2).to(dtype=torch.bfloat16)
+    reference.load_state_dict(state)
+    torch.save(state, path)
+    encoder = _load_text_encoder(modules, config, torch.device("cpu"))
+    assert isinstance(encoder, NativeTextEncoder)
+    assert encoder.tokenizer == {
+        "name": "tokenizer/",
+        "seq_len": 512,
+        "clean": "whitespace",
+    }
+    assert not encoder.text_encoder.training
+    for name, tensor in encoder.text_encoder.named_parameters():
+        assert tensor.dtype == torch.bfloat16
+        assert not tensor.requires_grad
+        assert torch.equal(tensor, reference.state_dict()[name])
+    inputs = torch.tensor([[3, 4]], dtype=torch.bfloat16)
+    assert torch.equal(encoder(inputs), reference(inputs))
+
+    incomplete = tmp_path / "incomplete-text-encoder.pth"
+    torch.save({"weight": state["weight"]}, incomplete)
+    config.encoder_pth_path = str(incomplete)
+    with pytest.raises(RuntimeError, match="Missing key.*bias"):
+        _load_text_encoder(modules, config, torch.device("cpu"))
 
 
 def test_model_import_graph_is_runtime_free():

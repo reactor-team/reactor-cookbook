@@ -66,6 +66,7 @@ class Settings:
     call_timeout_seconds: float = 240.0
     # Chunks of a synthetic world run inside load() as a warm-up.
     warmup_chunks: int = 10
+    preallocate_kv_cache: bool = True
     # Persistent compile cache. Cache directories already set in the environment take
     # precedence.
     compile_cache_dir: str | None = "~/.cache/worldplay2/compile"
@@ -102,6 +103,8 @@ def load_settings(config_path: Path | None) -> Settings:
         or not 0 <= settings.warmup_chunks <= MAX_CHUNKS
     ):
         raise ValueError(f"warmup_chunks must be an integer in [0, {MAX_CHUNKS}]")
+    if type(settings.preallocate_kv_cache) is not bool:
+        raise ValueError("preallocate_kv_cache must be a boolean")
     if (
         settings.height % 32
         or settings.width % 32
@@ -220,7 +223,7 @@ class WorldPlay2Model:
         self._use_bf16_vae()
         from worldplay2_acceleration import install
 
-        install(self)
+        install(self, preallocate_kv_cache=settings.preallocate_kv_cache)
         self._install_flash_attention4()
         if settings.warmup_chunks:
             self._warm_up(settings.warmup_chunks)

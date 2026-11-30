@@ -203,5 +203,5 @@ keeping the loaded checkpoint resident for the next session.
 ## Upstream license
 
 HY-WorldPlay source, weights, and generated outputs remain governed by the
-[Tencent Hunyuan Community License](https://github.com/Tencent-Hunyuan/HY-WorldPlay/blob/main/LICENSE).
+[Tencent HY-WorldPlay Community License](./upstream_patched/License.txt).
 Review its terms before downloading or serving the model.

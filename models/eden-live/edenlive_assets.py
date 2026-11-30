@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Reactor Technologies, Inc. All rights reserved.
-"""Resolve the authorized local source and checkpoint tree in the application."""
+"""Resolve the image's source and the mounted EdenLive 5B checkpoint."""
 
 import json
 from pathlib import Path
@@ -7,9 +7,37 @@ from pathlib import Path
 import yaml
 
 GAMES = ("freeze", "spiders", "tracer", "bioshock", "godzilla", "arcadeduel", "dust2")
+SOURCE_REVISION = "7499680ce87ee8b3b8ac4de1f3b360b0d78f1e12"
+WEIGHTS_REPO = "VAST-AI/EdenLive"
+WEIGHTS_REVISION = "fc9ad921b7fab8fa6a82fe66071fe6d3bd55b429"
+WEIGHTS_COMPONENTS = ("dit-5b", "vae-5b", "decoder-5b", "umt5", "vision-encoder", "scheduler-5b")
+REQUIRED_WEIGHTS = (
+    "dit-5b/diffusion_pytorch_model.safetensors",
+    "vae-5b/Wan2.2_VAE.pth",
+    "decoder-5b/lighttaew2_2.pth",
+    "vision-encoder/projection.safetensors",
+    "vision-encoder/backbone/config.json",
+    "vision-encoder/backbone/model.safetensors",
+    "umt5/text_encoder/config.json",
+    "umt5/text_encoder/model.safetensors",
+    "umt5/tokenizer/tokenizer_config.json",
+    "umt5/tokenizer/spiece.model",
+)
 
 
-def resolve_assets(config_path: Path | None, root: Path):
+def check_weights(weights: Path) -> None:
+    """Require the files loaded by the 5B pipeline without writing to the mount."""
+    for name in REQUIRED_WEIGHTS:
+        path = weights / name
+        if not path.is_file() or path.stat().st_size == 0:
+            raise FileNotFoundError(
+                f"Required EdenLive checkpoint is missing or empty: {path}. "
+                "Run `python prepare_weights.py --output ./weights` "
+                "and supply `--weights ./weights`."
+            )
+
+
+def resolve_assets(config_path: Path | None, weights: Path):
     if config_path is None:
         raise ValueError("EdenLive requires its edenlive.yaml config")
     config = yaml.safe_load(config_path.read_text())
@@ -43,21 +71,14 @@ def resolve_assets(config_path: Path | None, root: Path):
     preroll_s = config.get("preroll_s", 0)
     if type(preroll_s) not in (int, float) or not 0 <= preroll_s <= 120:
         raise ValueError("preroll_s must be a number of seconds from 0 to 120")
-    source = (root / config["source"]).resolve()
-    weights = (root / config["checkpoint"]).resolve()
+    source = Path(config["source"]).resolve()
+    weights = weights.resolve()
     registry = source / "realtime/games/registry.json"
-    required = (
-        registry,
-        weights / "dit-5b/diffusion_pytorch_model.safetensors",
-        weights / "vae-5b/Wan2.2_VAE.pth",
-        weights / "decoder-5b/lighttaew2_2.pth",
-        weights / "vision-encoder/projection.safetensors",
-        weights / "vision-encoder/backbone/model.safetensors",
-        weights / "umt5/text_encoder/config.json",
-    )
-    for path in required:
-        if not path.is_file():
-            raise FileNotFoundError(f"Required EdenLive asset is missing: {path}")
+    if not registry.is_file():
+        raise FileNotFoundError(
+            f"EdenLive game registry is missing: {registry}. Rebuild the image."
+        )
+    check_weights(weights)
     entries = {entry["slug"]: entry for entry in json.loads(registry.read_text())["games"]}
     for slug in GAMES:
         if (

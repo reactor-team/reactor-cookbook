@@ -126,13 +126,15 @@ _PROFILES = {
 }
 
 
-def install(engine) -> None:
-    """Install the fixed acceleration profile for this worker count.
+def install(engine, *, preallocate_kv_cache: bool) -> None:
+    """Install the acceleration profile for this worker count.
 
     FA4, FP32 tables and TF32 can change rounding; no bitwise-equivalence
     guarantee is implied by these inference optimizations.
     """
     selected = _PROFILES[engine.world_size]
+    if not preallocate_kv_cache:
+        selected = tuple(name for name in selected if name != "kv_inplace")
     installed = {name: TECHNIQUES[name](engine._pipeline, engine) for name in selected}
     if "vae_split" in installed:
         decoder = installed["vae_split"]

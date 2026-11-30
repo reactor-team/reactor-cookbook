@@ -1,7 +1,7 @@
 $schema: reactor/v2
 model:
   name: worldcrafter-fast
-  version: v0.2.1
+  version: v0.2.4
   description: Explore an image with camera-controlled video and persistent scene memory.
   resources:
     gpu:
@@ -35,8 +35,22 @@ build:
   python_version: "3.12"
   run:
     - pip install --no-cache-dir uv==0.11.19
-    # Reactor's run steps precede COPY; mount the preparation scripts read-only.
-    - --mount=type=bind,source=.,target=/build WORLDCRAFTER_ROOT=/opt/worldcrafter UV_CACHE_DIR=/tmp/worldcrafter-uv UV_PYTHON_INSTALL_DIR=/opt/worldcrafter/python bash /build/prepare.sh && rm -rf /tmp/worldcrafter-uv
+    # Install the pinned upstream environment without access to the build context.
+    - >-
+      git init /opt/worldcrafter/source
+      && git -C /opt/worldcrafter/source fetch --depth 1
+      https://github.com/TencentARC/WorldCrafter.git
+      11712fe3a3f42cc448c10713a0b0ff79066e5935
+      && git -C /opt/worldcrafter/source checkout --detach FETCH_HEAD
+      && printf '{"revision":"%s"}\n' "$(git -C /opt/worldcrafter/source rev-parse HEAD)"
+      > /opt/worldcrafter/source/.reactor-source.json
+      && rm -rf /opt/worldcrafter/source/.git
+      && UV_PROJECT_ENVIRONMENT=/opt/worldcrafter/venv
+      UV_CACHE_DIR=/tmp/worldcrafter-uv
+      UV_PYTHON_INSTALL_DIR=/opt/worldcrafter/python
+      uv sync --project /opt/worldcrafter/source/uvenv --frozen --extra demo --python 3.11.15
+      && /opt/worldcrafter/venv/bin/python -c 'import torch; print("WorldCrafter environment:", torch.__version__)'
+      && rm -rf /tmp/worldcrafter-uv
     # GeoCalib loads its checkpoint through torch.hub; staging it under
     # TORCH_HOME keeps calibration from downloading it at run time.
     - mkdir -p /opt/worldcrafter/torch/hub/geocalib && curl -fsSL -o /opt/worldcrafter/torch/hub/geocalib/pinhole.tar https://github.com/cvg/GeoCalib/releases/download/v1.0/geocalib-pinhole.tar && echo "86d6aeacd8bbd974c59ce39f61854e00d36911c732ad89be471476fd708722ac  /opt/worldcrafter/torch/hub/geocalib/pinhole.tar" | sha256sum -c -
