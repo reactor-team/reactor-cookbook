@@ -2,6 +2,8 @@
 $schema: reactor/v2
 model:
   name: eden-live
+  # 2.2.0: MINOR. The image provides the pinned game and inference source.
+  # The mounted weights folder holds only the 5B checkpoint components.
   # 2.1.4: PATCH. Reuse upstream games, covers and capture timeline. The demo
   # packages source assets during build; Three.js is an npm dependency.
   # No command, sampling, cache or playback change.
@@ -181,7 +183,7 @@ model:
   # description is rewritten for clients. PORTING.md records the decisions.
   # edenlive 0.1.0: initial port, imported from
   # reactor-team/reactor-edenlive @ e11bca2.
-  version: 2.1.4
+  version: v2.2.0
   description: |
     EdenLive 5B: reskins a draft video into a generated world, chunk by chunk,
     from an appearance reference and a prompt. The draft comes from one of
@@ -196,6 +198,7 @@ model:
 runtime:
   import: edenlive_app:EdenLive
   config: edenlive.yaml
+  weights_path: ./weights
 build:
   runtime_version: "3.8.3"
   python_version: "3.12"
@@ -205,6 +208,7 @@ build:
     - python3.12-dev
     - build-essential
     - ffmpeg
+    - git
     - nodejs
     - npm
     - libgl1
@@ -215,6 +219,14 @@ build:
     - libgles2
   run:
     - python -m playwright install --with-deps chromium
+    - >-
+      git init /opt/eden-live
+      && git -C /opt/eden-live fetch --depth 1
+      https://github.com/VAST-AI-Research/EdenLive.git
+      7499680ce87ee8b3b8ac4de1f3b360b0d78f1e12
+      && git -C /opt/eden-live checkout --detach FETCH_HEAD
+      && npm --prefix /opt/eden-live/realtime/games install --ignore-scripts --no-package-lock --no-audit --no-fund
+      && rm -rf /opt/eden-live/.git
   runtime_env:
     # The game renders on the model's own GPU (the only one the container sees);
     # without the graphics capability the driver's EGL library is not mounted.

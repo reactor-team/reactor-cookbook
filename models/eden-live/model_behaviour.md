@@ -465,9 +465,9 @@ generates in about 0.26-0.31 s, so the serial cycle still fits 24 fps (23.5-24
 new fps measured on `dust2` with keys every 33 ms). Measured from `set_keys`
 to the first received frame carrying the key, on the host itself (a remote
 browser adds its network hop and jitter buffer): 0.69-0.86 s on demand,
-against 1.24-1.32 s when the next chunk was captured ahead. The weights bundle holds the
-authorized EdenLive source tree (`source/`, games included) and the HF
-checkpoints (`weights/EdenLive`); `edenlive.yaml` names both. The default
+against 1.24-1.32 s when the next chunk was captured ahead. The image holds the
+pinned EdenLive source and games under `/opt/eden-live`. The weight set holds
+the 5B checkpoint components at their original repository paths. The default
 profile (FA4, `torch.compile`, CUDA graphs) measured about 57.6 FPS of model
 throughput on a B200 against 24 fps playback; the first chunk pays for
 compilation.

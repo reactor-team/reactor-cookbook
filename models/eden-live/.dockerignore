@@ -10,4 +10,4 @@ tests
 .env
 .env.*
 source
-weights
+weights/

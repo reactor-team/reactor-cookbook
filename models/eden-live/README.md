@@ -13,54 +13,65 @@ is the full contract.
 *A recorded run of the earlier 24 FPS demo; the current playback controls are described below.*
 
 This recipe uses [EdenLive's source](https://github.com/VAST-AI-Research/EdenLive) and
-the 5B weights. Prepare them before startup; inference runs locally.
+the 5B weights. The image installs the pinned source and game dependencies.
+Prepare the checkpoint separately for a local run or a Serve deployment.
 
 ## What you need
 
-- Linux, one NVIDIA B200, Docker and the NVIDIA Container Toolkit.
-- About 37 GB for the 5B weights, plus space for the image and source.
-- The compatible seven-game source snapshot below and access to `VAST-AI/EdenLive`.
-- Node.js 20+ for the demo and the original games' JavaScript dependencies.
+- The current [Reactor CLI](https://docs.reactor.inc/deploy) and about 37 GB for
+  the 5B weights.
+- For Serve, a Reactor account with a one-B200 allocation in your chosen region.
+- For local serving, Linux, Docker, the NVIDIA Container Toolkit, and one B200.
+- For the optional browser demo, Node.js 20+.
 
-## 1. Prepare the source and weights
+## 1. Prepare the weights
 
-Install the current [Reactor CLI](https://docs.reactor.inc/deploy) and the Hugging Face CLI.
-Prepare a directory on a disk with sufficient space:
+From this folder, prepare the 5B weight set:
 
 ```sh
-export EDEN_BUNDLE=/path/to/edenlive-bundle
-mkdir -p "$EDEN_BUNDLE"
-git clone https://github.com/VAST-AI-Research/EdenLive.git "$EDEN_BUNDLE/source"
-git -C "$EDEN_BUNDLE/source" checkout --detach 7499680ce87ee8b3b8ac4de1f3b360b0d78f1e12
-npm --prefix "$EDEN_BUNDLE/source/realtime/games" install --ignore-scripts --no-package-lock
-hf auth login
-hf download VAST-AI/EdenLive --revision fc9ad921b7fab8fa6a82fe66071fe6d3bd55b429 \
-  --include 'dit-5b/*' 'vae-5b/*' 'decoder-5b/*' 'umt5/*' 'vision-encoder/*' 'scheduler-5b/*' \
-  --local-dir "$EDEN_BUNDLE/weights/EdenLive"
+python -m pip install huggingface-hub pyyaml
+python prepare_weights.py --output ./weights
 ```
 
-The source is pinned to the original seven-game layout used by this integration.
-Newer upstream revisions rename or replace game registry entries, so the current
-upstream checkout is not a drop-in replacement for this bundle. An existing compatible
-source bundle can be reused instead.
+The script stages the six 5B components from
+`VAST-AI/EdenLive@fc9ad921b7fab8fa6a82fe66071fe6d3bd55b429`. If you have
+an existing compatible bundle, pass its `weights/EdenLive` subdirectory as
+`--weights`. The model reads the checkpoint offline from the mounted weight set.
 
-The source bundle must contain `realtime/flashdreams`, `realtime/integrations_v2`,
-and `realtime/games`. Its model implementations and game assets are used directly; the
-timeline and unchanged host resources are imported from the same source. `capture/`
-contains the renderer and host scripts that implement Reactor-specific capture and input handling.
-Keep credentials out of source files and Docker build arguments.
+## 2. Serve the model
 
-## 2. Start the model
+### Reactor Serve
 
-From this directory:
+Set `model.name` in `reactor.yaml` to `your-org/eden-live` and set `REGION` to a
+region where your account has a B200 allocation.
+
+```sh
+export REACTOR_PROJECTS_ENABLED=1
+reactor auth login
+REGION=us-west
+reactor deploy production --gpu NVIDIA_B200x1 --require-regions "$REGION" --weights ./weights
+reactor status production
+```
+
+When the instance reports `ready`, open the
+[Reactor Sandbox](https://reactor-sandbox.vercel.app/) and connect to
+`your-org/eden-live` on Production. Call `select_game` with `game: freeze`, then
+set the `start` seed to a value such as 7. Wait for a state message with
+`started: true` and `chunks` greater than zero to confirm the two video tracks
+are playing generated frames. Set `yaw` in `set_look` to turn, then return it to
+zero.
+
+### Run locally
 
 ```sh
 reactor build
-reactor run --gpus device=0 --shm-size 2g --weights "$EDEN_BUNDLE" --port 8080
+reactor run --gpus device=0 --shm-size 2g --weights ./weights --port 8080
 ```
 
 Choose a free GPU on a shared machine. The image is built from `reactor.yaml` and runs
-Reactor Runtime 3.8.3. There is no separate Dockerfile. The model stays on one GPU;
+Reactor Runtime 3.8.3. The build fetches the seven-game layout from
+`VAST-AI-Research/EdenLive@7499680ce87ee8b3b8ac4de1f3b360b0d78f1e12` and installs
+its game dependencies. The model stays on one GPU and
 the original game engine runs in headless Chromium, with GPU rendering enabled
 on the same card.
 Use a CLI version that supports `--shm-size` (tested with v1.20261014.332): Docker's
@@ -96,6 +107,9 @@ that does, or when the client shows the draft at 24 fps
 The demo frontend is in `demo/`. It shows `draft_video` and `main_video` side by side:
 
 ```sh
+git clone https://github.com/VAST-AI-Research/EdenLive.git source
+git -C source checkout --detach 7499680ce87ee8b3b8ac4de1f3b360b0d78f1e12
+export EDEN_GAMES_ROOT="$PWD/source/realtime/games"
 cd demo
 npm ci
 VITE_REACTOR_URL=http://localhost:8080 npm run dev
@@ -117,11 +131,10 @@ ports. Keep machine-specific relay credentials and network overrides outside thi
 
 `npm run build` writes a static site to `demo/dist/` that works from any static host;
 [demo/DEPLOY.md](demo/DEPLOY.md) covers deploying it to Vercel.
-The demo reads the original `realtime/games/` from the surrounding EdenLive repository,
-or from `$EDEN_BUNDLE/source/` in Cookbook. `EDEN_GAMES_ROOT` can select a different
-compatible games directory. Vite serves those files in development and includes them
-in `dist/` for deployment. Game code and covers stay upstream; Three.js is installed
-by `npm ci`.
+The demo reads the original `realtime/games/` from the surrounding EdenLive repository
+or the path supplied in `EDEN_GAMES_ROOT`. Vite serves those files in development and
+includes them in `dist/` for deployment. Game code and covers stay upstream. `npm ci`
+installs Three.js.
 
 ## Controls and playback
 
