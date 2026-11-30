@@ -42,7 +42,7 @@ build:
     - git
     - build-essential
   runtime_env:
-    PYTORCH_ALLOC_CONF: expandable_segments:True
+    PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
     HF_HUB_OFFLINE: "1"
   # Pin the upstream sources that alayaworld.yaml's source and da3_source name.
   run:
