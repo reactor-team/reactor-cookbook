@@ -1,7 +1,7 @@
 $schema: reactor/v2
 model:
   name: open-oasis
-  version: v0.2.0
+  version: v0.2.1
   description: Stream an autoregressive Minecraft world from image or video context using Open-Oasis's native keyboard, mouse-button, and camera actions.
   resources:
     gpu: {type: NVIDIA_B200, count: 1}
@@ -34,6 +34,6 @@ build:
     - >-
       git init /opt/open-oasis
       && git -C /opt/open-oasis fetch --depth 1
-      https://github.com/etched-ai/open-oasis.git
+      https://github.com/DecartAI/open-oasis-tnr.git
       f59deef2c019c212bd0c5a3a5b986a51f3701847
       && git -C /opt/open-oasis checkout --detach FETCH_HEAD
