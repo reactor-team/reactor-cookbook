@@ -17,7 +17,7 @@ from reactor_runtime import ApplicationError, CommandError, StepOutcome, Uploade
 from reactor_runtime.schema import render
 
 from sgf_plus import SGFPlus
-from sgf_plus_backend import Run, SGFBackend
+from sgf_plus_backend import Run, SGFBackend, _load_text_encoder
 from sgf_plus_images import fit_image
 from sgf_plus_model import NotSeeded, RolloutComplete, SGFInput, SGFModel, SGFResult
 from sgf_plus_types import SGFState
@@ -40,6 +40,52 @@ def upload():
     data = BytesIO()
     Image.new("RGB", (64, 64), "green").save(data, format="PNG")
     return UploadedFile(name="image.png", mime_type="image/png", data=data.getvalue())
+
+
+def test_text_startup_reuses_checkpoint_storage(monkeypatch, tmp_path):
+    torch = pytest.importorskip("torch")
+
+    class WanTextEncoder(torch.nn.Module):
+        def __init__(self):
+            raise AssertionError("The eager upstream constructor must be bypassed")
+
+        def forward(self, tokens):
+            return self.text_encoder(tokens)
+
+    def umt5_xxl(*, encoder_only, device):
+        assert encoder_only and device == "meta"
+        return torch.nn.Linear(2, 2, bias=False, device=device)
+
+    monkeypatch.setitem(
+        sys.modules, "utils.wan_wrapper", SimpleNamespace(WanTextEncoder=WanTextEncoder)
+    )
+    monkeypatch.setitem(sys.modules, "wan.modules.t5", SimpleNamespace(umt5_xxl=umt5_xxl))
+    monkeypatch.setitem(
+        sys.modules,
+        "wan.modules.tokenizers",
+        SimpleNamespace(HuggingfaceTokenizer=SimpleNamespace),
+    )
+    weights = {"weight": torch.tensor([[0.5, -1.25], [2.0, 0.25]], dtype=torch.bfloat16)}
+    checkpoint_path = tmp_path / "models_t5_umt5-xxl-enc-bf16.pth"
+    torch.save(weights, checkpoint_path)
+    checkpoint = torch.load(checkpoint_path, weights_only=True, mmap=True)
+    load = Mock(return_value=checkpoint)
+    monkeypatch.setattr(torch, "load", load)
+
+    encoder = _load_text_encoder(tmp_path)
+    load.assert_called_once_with(
+        checkpoint_path, map_location="cpu", weights_only=True, mmap=True
+    )
+    assert encoder.text_encoder.weight.data_ptr() == checkpoint["weight"].data_ptr()
+    assert encoder.text_encoder.weight.dtype == torch.bfloat16
+    assert not encoder.text_encoder.weight.requires_grad
+    assert not encoder.text_encoder.training
+
+    upstream = torch.nn.Linear(2, 2, bias=False).eval()
+    upstream.load_state_dict(weights)
+    upstream.to(torch.bfloat16)
+    tokens = torch.tensor([[1.0, 2.0]], dtype=torch.bfloat16)
+    assert torch.equal(encoder(tokens), upstream(tokens))
 
 
 def result(world=1, index=1, complete=False):
