@@ -30,6 +30,7 @@ from fasth3 import (
     MAX_GENERATED_PROMPT_CHARS,
     SPONGEBOB_STORY_BIBLE,
     STORY_FIELDS,
+    STORY_WRITER_WARMUP_PROMPT,
     FastH3,
     _PromptOrigin,
     _story_plot,
@@ -281,6 +282,82 @@ def test_start_needs_a_prompt(model):
     assert model._started is False
 
 
+@pytest.fixture
+def story_key_file(model, monkeypatch, tmp_path):
+    key_file = tmp_path / "openrouter-key"
+    monkeypatch.delenv("TEST_OPENROUTER_KEY", raising=False)
+    model.story_cfg = {"api_key_env": "TEST_OPENROUTER_KEY", "api_key_file": key_file}
+    return key_file
+
+
+def test_manual_only_start_skips_openrouter(model, monkeypatch, story_key_file):
+    def unexpected_writer(**kwargs):
+        pytest.fail("Manual-only startup must not construct a story writer")
+
+    monkeypatch.setattr("fasth3._StoryWriter", unexpected_writer)
+    model.default_auto_story_enabled = False
+    model._reset_session_state()
+    model._load_story_writer()
+
+    run(model.set_prompt(prompt="a lighthouse in fog"))
+    run(model.start())
+    assert model._started is True
+    assert model._story_writer is None
+    assert model._story_task is None
+    assert refused(model, model.set_auto_story(enabled=True)).code == (
+        "story_writer_unavailable"
+    )
+    assert model._auto_story_enabled is False
+    assert model._story_task is None
+
+
+@pytest.mark.parametrize("auto_story,live_chat", [(True, False), (False, True)])
+def test_enabled_story_features_require_a_key(
+    model, story_key_file, auto_story, live_chat
+):
+    model.default_auto_story_enabled = auto_story
+    model.live_chat_enabled = live_chat
+
+    with pytest.raises(RuntimeError, match="Set TEST_OPENROUTER_KEY"):
+        model._load_story_writer()
+
+
+@pytest.mark.parametrize(
+    "auto_story,live_chat,key_source",
+    [
+        (True, False, "env"),
+        (False, True, "env"),
+        (False, False, "env"),
+        (False, False, "file"),
+    ],
+)
+def test_story_writer_warms_up_with_a_key(
+    model, monkeypatch, story_key_file, auto_story, live_chat, key_source
+):
+    if key_source == "env":
+        monkeypatch.setenv("TEST_OPENROUTER_KEY", " test-key ")
+    else:
+        story_key_file.write_text("test-key\n")
+    warmed = []
+
+    def generate(writer, recent_scenes, *, story_bible):
+        assert writer._api_key == "test-key"
+        assert recent_scenes == [STORY_WRITER_WARMUP_PROMPT]
+        assert story_bible == SPONGEBOB_STORY_BIBLE
+        warmed.append(writer)
+        return STORY_WRITER_WARMUP_PROMPT
+
+    monkeypatch.setattr(_StoryWriter, "generate", generate)
+    model.default_auto_story_enabled = auto_story
+    model.live_chat_enabled = live_chat
+    model._reset_session_state()
+    model._load_story_writer()
+
+    assert warmed == [model._story_writer]
+    assert model._auto_story_enabled is auto_story
+    assert run(model.set_auto_story(enabled=True)).enabled is True
+
+
 def test_start_arms_the_channel(model):
     run(model.set_prompt(prompt="a lighthouse in fog"))
     run(model.start())
@@ -482,10 +559,7 @@ def test_human_spongebob_prompt_sets_a_persistent_story_bible(model):
     assert model._story_bible == SPONGEBOB_STORY_BIBLE
 
 
-def test_openrouter_writer_requests_and_decodes_a_structured_scene(
-    monkeypatch, tmp_path
-):
-    monkeypatch.setenv("TEST_OPENROUTER_KEY", "test-key")
+def test_openrouter_writer_requests_and_decodes_a_structured_scene(monkeypatch):
     captured = {}
 
     class Response(io.BytesIO):
@@ -512,8 +586,7 @@ def test_openrouter_writer_requests_and_decodes_a_structured_scene(
     writer = _StoryWriter(
         model="openai/gpt-5.4-mini",
         endpoint="https://openrouter.example/chat/completions",
-        api_key_env="TEST_OPENROUTER_KEY",
-        api_key_file=tmp_path / "missing-key",
+        api_key="test-key",
         max_tokens=450,
         reasoning_effort="minimal",
         timeout_seconds=45,
@@ -607,6 +680,7 @@ def test_spongebob_anchors_fit_a_nearly_full_prompt(model):
 
 
 def test_auto_story_can_be_disabled_and_restored(model):
+    model._story_writer = object()
     reply = run(model.set_auto_story(enabled=False))
     assert reply.enabled is False
     assert model._auto_story_enabled is False
@@ -1450,6 +1524,7 @@ EXPECTED_MESSAGES = {
 # its codes in its own summary, so a client knows what to branch on.
 EXPECTED_REJECTIONS = {
     "set_prompt": ("prompt_too_long",),
+    "set_auto_story": ("story_writer_unavailable",),
     "set_style": ("style_too_long",),
     "set_canvas": ("already_streaming", "invalid_aspect"),
     "start": ("already_streaming", "no_prompt"),

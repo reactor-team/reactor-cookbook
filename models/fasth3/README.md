@@ -67,7 +67,8 @@ lookahead clip being generated.
 - Eight NVIDIA B200 GPUs and CUDA 13
 - Approximately 148 GB for the FastH3 checkpoint, plus space for the built
   image and compilation cache
-- An [OpenRouter](https://openrouter.ai/) API key for GPT-5.4 Mini
+- An [OpenRouter](https://openrouter.ai/) API key for automatic story
+  continuation or live-chat prompt rewriting
 - A Bilibili live-room ID when live-chat control is enabled
 
 The deployment manifest is defined in [`reactor.yaml`](./reactor.yaml). See
@@ -79,12 +80,16 @@ for supported manifest fields.
 The weights are the pinned Hugging Face snapshot
 `hf://FastVideo/FastVideo-FastH3-4-step-Preview-v1-VSA-DataFree@5ea076f35b84da4c3c82217112fa733d8eea2ae1`,
 about 148 GB (`runtime.weights_path` in `reactor.yaml`). `reactor run`
-downloads it on the host and mounts it. To deploy, select the same weight set;
-Reactor fetches it onto the GPU nodes before the container starts:
+downloads it on the host and mounts it. For a manual-prompt
+[Serve deployment](../README.md#deploy-on-reactor-serve), set
+`story_writer.enabled` and `live_chat.enabled` to `false` in `fasth3.yaml`.
+Set `REGION` to a region where you have eight B200 GPUs. Reactor fetches the
+same weight set before starting the container.
 
 ```sh
-reactor deploy production \
-  --weights hf://FastVideo/FastVideo-FastH3-4-step-Preview-v1-VSA-DataFree@5ea076f35b84da4c3c82217112fa733d8eea2ae1
+WEIGHTS=hf://FastVideo/FastVideo-FastH3-4-step-Preview-v1-VSA-DataFree@5ea076f35b84da4c3c82217112fa733d8eea2ae1
+reactor deploy production --desired 1 --gpu NVIDIA_B200x8 --require-regions "$REGION" \
+  --weights "$WEIGHTS"
 ```
 
 The snapshot sits at the weights root:
@@ -105,6 +110,36 @@ The snapshot sits at the weights root:
 `load()` validates the complete bundle before loading it and warms the clip
 shapes configured in `inference.warmup_aspects` and `inference.ramp_seconds`.
 
+### Single-B200 Sandbox check
+
+For a manual Serve check, use a 768×768 canvas and warm one 124-frame clip.
+Edit these keys in `fasth3.yaml`, keeping the other settings:
+
+```yaml
+inference:
+  aspect: "1:1"
+  clip_seconds: 5.167
+  ramp_seconds: []
+  warmup_aspects: ["1:1"]
+story_writer:
+  enabled: false
+live_chat:
+  enabled: false
+runtime:
+  num_gpus: 1
+```
+
+With `WEIGHTS` set above and `REGION` set to your allocated B200 region, run:
+
+```sh
+reactor deploy production --desired 1 --gpu NVIDIA_B200x1 --require-regions "$REGION" \
+  --weights "$WEIGHTS"
+```
+
+When the instance is ready, select it in [Reactor Sandbox](https://reactor-sandbox.vercel.app/),
+send `set_prompt`, and call `start`. Use `set_prompt` again to queue the next
+scene. Run `reactor scale production --desired 0` after the check.
+
 ## Configure story generation
 
 Copy the environment template and provide the OpenRouter key in your shell:
@@ -118,6 +153,9 @@ set +a
 
 The key is read from `OPENROUTER_API_KEY`. Deployments may alternatively mount
 it at the `story_writer.api_key_file` path configured in `fasth3.yaml`.
+Set `story_writer.enabled` and `live_chat.enabled` to `false` to serve manual
+prompts without an OpenRouter key. A deployment with a key can enable automatic
+continuation for a session using `set_auto_story`.
 
 Automatic continuation is configured under `story_writer`:
 
