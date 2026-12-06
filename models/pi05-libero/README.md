@@ -67,8 +67,14 @@ uv run client/smoke.py --model your-org/pi05-libero
 ```
 
 Both smoke runs should print `action_prediction: (10, 7)` and the first row
-of floating-point actions. On a fresh instance, JAX compiles on the first
-request. The smoke client allows up to 600 seconds for that call.
+of floating-point actions. The worker runs one synthetic observation at startup
+so JAX finishes compiling before the instance accepts sessions. This warmup
+preserves the random key for the first client request.
+
+The policy encodes both supplied camera views in one batched call to its vision
+encoder. OpenPI also reserves tokens for
+a third camera that LIBERO leaves masked. The worker skips image encoding for
+that camera and keeps its token positions and attention mask.
 
 ## Observation and action contract
 

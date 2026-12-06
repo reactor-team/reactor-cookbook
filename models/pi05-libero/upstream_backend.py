@@ -3,17 +3,16 @@
 import atexit
 import socket
 import subprocess
-from io import BytesIO
 from pathlib import Path
 
 import numpy as np
 
 from pi05_libero_assets import Pi05LiberoAssets
 from pi05_libero_model import Pi05LiberoInput
-from pi05_libero_wire import receive, send
+from pi05_libero_wire import decode_actions, encode_observation, receive, send
 
-# The first OpenPI inference JIT-compiles for the GPU and can take minutes.
-FIRST_INFERENCE_TIMEOUT_SECONDS = 600
+# Startup includes checkpoint loading and the first JAX compilation.
+STARTUP_TIMEOUT_SECONDS = 900
 INFERENCE_TIMEOUT_SECONDS = 120
 
 
@@ -36,30 +35,22 @@ class Pi05LiberoBackend:
                     ],
                     pass_fds=(child.fileno(),),
                 )
-            self._channel.settimeout(300)
+            self._channel.settimeout(STARTUP_TIMEOUT_SECONDS)
             if receive(self._channel) != b"ready":
                 raise RuntimeError("Unexpected OpenPI worker startup response.")
-            self._channel.settimeout(FIRST_INFERENCE_TIMEOUT_SECONDS)
+            self._channel.settimeout(INFERENCE_TIMEOUT_SECONDS)
         except BaseException:
             self.close()
             raise
         atexit.register(self.close)
 
     def generate(self, input: Pi05LiberoInput) -> np.ndarray:
-        payload = BytesIO()
-        np.savez(
-            payload,
-            prompt=input.prompt,
-            proprioception=input.proprioception,
-            agentview=input.agentview,
-            wrist=input.wrist,
+        payload = encode_observation(
+            input.prompt, input.proprioception, input.agentview, input.wrist
         )
         try:
-            send(self._channel, payload.getbuffer())
-            actions = np.load(BytesIO(receive(self._channel)), allow_pickle=False)
-            if actions.shape != (10, 7) or not np.isfinite(actions).all():
-                raise ValueError("OpenPI returned an invalid LIBERO action chunk.")
-            self._channel.settimeout(INFERENCE_TIMEOUT_SECONDS)
+            send(self._channel, payload)
+            actions = decode_actions(receive(self._channel))
         except Exception:
             self.close()
             raise

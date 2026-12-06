@@ -1,7 +1,7 @@
 $schema: reactor/v2
 model:
   name: pi05-libero
-  version: v0.1.0
+  version: v0.1.1
   description: Run Physical Intelligence's Pi0.5 LIBERO policy in a stepped session.
 runtime:
   import: pi05_libero:Pi05Libero
