@@ -1,0 +1,10 @@
+# Model dependencies resolved with Reactor Runtime during `reactor build`.
+# `build.runtime_version` in reactor.yaml selects the Runtime release.
+
+# Overworld's inference engine for Waypoint, pinned to the commit of tag 1.5.6.
+# It brings torch and its CUDA stack with it.
+world_engine @ git+https://github.com/Overworldai/world_engine.git@b3f1e725b222679a517632918cc78bba0c9fa433
+
+# Decoding and fitting the uploaded seed frame, and reading config.yml.
+pillow>=10.1
+pyyaml>=6.0
