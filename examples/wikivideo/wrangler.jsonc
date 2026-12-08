@@ -21,7 +21,7 @@
   "vars": {
     "PLAN_MODEL": "google/gemini-2.5-flash-lite",
     "DIRECTOR_MODEL": "google/gemini-2.5-flash-lite",
-    // Looks at pictures: finds the host's face, and checks article pictures.
+    // Finds the host's face in the video, to keep the host the same.
     // Gemini 3.5 Flash boxes faces far more accurately than Flash Lite.
     "VISION_MODEL": "google/gemini-3.5-flash"
   },

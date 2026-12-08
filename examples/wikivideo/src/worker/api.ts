@@ -7,6 +7,7 @@ import {
   ChapterSchema,
   DIRECTOR_SYSTEM,
   FaceSchema,
+  FILMABLE_KINDS,
   PICTURE_CHECK_PROMPT,
   PictureCheckSchema,
   PlanSchema,
@@ -60,6 +61,8 @@ export async function plan(req: Request, env: Env): Promise<Response> {
     .join("\n");
   const started = Date.now();
   try {
+    // Check the article's pictures while the planner works, so it costs no extra time.
+    const checks = checkPictures(env, article.pictures.map((p) => p.src));
     const serious = await isSerious(env, article.title, article.description, article.lead);
     const trace: { model?: string } = {};
     const { output } = await llmCall(env, env.PLAN_MODEL, (model) => generateText({
@@ -71,7 +74,7 @@ export async function plan(req: Request, env: Env): Promise<Response> {
     }), trace);
     if (!output?.chapters?.length) return json({ error: "The showrunner came back empty-handed." }, 502);
     // Never send the video model a picture of a person (it would copy their face), or one it can't film from.
-    const rejected = await unusablePictures(env, output.chapters.map((c) => (c.picture !== null ? article.pictures[c.picture]?.src : undefined)));
+    const rejected = await unusablePictures(checks, output.chapters.map((c) => (c.picture !== null ? article.pictures[c.picture]?.src : undefined)));
     const headings = new Map(article.sections.map((s) => [s.index, s.heading]));
     const chapters = output.chapters.slice(0, 10).map((c) => {
       const found = c.picture !== null ? article.pictures[c.picture] : undefined;
@@ -163,38 +166,58 @@ export async function image(url: URL): Promise<Response> {
   return new Response(res.body, { headers: { "content-type": type, "cache-control": "public, max-age=86400" } });
 }
 
+/** Model for the picture check: a quick yes/no, so the fast model is enough. */
+const PICTURE_CHECK_MODEL = "google/gemini-2.5-flash-lite";
+/** How long the plan waits, after the planner, for picture checks still running. */
+const PICTURE_CHECK_GRACE_MS = 1000;
+
 /**
- * Which of these article pictures must not go to the video model: pictures of
- * people, and pictures it can't film from. Checked with a vision model; a
- * picture that can't be checked is rejected, to be safe.
+ * Starts checking each article picture with a vision model: true if it can go
+ * to the video model. Pictures of people never do (it would copy the face), nor
+ * pictures it can't film from (maps, flags, charts, logos). Runs on a fast
+ * model, in parallel with the planner.
  */
-async function unusablePictures(env: Env, srcs: (string | undefined)[]): Promise<Set<string>> {
-  const unique = [...new Set(srcs.filter((s): s is string => Boolean(s)))];
-  const rejected = new Set<string>();
-  await Promise.all(
-    unique.map(async (src) => {
+function checkPictures(env: Env, srcs: string[], model = PICTURE_CHECK_MODEL): Map<string, Promise<boolean>> {
+  const checks = new Map<string, Promise<boolean>>();
+  for (const src of new Set(srcs)) {
+    checks.set(src, (async () => {
       try {
         const small = src.replace(/\/960px-/, "/500px-");
         const res = await fetch(small, { headers: { "User-Agent": UA }, cf: { cacheTtl: 86400, cacheEverything: true } });
         if (!res.ok) throw new Error(`picture ${res.status}`);
         const image = new Uint8Array(await res.arrayBuffer());
         const mediaType = res.headers.get("content-type") ?? "image/jpeg";
-        const { output } = await visionCall(env, (model) =>
+        const { output } = await visionCall(env, (m) =>
           generateText({
-            model,
+            model: m,
             messages: [{ role: "user", content: [{ type: "image", image, mediaType }, { type: "text", text: PICTURE_CHECK_PROMPT }] }],
             output: Output.object({ schema: PictureCheckSchema }),
             maxOutputTokens: 3000,
-          }),
-        );
-        if (output?.person !== false || output?.filmable !== true) rejected.add(src);
+          }), model);
+        return Boolean(output && FILMABLE_KINDS.includes(output.kind));
       } catch (error) {
         console.warn("picture check failed, not using it:", src, error instanceof Error ? error.message : error);
-        rejected.add(src);
+        return false;
       }
-    }),
-  );
-  if (rejected.size) console.log(`plan: dropped ${rejected.size} of ${unique.length} pictures (people, maps, flags, charts…)`);
+    })());
+  }
+  return checks;
+}
+
+/**
+ * Which of the planner's pictures must not be used. Waits at most
+ * PICTURE_CHECK_GRACE_MS for checks still running: a picture that isn't
+ * cleared in time is skipped, so a slow check never delays the episode.
+ */
+async function unusablePictures(checks: Map<string, Promise<boolean>>, srcs: (string | undefined)[]): Promise<Set<string>> {
+  const wanted = [...new Set(srcs.filter((s): s is string => Boolean(s)))];
+  const late = new Promise<false>((resolve) => setTimeout(() => resolve(false), PICTURE_CHECK_GRACE_MS));
+  const rejected = new Set<string>();
+  await Promise.all(wanted.map(async (src) => {
+    const ok = await Promise.race([checks.get(src) ?? Promise.resolve(false), late]);
+    if (!ok) rejected.add(src);
+  }));
+  if (rejected.size) console.log(`plan: dropped ${rejected.size} of ${wanted.length} pictures (people, maps, flags, charts, or not checked in time)`);
   return rejected;
 }
 

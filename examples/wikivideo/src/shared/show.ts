@@ -257,9 +257,23 @@ Find the host's head. Give a tight box around just the head (about as wide as th
  * of people are never used (the model would copy the face), and neither are
  * pictures it can't film from (maps, flags, charts, logos, diagrams).
  */
+export const PICTURE_KINDS = [
+  "photo of a place, building or landscape",
+  "photo of an object, food, plant or animal",
+  "artwork without people",
+  "portrait or photo of people",
+  "painting or statue of people",
+  "map",
+  "diagram, drawing, chart or graph",
+  "flag, coat of arms, logo or symbol",
+  "text or document",
+] as const;
+
+/** The kinds of picture the video model can work from. Everything else is skipped. */
+export const FILMABLE_KINDS: readonly string[] = PICTURE_KINDS.slice(0, 3);
+
 export const PictureCheckSchema = z.object({
-  person: z.boolean().describe("True if a person is one of the main subjects: a photo, painting, drawing or statue of a human. Crowds far away or tiny figures in a landscape don't count."),
-  filmable: z.boolean().describe("True if it shows a real-looking place, object, animal, building or artwork. False for maps, flags, coats of arms, charts, diagrams, logos, text or symbols."),
+  kind: z.enum(PICTURE_KINDS).describe("What the picture mainly shows. People count only when they are a main subject, not small figures in a landscape or a crowd far away."),
 });
 
-export const PICTURE_CHECK_PROMPT = "Look at this picture from a Wikipedia article. Does it show a person as a main subject? And does it show something a film crew could shoot (a place, object, animal, building or artwork), rather than a map, flag, chart, diagram, logo or text?";
+export const PICTURE_CHECK_PROMPT = "What kind of picture is this, from a Wikipedia article? Pick the one kind that fits best.";

@@ -122,7 +122,7 @@ name your site (Wikimedia asks every client to identify itself), and
 | `REACTOR_API_KEY` | secret | Exchanged in the Worker for a 30-minute token that can open one video session. It never reaches the browser. |
 | `PLAN_MODEL` | `wrangler.jsonc` | The planner's model. Default `google/gemini-2.5-flash-lite`. |
 | `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model. Same default. |
-| `VISION_MODEL` | `wrangler.jsonc` | Looks at pictures: checks article pictures and finds the host's face. Default `google/gemini-3.5-flash`. |
+| `VISION_MODEL` | `wrangler.jsonc` | Finds the host's face in the video. Default `google/gemini-3.5-flash`. |
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
 | `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |

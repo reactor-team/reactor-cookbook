@@ -72,9 +72,12 @@ Each chapter (`ChapterSchema`):
 
 The show style reaches the planner as one sentence, `VIBES[vibe].hint`.
 
-After planning, `unusablePictures()` in `src/worker/api.ts` shows each chosen
-picture to a vision model (`VISION_MODEL`) and drops pictures of people and
-pictures the video model can't film from (maps, flags, charts, logos). A
+While the planner works, `checkPictures()` in `src/worker/api.ts` shows every
+article picture to Gemini Flash Lite and asks what kind of picture it is
+(`PICTURE_KINDS` in `show.ts`). Only photos of places, objects and animals, and
+artwork without people, are used; pictures of people, maps, flags, charts and
+logos are dropped. The checks run in parallel with planning, so they add no
+time: a picture that isn't checked when the plan is ready is skipped. A
 portrait is the worst case: the video model copies the face, and a dictator's
 photo in a history chapter can turn the host into the dictator.
 

@@ -64,8 +64,7 @@ export async function llmCall<T>(env: Env, model: string, run: (m: LanguageModel
 export const WORKERS_AI_VISION_FALLBACK = "@cf/meta/llama-4-scout-17b-16e-instruct";
 
 /** Run one call that looks at a picture, on VISION_MODEL or, if that fails, on Workers AI. */
-export async function visionCall<T>(env: Env, run: (m: LanguageModel) => Promise<T>): Promise<T> {
-  const model = env.VISION_MODEL || "google/gemini-3.5-flash";
+export async function visionCall<T>(env: Env, run: (m: LanguageModel) => Promise<T>, model: string = env.VISION_MODEL || "google/gemini-3.5-flash"): Promise<T> {
   try {
     return await run(llm(env, model));
   } catch (error) {
