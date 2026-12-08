@@ -12,8 +12,8 @@ model server that keeps a world for each session.
 ## Prerequisites
 
 - The `reactor` CLI, signed in with `reactor auth login`.
-- A GPU: an NVIDIA B200 or RTX PRO 6000, or another GPU your account can
-  deploy.
+- A GPU: an NVIDIA B200, which the measurements in `../waypoint-sessions` use,
+  or another GPU your account can deploy.
 - An API key of the same account, for a client.
 - `uv`, to run `prepare_weights.py`.
 - For the optional local run: Docker with the NVIDIA container toolkit, and a

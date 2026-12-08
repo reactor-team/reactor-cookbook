@@ -15,6 +15,7 @@ from typing import Any
 
 import numpy as np
 import pytest
+import torch
 import yaml
 from PIL import Image
 from reactor_runtime import ApplicationError, CommandError, StepOutcome, UploadedFile
@@ -439,14 +440,74 @@ def test_reopening_the_slot_on_the_engine_starts_an_empty_world() -> None:
     assert server.model.calls == ["reset", "reset"]
 
 
-def test_an_engine_failure_reports_the_server_unhealthy() -> None:
+def test_an_unseeded_request_fails_alone_and_an_engine_failure_latches() -> None:
     server = _server()
     server.session_opened(0, 1)
     assert server.health().status == HealthStatus.HEALTHY
-    with pytest.raises(NotSeeded):
-        _step(server, 0, frozenset({998}))
+    payload = WaypointInput(frozenset({998}), (0.0, 0.0), 0, None, 0)
+    [out] = server.step([ServerRequest(slot=0, generation=1, payload=payload)])
+    assert isinstance(out, NotSeeded)
     assert server.health().status == HealthStatus.HEALTHY
-    with pytest.raises(RuntimeError):
+    with pytest.raises(RuntimeError, match="illegal memory access"):
         _step(server, 0, frozenset({999}))
     health = server.health()
     assert health.status == HealthStatus.UNHEALTHY and "illegal memory access" in (health.detail or "")
+    with pytest.raises(RuntimeError, match="restarting"):
+        _step(server, 0)
+
+
+class FakeKV:
+    def __init__(self, value: float) -> None:
+        self.kv = torch.full((2, 3), value)
+        self.written = torch.zeros(3, dtype=torch.bool)
+
+
+class FakeWorldEngineState:
+    """The world state of world_engine's engine: KV cache, frame counter, and streaming decoder."""
+
+    def __init__(self) -> None:
+        self.kv_cache = SimpleNamespace(layers=[FakeKV(0.0), FakeKV(0.0)], _is_frozen=True)
+        self.frame_ts = torch.zeros(1, 1, dtype=torch.long)
+        self.vae = SimpleNamespace(streaming_ae_model=object())
+
+    def reset(self) -> None:
+        for layer in self.kv_cache.layers:
+            layer.kv.zero_()
+            layer.written.zero_()
+        self.frame_ts.zero_()
+        self.vae.streaming_ae_model = object()  # upstream builds a new decoder on reset
+
+
+def test_save_and_load_world_move_every_part_of_a_world(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(waypoint_model, "_backend", lambda: (torch, None, None))
+    model = WaypointModel()
+    model.engine = FakeWorldEngineState()
+    engine = model.engine
+    # World A on the engine.
+    for layer in engine.kv_cache.layers:
+        layer.kv.fill_(1.0)
+        layer.written[0] = True
+    engine.kv_cache._is_frozen = False
+    engine.frame_ts.fill_(7)
+    decoder_a = engine.vae.streaming_ae_model
+    model.seed_id, model.index = 11, 5
+    parked = model.save_world()
+    # The engine moves on to an empty world B, then steps it.
+    model.reset()
+    for layer in engine.kv_cache.layers:
+        layer.kv.fill_(2.0)
+    engine.frame_ts.fill_(3)
+    model.seed_id, model.index = 22, 1
+    # A's parked tensors are copies: B's writes do not reach them.
+    assert all(torch.equal(kv, torch.full((2, 3), 1.0)) for kv, _ in parked.kv)
+    # Back to world A.
+    model.load_world(parked)
+    assert all(torch.equal(layer.kv, torch.full((2, 3), 1.0)) for layer in engine.kv_cache.layers)
+    assert all(bool(layer.written[0]) for layer in engine.kv_cache.layers)
+    assert engine.kv_cache._is_frozen is False
+    assert int(engine.frame_ts) == 7
+    assert engine.vae.streaming_ae_model is decoder_a
+    assert (model.seed_id, model.index) == (11, 5)
+    # Parking A again reuses its tensors.
+    again = model.save_world(parked)
+    assert again is parked and again.kv[0][0].data_ptr() == parked.kv[0][0].data_ptr()

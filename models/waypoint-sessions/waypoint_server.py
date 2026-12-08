@@ -52,15 +52,17 @@ class WaypointServer(ModelServer[WaypointInput, WaypointResult]):
             self.current = None
         log.info("session runtime %d closed (generation %d)", slot, generation)
 
-    def step(self, requests: list[ServerRequest[WaypointInput]]) -> list[WaypointResult]:
+    def step(self, requests: list[ServerRequest[WaypointInput]]) -> list[WaypointResult | Exception]:
+        if self.broken is not None:
+            raise RuntimeError(f"the engine failed and the model server is restarting: {self.broken}")
         start = time.monotonic()
-        results = []
+        results: list[WaypointResult | Exception] = []
         for request in requests:
             try:
                 self._use(request.slot)
                 results.append(self.model.generate(request.payload))
-            except NotSeeded:
-                raise
+            except NotSeeded as exc:
+                results.append(exc)  # fails this session's request alone
             except Exception as exc:
                 # A failure inside the engine, such as a CUDA error, leaves it
                 # unusable for every session: report it so the deployment

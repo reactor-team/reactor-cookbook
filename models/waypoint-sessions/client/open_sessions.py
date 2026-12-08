@@ -7,9 +7,10 @@
     REACTOR_API_KEY=rk_... uv run open_sessions.py your-org/waypoint --sessions 2
 
 Each session gets its own seed image and walks forward, so each explores its
-own world. The sessions start one second apart: an account can create only a
-few sessions in the same moment, and the rest are refused with
-``quota_exceeded`` until the next second.
+own world. The sessions start one second apart. An account can create at most
+3 sessions back-to-back; at the default limit it can create one more about
+every 6 seconds, and a refused session gets ``quota_exceeded`` with
+``Retry-After``. To open more than 3 sessions, space them that far apart.
 """
 
 from __future__ import annotations

@@ -55,7 +55,10 @@ skill; `models/lingbot-world-v1-fast/` is the example in this repo.
   and `@file_uploaded`. Nothing else is part of the command surface.
 - `load()` constructs the model half and loads it once; `@session_started`
   resets per-session state; `@session_ended` calls the model half's
-  `reset()`. The runtime never resets a model itself.
+  `reset()`. The runtime never resets a model itself. A model served by a
+  model server (`<model>_server.py`) holds a `ModelClient` in place of the
+  model half: `@session_started` calls its `reset()`, which gives the session
+  a fresh state on the model server, and `@session_ended` need not reset it.
 - The step time is `outcome.elapsed`, measured by the runtime around
   `generate()`; do not time it again. Playout follows it unless the class
   pins `fps`.

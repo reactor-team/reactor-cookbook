@@ -87,7 +87,7 @@ class Waypoint(ReactorApp):
             # The model server holds no world for this session: a reset that did
             # not finish dropped it. Start a new world from the seed on the next
             # step, as the reset command does.
-            self.engine.reset()
+            await asyncio.to_thread(self.engine.reset)
             self.state._applied_seed_id = None
             return None
         if outcome.error is not None:
@@ -146,7 +146,7 @@ class Waypoint(ReactorApp):
     )
     async def reset(self) -> WaypointStatus:
         """Forget the world. The next step sends the seed again."""
-        self.engine.reset()
+        await asyncio.to_thread(self.engine.reset)
         self.state._applied_seed_id = None
         self.output.flush()
         self.last_index = -1

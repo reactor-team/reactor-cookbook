@@ -25,6 +25,11 @@ Each of two sessions gets 85% to 97% of the frame rate one session gets alone,
 from the same GPU. With two sessions the GPU is already about 90% busy, so we
 serve 2 per B200.
 
+The frame rates are what each client received over WebRTC. The model server
+generates more: 4 frames per step, about 67 frames a second for one session and
+about 56 for each of two. The client receives fewer of them. The busy share and
+mean step come from the model server's log lines during the same runs.
+
 ## When to use several sessions per instance
 
 By default every session gets its own instance: its own GPU and its own copy of
