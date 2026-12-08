@@ -3,7 +3,6 @@ dist/
 .wrangler/
 .dev.vars*
 .env*
-.vercel
 .DS_Store
 *.tsbuildinfo
 !.dev.vars.example

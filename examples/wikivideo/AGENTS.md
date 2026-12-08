@@ -1,10 +1,10 @@
 # Instructions for coding agents
 
-Wikivideo turns Wikipedia articles into live TV episodes made in real time by
-Pika H3 Flex on Reactor. It is one Cloudflare Worker (`src/worker/`) plus a
-browser client (`src/client/`) that the Worker injects into proxied Wikipedia
-pages. People fork it, often by asking an agent like you to do it. This file is
-the playbook.
+Wikivideo turns Wikipedia articles into live TV episodes, filmed in real time
+by Pika H3 Flex on Reactor. It has two parts: a Cloudflare Worker
+(`src/worker/`) that serves Wikipedia's pages on its own domain, and a browser
+script (`src/client/`) that the Worker adds to each page. People often ask an
+agent like you to copy and change it. This file tells you how.
 
 ## Fork and deploy
 
@@ -23,8 +23,8 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
    npm install
    ```
 
-   npm may ask to approve install scripts; `package.json` already allows
-   `workerd` and `esbuild` (`allowScripts`), which Wrangler and Vite need.
+   Recent npm versions ask before running install scripts. `package.json`
+   already allows the two that are needed (`workerd` and `esbuild`).
 
 3. **Secrets.** Ask the user for their Reactor API key (`rk_…`, from
    https://reactor.inc under API Keys). Write it to `.dev.vars`, never to a
@@ -34,8 +34,10 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
    cp .dev.vars.example .dev.vars   # then set REACTOR_API_KEY=rk_…
    ```
 
-   No LLM key is needed: the planner uses the Cloudflare account through the
-   `AI` binding (see "The LLM" below).
+   No language-model key is needed: the planner and director run on the user's
+   Cloudflare account. For fast planning, the account needs AI Gateway credits
+   (Cloudflare dashboard, AI → AI Gateway); without them the app still works,
+   more slowly.
 
 4. **Cloudflare login.** Local dev calls Workers AI and AI Gateway on the user's
    account, so the user must be logged in:
@@ -88,12 +90,13 @@ episode loop: it explains the data at every step and why it is shaped that way.
 
 ## Rules
 
-- `REACTOR_API_KEY` is a Worker secret (`.dev.vars` locally); only `src/worker/` reads it. Never send it to the browser, never commit `.dev.vars`.
-- Session tokens are minted only in `token()` in `src/worker/api.ts`, scoped to `reactor/pika-h3-flex` and one session, and rate limited by the `TOKEN_LIMIT` binding. Keep that the only auth path.
-- `src/worker/llm.ts` is the one place that picks the LLM. `@cf/` models run on Workers AI; `google/…` ids go through Cloudflare AI Gateway over the `AI` binding (unified billing or a stored provider key); the optional `AI_GATEWAY_API_KEY` switches those ids to Vercel AI Gateway. Every call goes through `llmCall()`, which retries once on Workers AI if the gateway fails.
-- The planner returns structured chapters; the director returns structured shot fields, and `assemblePrompt()` builds the Pika H3 Flex prompt with the plan's spoken line inserted verbatim. Do not let an LLM rewrite the facts.
-- Seriousness is decided before planning (`isSerious()`: a keyword check, then a classifier). A serious topic overrides the show style and uses a prompt with no comedy instructions. Do not move that rule back into a single prompt: small models ignore it.
-- The episode loop is in `src/client/Episode.tsx`: autoplay on, `set_flush_on_clip_end` off, `EPISODE.clipsAhead` clips queued ahead. A cut starts a fresh clip (Ref2VA with the article photo, or T2VA); a continuing shot sends `continue_from_clip_id` with `continue_mode: "latent"` and waits for that clip to be built.
-- `src/worker/wiki.ts` keeps `/wiki/` links relative, points every other Wikipedia path at wikipedia.org, drops MediaWiki's scripts, and keeps Wikimedia's logos and marks out of the page. Wikipedia text is CC BY-SA: keep the attribution in the footer and the README.
-- Keep the "powered by Reactor" credit (`src/client/PoweredBy.tsx`, the footer credit in `src/worker/wiki.ts`) and the Remix panel (`src/client/Remix.tsx`) unless the user asks to remove them. Keep `NOTICE` (Apache-2.0, and the MIT notice for the adapted DreamVerse Harness rules).
-- Before you finish, run `npm run check` and `npm run smoke`.
+Keep these when you change the app. Each one has a reason.
+
+- **Keys stay on the server.** `REACTOR_API_KEY` is a Worker secret (`.dev.vars` locally) and only code in `src/worker/` reads it. Never send it to the browser or commit `.dev.vars`.
+- **One way to get a video session.** `token()` in `src/worker/api.ts` swaps the key for a short-lived token that allows one `reactor/pika-h3-flex` session, limited by `TOKEN_LIMIT`. Don't add another path.
+- **One place picks the language model:** `src/worker/llm.ts`. Route every call through `llmCall()`, which falls back to Workers AI if the gateway fails, so the app keeps working.
+- **The facts come from the planner.** The director only fills in shot fields, and `assemblePrompt()` adds the planner's spoken line as written. Don't let a model rewrite the line.
+- **Serious topics are decided first.** `isSerious()` runs before planning, and a serious topic gets planner instructions with no comedy in them. Don't merge this into one prompt: small models ignore "be funny, except when…".
+- **Respect Wikipedia.** `src/worker/wiki.ts` keeps `/wiki/` links in the app, sends everything else to wikipedia.org, and keeps Wikimedia's logos off the page. The text is CC BY-SA: keep the attribution in the footer and in the README.
+- **Keep the credits.** Keep the "powered by Reactor" credit (`src/client/PoweredBy.tsx` and the footer in `src/worker/wiki.ts`) and the Remix panel (`src/client/Remix.tsx`) unless the user asks you to remove them. Keep `NOTICE`.
+- **Check before you finish.** Run `npm run check` and `npm run smoke`.

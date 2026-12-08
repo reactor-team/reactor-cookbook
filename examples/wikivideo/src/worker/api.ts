@@ -22,7 +22,7 @@ import {
 const json = (data: unknown, status = 200, extra: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
 
-/** Trade the Reactor API key for a short-lived JWT scoped to Pika H3 Flex and one session. */
+/** Swap the Reactor API key for a short-lived token that can open one Pika H3 Flex session. */
 export async function token(req: Request, env: Env): Promise<Response> {
   if (!env.REACTOR_API_KEY) return json({ error: "REACTOR_API_KEY is not set on the server." }, 500);
   const ip = req.headers.get("cf-connecting-ip") ?? "local";
@@ -41,7 +41,7 @@ export async function token(req: Request, env: Env): Promise<Response> {
   return json({ jwt });
 }
 
-/** The showrunner: one cheap LLM call that turns the article into an episode plan. */
+/** The planner: one quick language-model call that turns the article into an episode plan. */
 export async function plan(req: Request, env: Env): Promise<Response> {
   const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; model?: unknown } | null;
   // Local dev only: try another model per request ({"model": "@cf/…"}).
@@ -85,7 +85,7 @@ export async function plan(req: Request, env: Env): Promise<Response> {
   }
 }
 
-/** Decide, before planning, whether this topic may get the comedy treatment. Errs on the side of serious. */
+/** Decide, before planning, whether this topic may be funny. When unsure, it is serious. */
 async function isSerious(env: Env, title: string, description: string, lead: string): Promise<boolean> {
   const summary = `${title}. ${description}. ${lead.slice(0, 2500)}`;
   if (looksSerious(summary)) return true;
@@ -95,7 +95,7 @@ async function isSerious(env: Env, title: string, description: string, lead: str
       system: SENSITIVITY_SYSTEM,
       prompt: `Article: ${title}${description ? ` (${description})` : ""}\n\n${lead.slice(0, 2500)}`,
       output: Output.object({ schema: SensitivitySchema }),
-      // Room for a reasoning model's thinking on the fallback route.
+      // Room for the fallback model, which reasons before it answers.
       maxOutputTokens: 1500,
     }));
     return output?.serious ?? true;
@@ -122,7 +122,7 @@ const DirectorBody = z.object({
   nextBeat: z.string().max(2000).optional(),
 });
 
-/** The director: one chapter as structured shot fields, assembled into Pika's prompt format. */
+/** The director: describes one chapter as shot fields, which become a Pika H3 Flex prompt. */
 export async function director(req: Request, env: Env): Promise<Response> {
   const raw = (await req.json().catch(() => null)) as { model?: unknown } | null;
   // Local dev only: try another model per request ({"model": "@cf/…"}).
@@ -135,7 +135,7 @@ export async function director(req: Request, env: Env): Promise<Response> {
       system: DIRECTOR_SYSTEM,
       prompt: directorMessage(parsed.data),
       output: Output.object({ schema: ShotSchema }),
-      // Generous: reasoning models (the Workers AI fallback) think before they answer.
+      // Generous, for the fallback model, which reasons before it answers.
       maxOutputTokens: 4000,
     }));
     if (!output?.shot) return json({ error: "The director returned no shot." }, 502);
@@ -146,7 +146,7 @@ export async function director(req: Request, env: Env): Promise<Response> {
   }
 }
 
-/** A Wikimedia picture for the browser to hand to Pika as a reference. Not an open proxy. */
+/** Fetch a Wikimedia picture for the browser to use as a reference. Only Wikimedia hosts are allowed. */
 export async function image(url: URL): Promise<Response> {
   const src = url.searchParams.get("src") ?? "";
   if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(src)) return new Response("Not a Wikimedia image.", { status: 400 });

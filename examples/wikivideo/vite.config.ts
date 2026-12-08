@@ -6,9 +6,6 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 // reference it; the landing page is a normal Vite entry.
 export default defineConfig({
   plugins: [cloudflare()],
-  // Also answer on Tailscale hostnames, so `npm run tailnet` can serve the app to your phone.
-  server: { allowedHosts: [".ts.net"] },
-  preview: { allowedHosts: [".ts.net"] },
   environments: {
     client: {
       build: {

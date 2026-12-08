@@ -1,8 +1,7 @@
-// Proxy a Wikipedia page through the Worker so it is browsed on our domain:
-// the real Vector 2022 HTML and Wikipedia's own stylesheets, streamed through
-// HTMLRewriter. /wiki/ links stay relative (so they land back here), assets
-// and edit/history links point at Wikipedia, MediaWiki's scripts are dropped,
-// Wikimedia branding is swapped for ours, and the Wikivideo client is injected.
+// Serve a Wikipedia page from this domain. The page's own HTML and styles pass
+// through Cloudflare's HTMLRewriter, which changes them as they stream:
+// /wiki/ links stay on this site, images and edit links point to Wikipedia,
+// Wikipedia's scripts and logos are removed, and the Wikivideo script is added.
 
 import { UA, cleanLang } from "./article";
 import { isVibe, type PageData } from "../shared/show";

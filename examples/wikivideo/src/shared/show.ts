@@ -1,7 +1,8 @@
 import { z } from "zod";
 
-// The cheap LLM plans an article as a short TV episode (the "showrunner"),
-// then writes each chapter as one ~10 s Pika H3 Flex clip (the "director").
+// Prompts and answer formats for the two language-model steps: the planner
+// turns an article into a short TV episode, and the director describes each
+// chapter as one ~10 s Pika H3 Flex clip. docs/EPISODES.md explains both.
 // Pika's prompt formats follow github.com/Pika-Labs/Pika-H3-Flex
 // docs/prompt-guidance.md; the continuity rules for the director are adapted
 // from DreamVerse Harness (MIT, see NOTICE).
@@ -56,7 +57,7 @@ When in doubt, choose serious.`;
 
 const SERIOUS_WORDS = /\b(holocaust|genocide|concentration camp|extermination|massacre|pogrom|war crimes?|terroris[tm]|suicide|murder(ed)?|killed|executed|ethnic cleansing|slavery|enslaved|famine|epidemic|pandemic|mass shooting|lynch(ed|ing)?|torture[ds]?|victims?|atrocit(y|ies)|bombing)\b/i;
 
-/** A keyword backstop for the classifier: if the summary is full of these, it's serious. */
+/** A word check that runs before the seriousness model: some words always mean serious. */
 export function looksSerious(text: string): boolean {
   const hits = text.match(new RegExp(SERIOUS_WORDS.source, "gi")) ?? [];
   return hits.length >= 2 || /\b(holocaust|genocide|concentration camp|massacre|war crimes?)\b/i.test(text);

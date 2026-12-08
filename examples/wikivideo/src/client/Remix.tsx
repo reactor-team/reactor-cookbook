@@ -66,7 +66,7 @@ export function RemixPanel() {
         <button type="button" className="wv-remix-close" onClick={() => setOpen(false)} aria-label="Close">✕</button>
         <div className="wv-intro-kicker">Open source</div>
         <h2 id="wv-remix-title" className="wv-remix-title">Make your own {APP.name}</h2>
-        <p className="wv-remix-lede">Fork it into anything: a news channel for your docs, a cooking show for recipes, a trailer for every movie page.</p>
+        <p className="wv-remix-lede">Turn it into anything: a news channel for your docs, a cooking show for recipes, a trailer for every movie page.</p>
 
         <button ref={first} type="button" className="wv-remix-action" onClick={() => void copyPrompt()}>
           <span className="wv-remix-icon" aria-hidden="true">🤖</span>

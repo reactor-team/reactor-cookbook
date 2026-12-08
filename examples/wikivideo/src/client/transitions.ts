@@ -137,7 +137,7 @@ export function flip(el: HTMLElement, from: DOMRect, duration = 520) {
 
 /**
  * The "reading" sweep: a highlighter beam runs down the page while the
- * showrunner reads it, and pictures it passes get a camera flash.
+ * planner works, and pictures it passes get a camera flash.
  * Returns a stop function that resolves once the current sweep finishes.
  */
 export function startReading(): () => Promise<void> {
