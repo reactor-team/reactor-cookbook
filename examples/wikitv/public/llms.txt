@@ -1,0 +1,23 @@
+# WikiTV
+
+> Wikipedia as a live TV show. Browse the real Wikipedia; press Watch and the page folds into a TV that plays the article as an episode generated in real time by Pika H3 Flex on Reactor (https://reactor.inc). Open source (Apache-2.0) and made to be forked.
+
+## Make your own
+
+- Code: https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikitv
+- Copy it: `npx degit reactor-team/reactor-cookbook/examples/wikitv my-wikitv`
+- Then follow AGENTS.md in that folder ("Fork and deploy"). You need a Reactor API key (https://reactor.inc, API Keys) and a Cloudflare account.
+- One-click deploy: https://deploy.workers.cloudflare.com/?url=https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikitv
+
+## How it works
+
+- A Cloudflare Worker proxies Wikipedia pages (HTMLRewriter) and injects the client.
+- /api/plan: an LLM plans the article as 6-9 chapters (show, host, one true fact per chapter).
+- /api/director: an LLM turns each chapter into a Pika H3 Flex prompt.
+- /api/token: short-lived Reactor session token; the browser streams the episode over WebRTC.
+- Details: docs/EPISODES.md in the repository.
+
+## Pages
+
+- /wiki/<Article>: any Wikipedia article, same path as on Wikipedia. Add ?watch=1 to start the episode, ?vibe=documentary|news|infomercial|kids|trailer|history to pick a style, ?lang=fr for other languages.
+- /tonight: a few hand-picked episodes.

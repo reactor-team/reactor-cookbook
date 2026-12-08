@@ -1,0 +1,229 @@
+# WikiTV
+
+Browse Wikipedia. Press **▶ Watch**. The page folds into a TV and the article
+plays as a short TV episode, generated live while you watch.
+
+Two quick AI steps prepare the episode. A **planner** reads the article and
+splits it into chapters, each with one true fact to say out loud. A **director**
+then describes each chapter as a shot. [Pika H3 Flex](https://github.com/Pika-Labs/Pika-H3-Flex),
+a real-time video model running on [Reactor](https://reactor.inc), films each
+shot with sound. The first chapter plays about 12 seconds after you press Watch,
+and the later chapters are filmed while the earlier ones play.
+
+![An episode about the octopus, with the chapter guide on the right](./public/screenshot.jpg)
+
+## What it does
+
+- **It is Wikipedia.** The app shows the real Wikipedia page, with Wikipedia's
+  own layout, on your domain. `/wiki/Octopus` here is `/wiki/Octopus` on
+  Wikipedia, so you can swap the domain in any article link. Links, search and
+  other languages (`?lang=fr`) stay in the app. Phones get Wikipedia's mobile
+  layout.
+- **Press Watch.** A highlighter sweeps down the page while the episode is
+  planned. Then the page shrinks into a TV and the episode starts. A guide lists
+  the chapters as they are written, filmed and shown.
+- **Read along.** The TV moves to a corner and the page follows the section on
+  air.
+- **Turn it off.** The TV switches off like an old CRT, and the page comes back
+  at the section you were watching.
+- **Show styles.** Nature documentary, breaking news, 3am infomercial, kids' TV,
+  movie trailer or history reenactment. Serious topics (wars, disasters, victims,
+  illness) always get a respectful documentary, whatever style you pick.
+- **Remix.** A small button in the bar helps visitors make their own copy.
+
+![The Octopus article with the WikiTV bar on top](./public/screenshot-page.jpg)
+
+## Make your own
+
+WikiTV is made to be copied: a news channel for your docs, a cooking show for
+recipes, a trailer for every movie page.
+
+- **With a coding agent** (Claude Code, Cursor, Codex…). Give it this prompt,
+  then say what you want to change. The app's **Remix** button copies a similar
+  one.
+
+  ```text
+  Copy https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikitv
+  with `npx degit reactor-team/reactor-cookbook/examples/wikitv my-wikitv`,
+  then follow the "Fork and deploy" steps in its AGENTS.md. Ask me before deploying.
+  ```
+
+- **In one click.** [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikitv)
+  copies the code into your GitHub account and deploys it to your Cloudflare
+  account. It asks for your Reactor API key.
+
+- **By hand.** Copy the folder, then follow [Run it](#run-it).
+
+  ```bash
+  npx degit reactor-team/reactor-cookbook/examples/wikitv my-wikitv
+  ```
+
+Start with [`src/shared/config.ts`](./src/shared/config.ts): it has the name,
+the links and the pacing. [AGENTS.md](./AGENTS.md) lists where to change
+everything else, and [docs/EPISODES.md](./docs/EPISODES.md) explains how an
+episode is prepared.
+
+## What you need
+
+- Node.js 22 or later. With [mise](https://mise.jdx.dev), `mise install` sets it
+  up.
+- A Reactor API key. Make one on [reactor.inc](https://reactor.inc), under
+  **API Keys**.
+- A Cloudflare account. The app runs as a Cloudflare Worker, and the planner and
+  director run on your account through its AI binding, so the app needs no LLM
+  key.
+- AI Gateway credits on that account, for a fast start. With credits, the
+  planner and director use Gemini 2.5 Flash Lite through
+  [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/) and an
+  episode is planned in 3 to 9 seconds. Without them, the app uses a model on
+  Workers AI instead: it still works, but planning takes 20 to 40 seconds. A
+  Google AI Studio key stored in the gateway works instead of credits.
+
+## Run it
+
+```bash
+cp .dev.vars.example .dev.vars   # then put your Reactor API key in .dev.vars
+npm install
+npx wrangler login               # once; local runs use your account's AI
+npm run dev
+```
+
+Open <http://localhost:5173>. The app starts on Wikipedia's Main Page: press
+**Watch today's featured article**, or open any article and press **Watch this
+article**.
+
+`npm run dev` runs the Worker in workerd, Cloudflare's runtime, so it behaves
+locally as it does once deployed.
+
+To check everything without a browser, run `npm run smoke` in another terminal.
+It checks the page proxy, the session token, the planner and the director, and
+says which model answered.
+
+## Deploy
+
+```bash
+npx wrangler secret put REACTOR_API_KEY
+npm run deploy
+npm run smoke -- https://wikitv.<your-subdomain>.workers.dev
+```
+
+If your Cloudflare login has more than one account, set `CLOUDFLARE_ACCOUNT_ID`
+first. To add AI Gateway credits, open the Cloudflare dashboard, then
+**AI → AI Gateway**. They take effect without a redeploy.
+
+Before you share your copy, set `APP.userAgent` in `src/shared/config.ts` to
+name your site (Wikimedia asks every client to identify itself), and
+`APP.sourceUrl` to your code, so the Remix button points to it.
+
+## Settings
+
+| Name | Where | What it does |
+| --- | --- | --- |
+| `REACTOR_API_KEY` | secret | Exchanged in the Worker for a 30-minute token that can open one video session. It never reaches the browser. |
+| `PLAN_MODEL` | `wrangler.jsonc` | The planner's model. Default `google/gemini-2.5-flash-lite`. |
+| `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model. Same default. |
+| `VISION_MODEL` | `wrangler.jsonc` | Finds the host's face in the video. Default `google/gemini-3.5-flash`. |
+| `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
+| `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
+| `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |
+
+Locally, secrets come from `.dev.vars`. Once deployed, they are Worker secrets.
+
+## How it works
+
+`src/worker/wiki.ts` fetches each Wikipedia page and rewrites it as it streams
+through, with Cloudflare's `HTMLRewriter`. It keeps Wikipedia's HTML and styles,
+keeps `/wiki/` links inside the app, removes Wikipedia's scripts and logos, and
+adds the app's own script. Phones get Wikipedia's mobile layout; the **Desktop
+view** and **Mobile view** links in the footer switch it.
+
+When you press Watch:
+
+1. **Plan** (`/api/plan`). The Worker fetches the article's text and pictures.
+   A quick check decides if the topic is serious. Then the planner returns the
+   episode: a show name, a host who stays the same in every chapter, and 6 to 9
+   chapters, each with what we see, the line the host says, and an article
+   picture to use, if any.
+2. **Direct** (`/api/director`). For each chapter, the director describes the
+   shot: who is on screen, the action, the camera, the sounds, the music. The
+   app turns that into Pika H3 Flex's prompt format and adds the planner's line
+   word for word, so the facts can't drift.
+3. **Film** (`src/client/Episode.tsx`). The browser opens a session on
+   `reactor/pika-h3-flex` with a token from `/api/token` and queues each chapter
+   as a 10-second clip, two ahead of the one playing. A new scene starts a fresh
+   clip, with the article picture as a reference. A continuing scene extends the
+   previous clip, so motion and sound carry across. The model streams picture
+   and sound over WebRTC and plays the clips back to back.
+4. **Keep the host** (`src/client/host.ts`, `/api/face`). While the first clip
+   plays, the app finds the host's face in the video and sends it with later
+   clips, so the host looks the same all episode.
+
+[docs/EPISODES.md](./docs/EPISODES.md) has the details: the data at each step,
+the prompts, the timings, and how to use another source than Wikipedia.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `src/shared/config.ts` | Name, links and pacing: what a copy changes first. |
+| `src/shared/show.ts` | Show styles, the planner and director prompts, and the prompt assembly. |
+| `src/worker/index.ts` | The Worker's routes. |
+| `src/worker/wiki.ts` | The Wikipedia proxy. |
+| `src/worker/api.ts` | The token, plan, director, picture and face routes. |
+| `src/worker/article.ts` | Fetches an article's text and pictures for the planner. |
+| `src/worker/llm.ts` | Chooses the language model. |
+| `src/client/App.tsx` | The bar and the Watch flow. |
+| `src/client/Episode.tsx` | The episode: the clip queue, the TV and the guide. |
+| `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
+| `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |
+| `src/client/Intro.tsx` | The welcome shown on a first visit. |
+| `src/client/Remix.tsx` | The Remix button and panel. |
+| `src/client/client.css` | All the app's styles, prefixed `wtv-` so they don't clash with Wikipedia's. |
+| `tonight.html`, `src/landing/` | A small page of suggested episodes, at `/tonight`. |
+| `docs/EPISODES.md` | How an episode is prepared, step by step. |
+| `AGENTS.md` | Instructions for coding agents. |
+| `scripts/smoke.mjs` | `npm run smoke`. |
+| `public/llms.txt` | A short description of the app for AI agents that visit it. |
+
+## Change it
+
+- **Show styles:** `VIBES` in `src/shared/show.ts`. Each style is a label, an
+  emoji and one sentence telling the planner what kind of show to make.
+- **Pacing:** `EPISODE` in `src/shared/config.ts`. If clips take longer to film
+  than to play, queue more ahead.
+- **Language model:** `PLAN_MODEL` and `DIRECTOR_MODEL` in `wrangler.jsonc`. An
+  id that starts with `@cf/` runs on Workers AI; a `google/…` id runs through
+  Cloudflare AI Gateway. To use another provider, change `src/worker/llm.ts`.
+  While `npm run dev` runs, you can try a model on one request by sending
+  `"model"` in the body of `/api/plan` or `/api/director`.
+- **Another source than Wikipedia:** see [docs/EPISODES.md](./docs/EPISODES.md#ideas-for-copies).
+
+## Problems
+
+- **Watch fails at once.** `REACTOR_API_KEY` is missing or wrong. The bar shows
+  the reason.
+- **The first picture takes a minute.** The app is using the Workers AI
+  fallback. `npx wrangler tail` shows a line starting `llm:` with the reason;
+  "Payment Required" means AI Gateway has no credits.
+- **No sound on iPhone.** Sound starts when you tap Watch. If an episode started
+  by itself (a link with `?watch=1`), tap **Tap for sound**.
+- **The picture pauses between chapters.** The next clip isn't ready yet; the TV
+  shows "Rolling the next reel…" until it is.
+- **Search suggestions and link previews don't appear.** They need Wikipedia's
+  scripts, which the app removes.
+
+## Credits
+
+Made by [Alberto Taiuti](https://github.com/snowzurfer) and
+[Tom Krcha](https://github.com/tomkrcha0).
+
+Part of the [Reactor Cookbook](../../README.md). Pika H3 Flex is by Pika Labs.
+The director's continuity rules are adapted from
+[DreamVerse Harness](https://github.com/fastvideo-project/dreamverse-harness)
+(MIT, see [NOTICE](./NOTICE)).
+
+Article text and pictures come from Wikipedia while the app runs and are
+available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+The screenshots show Wikipedia's [Octopus](https://en.wikipedia.org/wiki/Octopus)
+article; the video frames in them are generated. WikiTV is not affiliated with
+the Wikimedia Foundation.

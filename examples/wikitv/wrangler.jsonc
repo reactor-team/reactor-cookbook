@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wikitv",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    // The root (→ Wikipedia's Main Page), Wikipedia pages and search, and our API go through the Worker;
+    // everything else (landing page, client bundle) is served as static assets.
+    "run_worker_first": ["/", "/wiki/*", "/w/*", "/api/*"]
+  },
+  // Workers AI, for "@cf/…" models (see src/worker/llm.ts). Local dev calls it
+  // remotely, on the account you are logged in to with `wrangler login`.
+  "ai": { "binding": "AI", "remote": true },
+  "ratelimits": [
+    // Each token can open one GPU session; cap how fast one IP can mint them.
+    { "name": "TOKEN_LIMIT", "namespace_id": "4201", "simple": { "limit": 6, "period": 60 } }
+  ],
+  "vars": {
+    "PLAN_MODEL": "google/gemini-2.5-flash-lite",
+    "DIRECTOR_MODEL": "google/gemini-2.5-flash-lite",
+    // Finds the host's face in the video, to keep the host the same.
+    // Gemini 3.5 Flash boxes faces far more accurately than Flash Lite.
+    "VISION_MODEL": "google/gemini-3.5-flash"
+  },
+  "observability": { "enabled": true }
+  // Secret (npx wrangler secret put <NAME>): REACTOR_API_KEY.
+  // Locally they come from .dev.vars.
+}

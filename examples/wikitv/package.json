@@ -1,0 +1,58 @@
+{
+  "name": "wikitv",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev",
+    "check": "tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.client.json",
+    "build": "npm run check && vite build",
+    "preview": "npm run build && vite preview",
+    "deploy": "npm run build && wrangler deploy",
+    "types": "wrangler types src/worker/worker-configuration.d.ts",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/openai": "^4.0.130",
+    "@fontsource/vt323": "^5.3.1",
+    "@reactor-models/pika-h3-flex": "3.1.0",
+    "ai": "^7.1.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "workers-ai-provider": "^4.0.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.1",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.1",
+    "wrangler": "^4.171.0"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "Apache-2.0",
+  "contributors": [
+    "Alberto Taiuti (https://github.com/snowzurfer)",
+    "Tom Krcha (https://github.com/tomkrcha0)"
+  ],
+  "description": "Browse Wikipedia, press Watch, and the page turns into a live TV episode made in real time with Pika H3 Flex on Reactor.",
+  "allowScripts": {
+    "workerd": true,
+    "esbuild": true
+  },
+  "cloudflare": {
+    "bindings": {
+      "REACTOR_API_KEY": {
+        "description": "Your Reactor API key (rk_\u2026). Make one at https://reactor.inc under API Keys. It stays in the Worker and is exchanged for short-lived session tokens."
+      },
+      "AI": {
+        "description": "Workers AI and AI Gateway. The planner calls Gemini Flash Lite through AI Gateway: load AI Gateway credits or store a Google AI Studio key for fast planning; otherwise it falls back to Workers AI."
+      }
+    }
+  }
+}

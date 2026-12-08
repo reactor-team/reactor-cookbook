@@ -18,7 +18,7 @@ Looking for the one reference frontend per API model — the templates
   itself with FastH3 Omni — reference-pinned cast, lip-synced dialogue, a whole
   sequence through the model's playout queue, and "what happens next"
   continuation from the last frame.
-- [`wikivideo`](./wikivideo): browse Wikipedia, press Watch, and the page
+- [`wikitv`](./wikitv): browse Wikipedia, press Watch, and the page
   folds into a TV that plays the article as a live Pika H3 Flex episode. A
   Cloudflare Worker proxies the real Wikipedia pages; an LLM plans the chapters
   while the first ones are already on air.
