@@ -125,7 +125,6 @@ name your site (Wikimedia asks every client to identify itself), and
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
 | `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |
-| `AI_GATEWAY_API_KEY` | optional secret | Sends the same models through Vercel AI Gateway instead. |
 
 Locally, secrets come from `.dev.vars`. Once deployed, they are Worker secrets.
 

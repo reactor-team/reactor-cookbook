@@ -1,4 +1,4 @@
-import { createGateway, type LanguageModel } from "ai";
+import type { LanguageModel } from "ai";
 import { createWorkersAI } from "workers-ai-provider";
 import { google } from "workers-ai-provider/google";
 import { openai } from "workers-ai-provider/openai";
@@ -12,7 +12,6 @@ import { openai } from "workers-ai-provider/openai";
 //   gateway pays with the account's AI Gateway credits, or with a provider key
 //   stored in the gateway. It uses the account's "default" gateway, or
 //   AI_GATEWAY_ID if set.
-// - With AI_GATEWAY_API_KEY set, those ids go through Vercel AI Gateway instead.
 //
 // If a gateway call fails (no credits, no gateway, provider error), llmCall()
 // switches to WORKERS_AI_FALLBACK, so the app keeps working, more slowly.
@@ -20,14 +19,13 @@ import { openai } from "workers-ai-provider/openai";
 // This file is the only place that picks the model.
 export const WORKERS_AI_FALLBACK = "@cf/openai/gpt-oss-20b";
 
-type Vars = Env & { AI_GATEWAY_API_KEY?: string; AI_GATEWAY_ID?: string };
+type Vars = Env & { AI_GATEWAY_ID?: string };
 
 export function llm(env: Env, model: string): LanguageModel {
   const vars = env as Vars;
   // Some Workers AI models (gpt-oss) reason before they answer. Keep that short,
   // so answers come quickly and the reasoning doesn't use up the output limit.
   if (model.startsWith("@cf/")) return createWorkersAI({ binding: env.AI })(model as `@cf/${string}`, { reasoning_effort: "low" });
-  if (vars.AI_GATEWAY_API_KEY) return createGateway({ apiKey: vars.AI_GATEWAY_API_KEY })(model);
   return createWorkersAI({
     binding: env.AI,
     // Cloudflare returns Gemini's answers in OpenAI's format, so both plugins are needed.

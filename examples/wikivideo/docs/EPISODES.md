@@ -146,8 +146,7 @@ enough for smooth playback. With longer clips or a slower model, raise
 
 - an id that starts with `@cf/` runs on Workers AI;
 - a `google/…` id runs on Gemini through Cloudflare AI Gateway, paid with the
-  account's AI Gateway credits or a Google key stored in the gateway;
-- with `AI_GATEWAY_API_KEY` set, the same ids go through Vercel AI Gateway.
+  account's AI Gateway credits or a Google key stored in the gateway.
 
 Every call goes through `llmCall()`. If the gateway fails, it tries again on
 Workers AI, and once more if the answer can't be read. While `npm run dev` runs,

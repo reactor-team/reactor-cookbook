@@ -23,6 +23,6 @@
     "DIRECTOR_MODEL": "google/gemini-2.5-flash-lite"
   },
   "observability": { "enabled": true }
-  // Secrets (npx wrangler secret put <NAME>): REACTOR_API_KEY, AI_GATEWAY_API_KEY.
+  // Secret (npx wrangler secret put <NAME>): REACTOR_API_KEY.
   // Locally they come from .dev.vars.
 }
