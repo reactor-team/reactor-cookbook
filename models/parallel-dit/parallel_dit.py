@@ -30,10 +30,7 @@ class ParallelDiT(ReactorApp):
     def load(self, config_path: Path | None) -> None:
         """Start one model worker per GPU, as parallel_dit.yaml says."""
         self.settings = DiTSettings.read(config_path)
-        self.engine = DistributedRunner(
-            ParallelDiTModel, world_size=self.settings.world_size, load_kwargs={"settings": self.settings}
-        )
-        self.engine.start()
+        self._start_engine()
         self.elapsed: list[float] = []
         logger.info("parallel dit loaded", strategy=self.settings.strategy, gpus=self.settings.world_size)
 
@@ -48,8 +45,8 @@ class ParallelDiT(ReactorApp):
 
     async def process_output(self, outcome: StepOutcome) -> DiTOutput | None:
         if outcome.error is not None:
-            # Any failure of a rank leaves the runner unusable: stop it and end the session.
-            self.engine.shutdown()
+            # End the session. If the error left the runner unusable, the session
+            # end starts a new one for the next session.
             raise outcome.error
         self.elapsed.append(outcome.elapsed)
         if len(self.elapsed) == TIMING_EVERY:
@@ -64,3 +61,14 @@ class ParallelDiT(ReactorApp):
         self.elapsed.clear()
         if self.engine.healthy:
             self.engine.reset()
+        else:
+            # A crash, a timeout, or ranks that disagree leave the runner unusable.
+            self.engine.shutdown()
+            self._start_engine()
+
+    def _start_engine(self) -> None:
+        """Start one model worker per GPU and wait until every rank has loaded."""
+        self.engine = DistributedRunner(
+            ParallelDiTModel, world_size=self.settings.world_size, load_kwargs={"settings": self.settings}
+        )
+        self.engine.start()

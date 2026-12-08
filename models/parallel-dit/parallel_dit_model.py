@@ -39,7 +39,6 @@ class ParallelDiTModel:
         self.rank = 0
         self.world_size = 1
         self.device = "cpu"
-        self._settings: DiTSettings | None = None
         self._net = None
         self._plan = None
         self._dtype = None
@@ -54,7 +53,6 @@ class ParallelDiTModel:
             raise ValueError(
                 f"settings ask for {settings.world_size} GPUs but the runner started {self.world_size}"
             )
-        self._settings = settings
         self._dtype = torch.bfloat16 if self.device.startswith("cuda") else torch.float32
         self._plan = make_plan(settings, self.rank)
         self._net = build(settings, self._plan, self.device, self._dtype)

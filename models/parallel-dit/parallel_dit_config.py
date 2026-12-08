@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -74,6 +74,3 @@ class DiTSettings:
             if self.strategy in ("sequence", "cfg+sequence") and self.tokens % ways:
                 raise BadSettings(f"{self.tokens} tokens do not divide by {ways} GPUs")
         return self
-
-    def as_dict(self) -> dict[str, Any]:
-        return asdict(self)

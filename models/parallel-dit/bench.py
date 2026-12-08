@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import queue
 import socket
 import statistics
 import time
@@ -64,10 +65,16 @@ def _rank(rank: int, world: int, port: int, settings: DiTSettings, steps: int, o
 
 
 def run(settings: DiTSettings, steps: int) -> tuple[float, np.ndarray]:
-    out = mp.get_context("spawn").SimpleQueue()
+    out = mp.get_context("spawn").Queue()
     ranks = mp.start_processes(_rank, args=(settings.world_size, _free_port(), settings, steps, out),
                                nprocs=settings.world_size, join=False, start_method="spawn")
-    result = out.get()  # read before joining: a large result blocks its sender until it is read
+    # Read before joining: a large result blocks its sender until it is read.
+    while True:
+        try:
+            result = out.get(timeout=5.0)
+            break
+        except queue.Empty:
+            ranks.join(timeout=0)  # raises if a rank failed
     while not ranks.join():
         pass
     return result

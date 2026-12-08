@@ -16,7 +16,7 @@ It is the working example for the
 guide: `parallel_dit_backend.py` holds the same code as the guide, with a
 process group passed to every collective so the strategies combine. The network
 has fixed random weights from a seed, so the example needs no weight files, and
-every strategy draws the same frames as one GPU.
+every strategy draws frames close to those of one GPU.
 
 ## What we measured
 
@@ -42,17 +42,18 @@ hidden size 2048, 4 denoising steps):
 
 **The default network** (`parallel_dit.yaml`: 4,096 tokens, 12 layers, hidden
 size 1024, 4 denoising steps) takes 23.5 ms on one GPU, and every split is
-slower: from 35 ms for `cfg` on 2 GPUs to 90 ms for `sequence` on 8. Each step
-runs hundreds of small collectives, and at this size their latency costs more
-than the compute they split.
+slower: from 35 ms for `cfg` on 2 GPUs to 90 ms for `sequence` on 8. At this
+size, each layer's compute is short, so the exchanges cost more than they save:
+`sequence` and `tensor` exchange data in every layer of every denoising step.
 
 What this shows:
 
 - **Split only a step that is long enough.** A step of a few tens of
   milliseconds is already short, and the exchanges make it longer. Measure
   before you deploy on more GPUs.
-- **CFG parallelism comes close to 2x** on 2 GPUs, because the two passes
-  exchange one prediction per denoising step.
+- **CFG parallelism comes close to 2x** on 2 GPUs for the larger network,
+  because the two passes exchange one prediction per denoising step. On the
+  default network it is slower too.
 - **Sequence parallelism scales with GPUs** for long sequences, and **CFG plus
   sequence** is the fastest on 4 and 8 GPUs.
 - **Tensor parallelism gains the least.** It adds two all-reduces to every
@@ -60,8 +61,16 @@ What this shows:
 - **The frames are close, not identical.** In bfloat16, adding partial sums in
   a different order changes some pixels: up to 10 levels for tensor
   parallelism here. In the default network, tensor parallelism differs by up to
-  11 levels and sequence parallelism on 8 GPUs by up to 8. The CPU tests, in
-  float32, stay within 1 level.
+  11 levels, and sequence and CFG plus sequence on 8 GPUs by up to 8. The CPU
+  tests, in float32, stay within 1 level.
+
+## Prerequisites
+
+- Python 3.12 with `torch`, `numpy` and `pyyaml` (the versions in
+  `requirements.txt`), and `reactor-runtime` 3.12.1 for the tests.
+- For `bench.py`: one machine with 2, 4 or 8 NVIDIA GPUs.
+- For a deploy: the `reactor` CLI, signed in, and an allocation of that many
+  GPUs in one instance.
 
 ## Run the tests
 
@@ -84,6 +93,10 @@ one-GPU frames:
 ```sh
 python bench.py --steps 30
 ```
+
+`bench.py` times `generate()` in each process. It does not go through
+`DistributedRunner`, so it leaves out the runner's transfer of the frames to the
+application.
 
 Change the network in `parallel_dit.yaml` (`hidden`, `layers`, `grid`,
 `denoise_steps`) to see how each strategy scales with the model and the token

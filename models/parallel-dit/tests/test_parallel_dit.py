@@ -5,7 +5,9 @@ from __future__ import annotations
 import ast
 import asyncio
 import os
+import queue
 import socket
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -51,19 +53,31 @@ def _rank(rank: int, world: int, port: int, settings: DiTSettings, out: Any) -> 
         dist.destroy_process_group()
 
 
+def _collect(ranks: Any, out: Any, timeout: float) -> Any:
+    """Rank 0's result, read before joining: a large result blocks its sender until it is read."""
+    deadline = time.monotonic() + timeout
+    while True:
+        try:
+            result = out.get(timeout=1.0)
+            break
+        except queue.Empty:
+            ranks.join(timeout=0)  # raises ProcessRaisedException if a rank failed
+            if time.monotonic() > deadline:
+                raise TimeoutError(f"no result after {timeout:.0f} s") from None
+    while not ranks.join():
+        pass
+    return result
+
+
 def _frames(strategy: str, world: int) -> np.ndarray:
     settings = DiTSettings(strategy=strategy, world_size=world, **TINY).checked()
     if world == 1:
         model = ParallelDiTModel()
         model.load(settings)
         return model.generate(STEP).frames
-    ctx = mp.get_context("spawn")
-    out = ctx.SimpleQueue()
+    out = mp.get_context("spawn").Queue()
     ranks = mp.start_processes(_rank, args=(world, _free_port(), settings, out), nprocs=world, join=False, start_method="spawn")
-    frames = out.get()  # read before joining: a large result blocks its sender until it is read
-    while not ranks.join():
-        pass
-    return frames
+    return _collect(ranks, out, timeout=300)
 
 
 @pytest.fixture(scope="module")
@@ -79,6 +93,19 @@ def test_every_strategy_draws_the_one_device_frames(strategy: str, world: int, o
     frames = _frames(strategy, world)
     assert frames.shape == one_device.shape == (2, 16, 16, 3)
     # The collectives change the order of floating-point sums, so a pixel may round the other way.
+    assert np.abs(frames.astype(int) - one_device.astype(int)).max() <= 1
+
+
+def test_the_runtime_runner_serves_the_split_model(one_device: np.ndarray) -> None:
+    from reactor_runtime.distributed import DistributedRunner
+
+    settings = DiTSettings(strategy="cfg", world_size=2, **TINY).checked()
+    runner = DistributedRunner(ParallelDiTModel, world_size=2, load_kwargs={"settings": settings})
+    runner.start()
+    try:
+        frames = runner.generate(STEP).frames
+    finally:
+        runner.shutdown()
     assert np.abs(frames.astype(int) - one_device.astype(int)).max() <= 1
 
 
@@ -183,17 +210,27 @@ def test_step_timing_is_sent_every_24_steps() -> None:
     assert (sent[0].strategy, sent[0].gpus, sent[0].mean_ms) == ("cfg", 2, 50.0)
 
 
-def test_a_failed_step_stops_the_runner_and_ends_the_session() -> None:
-    app, _ = _app()
+def test_a_failed_step_ends_the_session_and_is_not_counted() -> None:
+    app, sent = _app()
     with pytest.raises(RuntimeError, match="rank 1"):
         asyncio.run(app.process_output(StepOutcome(error=RuntimeError("rank 1 crashed"), elapsed=0.01)))
-    assert app.engine.stopped
+    assert app.elapsed == [] and sent == []
+    assert not app.engine.stopped
 
 
-def test_a_session_end_resets_a_healthy_runner_only() -> None:
+def test_a_session_end_resets_a_healthy_runner_and_replaces_a_broken_one(monkeypatch: pytest.MonkeyPatch) -> None:
     app, _ = _app()
     app.on_session_ended()
     assert app.engine.resets == 1
-    app.engine.healthy = False
+    broken = app.engine
+    broken.healthy = False
+    started: list[FakeRunner] = []
+
+    def start() -> None:
+        app.engine = FakeRunner()
+        started.append(app.engine)
+
+    monkeypatch.setattr(app, "_start_engine", start)
     app.on_session_ended()
-    assert app.engine.resets == 1
+    assert broken.stopped and broken.resets == 1
+    assert started == [app.engine]

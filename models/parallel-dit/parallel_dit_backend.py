@@ -3,7 +3,7 @@
 Plain PyTorch. A small diffusion transformer (DiT) denoises a block of video
 latent tokens with classifier-free guidance. Every rank builds the same weights
 from a fixed seed, so the example needs no weight files, and every strategy
-draws the same frames as one GPU.
+draws frames close to those of one GPU.
 
 - CFG parallelism: the conditional and unconditional passes run on different
   ranks, and an all-gather joins the two predictions.
@@ -227,6 +227,8 @@ def generate_frames(
             v = net.velocity(z.expand(2, -1, -1), t, both, plan, part)
             v_cond, v_uncond = v[0:1], v[1:2]
         z = z - dt * (v_uncond + guidance * (v_cond - v_uncond))
+    if plan.cfg_index != 0:
+        return None  # the ranks of the unconditional branch hold the same latents
     if plan.sequence and plan.split_ways > 1:
         parts = [torch.empty_like(z) for _ in range(plan.split_ways)]
         dist.all_gather(parts, z, group=plan.split_group)
