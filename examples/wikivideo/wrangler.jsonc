@@ -20,7 +20,10 @@
   ],
   "vars": {
     "PLAN_MODEL": "google/gemini-2.5-flash-lite",
-    "DIRECTOR_MODEL": "google/gemini-2.5-flash-lite"
+    "DIRECTOR_MODEL": "google/gemini-2.5-flash-lite",
+    // Looks at pictures: finds the host's face, and checks article pictures.
+    // Gemini 3.5 Flash boxes faces far more accurately than Flash Lite.
+    "VISION_MODEL": "google/gemini-3.5-flash"
   },
   "observability": { "enabled": true }
   // Secret (npx wrangler secret put <NAME>): REACTOR_API_KEY.

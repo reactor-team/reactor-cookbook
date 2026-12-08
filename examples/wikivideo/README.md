@@ -122,6 +122,7 @@ name your site (Wikimedia asks every client to identify itself), and
 | `REACTOR_API_KEY` | secret | Exchanged in the Worker for a 30-minute token that can open one video session. It never reaches the browser. |
 | `PLAN_MODEL` | `wrangler.jsonc` | The planner's model. Default `google/gemini-2.5-flash-lite`. |
 | `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model. Same default. |
+| `VISION_MODEL` | `wrangler.jsonc` | Looks at pictures: checks article pictures and finds the host's face. Default `google/gemini-3.5-flash`. |
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
 | `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |
@@ -153,6 +154,9 @@ When you press Watch:
    clip, with the article picture as a reference. A continuing scene extends the
    previous clip, so motion and sound carry across. The model streams picture
    and sound over WebRTC and plays the clips back to back.
+4. **Keep the host** (`src/client/host.ts`, `/api/face`). While the first clip
+   plays, the app finds the host's face in the video and sends it with later
+   clips, so the host looks the same all episode.
 
 [docs/EPISODES.md](./docs/EPISODES.md) has the details: the data at each step,
 the prompts, the timings, and how to use another source than Wikipedia.
@@ -165,11 +169,12 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/shared/show.ts` | Show styles, the planner and director prompts, and the prompt assembly. |
 | `src/worker/index.ts` | The Worker's routes. |
 | `src/worker/wiki.ts` | The Wikipedia proxy. |
-| `src/worker/api.ts` | The token, plan, director and picture routes. |
+| `src/worker/api.ts` | The token, plan, director, picture and face routes. |
 | `src/worker/article.ts` | Fetches an article's text and pictures for the planner. |
 | `src/worker/llm.ts` | Chooses the language model. |
 | `src/client/App.tsx` | The bar and the Watch flow. |
 | `src/client/Episode.tsx` | The episode: the clip queue, the TV and the guide. |
+| `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
 | `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |
 | `src/client/Intro.tsx` | The welcome shown on a first visit. |
 | `src/client/Remix.tsx` | The Remix button and panel. |

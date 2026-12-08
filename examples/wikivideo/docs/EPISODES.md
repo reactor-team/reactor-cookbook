@@ -62,13 +62,21 @@ Each chapter (`ChapterSchema`):
 | Field | What it is |
 | --- | --- |
 | `section` | The article section it covers (0 is the introduction). |
+| `dark` | `true` for a war, a dictatorship, a disaster, deaths and the like. Those chapters get a plain title and no jokes, even in a funny episode. |
 | `title` | The chapter title shown on screen. |
 | `beat` | What we see: one action that fits in one clip. |
 | `line` | What the host says: one true fact from that section. It is spoken as written and shown as captions. |
-| `picture` | An article picture to use, or `null`. |
+| `picture` | An article picture to use, or `null`. Never a picture of a person. |
+| `host` | `true` if the host is on screen in this chapter; `false` if we only hear them. |
 | `cut` | `true` starts a new scene; `false` continues the previous one. |
 
 The show style reaches the planner as one sentence, `VIBES[vibe].hint`.
+
+After planning, `unusablePictures()` in `src/worker/api.ts` shows each chosen
+picture to a vision model (`VISION_MODEL`) and drops pictures of people and
+pictures the video model can't film from (maps, flags, charts, logos). A
+portrait is the worst case: the video model copies the face, and a dictator's
+photo in a history chapter can turn the host into the dictator.
 
 ## 4. The shot type
 
@@ -79,6 +87,7 @@ Pika H3 Flex has two ways to make a clip: from text alone (it calls this
 | Chapter | How it is filmed |
 | --- | --- |
 | New scene with a picture | Ref2VA, with the picture as `<Picture 1>` |
+| Host on screen, face already caught | Ref2VA, with the host's face as `<Picture 1>` and any article picture as `<Picture 2>` |
 | New scene without a picture | T2VA, text only |
 | Continues the previous scene | Ref2VA that extends the previous clip (`continue_from_clip_id`, `continue_mode: "latent"`), so motion and sound carry on. The previous clip is `<Video 1>`. |
 
@@ -111,6 +120,26 @@ The director also sees the last few prompts (`EPISODE.recentPrompts`), so a
 continuing scene stays consistent. If the director fails, `fallbackPrompt()` in
 `Episode.tsx` writes a simple prompt from the chapter and the bible, and the
 episode carries on.
+
+## Keeping the host the same
+
+Clips made from text alone drift: the host's face changes a little in every
+chapter. So the app catches the host's face from the first clip and sends it
+with the later ones. `HostCatcher` in `src/client/host.ts`:
+
+1. While a chapter with `host: true` plays, grabs a frame from the video about
+   every 0.7 seconds.
+2. Sends it to `/api/face`, where a vision model finds the host's head (a box)
+   and rates how clear the face is, from 0 (hidden) to 3 (sharp and facing the
+   camera).
+3. Skips heads that are too small, crops a square around the head, and checks
+   the crop again, to catch a confident but wrong box.
+4. Keeps the clearest crop and stops at 3.
+
+`keepHost()` in `Episode.tsx` uploads the crop, shows it next to the show name
+in the guide, and every later chapter with the host on screen uses it. Box
+accuracy matters: Gemini 3.5 Flash found heads well in tests; Flash Lite often
+missed.
 
 ## 6. Filming and playing
 

@@ -5,7 +5,7 @@
 # tokens in src/worker/api.ts. Make one at https://reactor.inc under API Keys.
 REACTOR_API_KEY=rk_your_api_key_here
 
-# The planner and the director call Gemini Flash Lite through Cloudflare AI Gateway,
+# The planner, the director and the picture checks call Gemini through Cloudflare AI Gateway,
 # over the Worker's AI binding: no key here. Load AI Gateway credits on your Cloudflare
 # account (unified billing), or store a Google AI Studio key in the gateway (BYOK).
 # Without either, they fall back to Workers AI: slower (planning 20-30 s instead of

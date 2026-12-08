@@ -2,16 +2,20 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { MODEL_NAME } from "@reactor-models/pika-h3-flex/core";
 import { UA, digest, fetchArticle } from "./article";
-import { llmCall } from "./llm";
+import { llmCall, visionCall } from "./llm";
 import {
   ChapterSchema,
   DIRECTOR_SYSTEM,
+  FaceSchema,
+  PICTURE_CHECK_PROMPT,
+  PictureCheckSchema,
   PlanSchema,
   SENSITIVITY_SYSTEM,
   SensitivitySchema,
   ShotSchema,
   assemblePrompt,
   directorMessage,
+  facePrompt,
   isVibe,
   looksSerious,
   planMessage,
@@ -66,9 +70,12 @@ export async function plan(req: Request, env: Env): Promise<Response> {
       maxOutputTokens: 4000,
     }), trace);
     if (!output?.chapters?.length) return json({ error: "The showrunner came back empty-handed." }, 502);
+    // Never send the video model a picture of a person (it would copy their face), or one it can't film from.
+    const rejected = await unusablePictures(env, output.chapters.map((c) => (c.picture !== null ? article.pictures[c.picture]?.src : undefined)));
     const headings = new Map(article.sections.map((s) => [s.index, s.heading]));
     const chapters = output.chapters.slice(0, 10).map((c) => {
-      const pic = c.picture !== null ? article.pictures[c.picture] : undefined;
+      const found = c.picture !== null ? article.pictures[c.picture] : undefined;
+      const pic = found && !rejected.has(found.src) ? found : undefined;
       return {
         ...c,
         picture: pic ? c.picture : null,
@@ -117,7 +124,7 @@ const DirectorBody = z.object({
   recent: z.array(z.string().max(3000)).max(4),
   clip: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("t2va") }),
-    z.object({ kind: z.literal("ref2va"), pictures: z.number().int().min(0).max(9), tail: z.number().int().min(1).max(4).nullable() }),
+    z.object({ kind: z.literal("ref2va"), pictures: z.number().int().min(0).max(9), tail: z.number().int().min(1).max(4).nullable(), host: z.boolean().optional() }),
   ]),
   nextBeat: z.string().max(2000).optional(),
 });
@@ -154,4 +161,78 @@ export async function image(url: URL): Promise<Response> {
   const type = res.headers.get("content-type") ?? "";
   if (!res.ok || !/^image\/(jpeg|png|webp)/.test(type)) return new Response("Image unavailable.", { status: 502 });
   return new Response(res.body, { headers: { "content-type": type, "cache-control": "public, max-age=86400" } });
+}
+
+/**
+ * Which of these article pictures must not go to the video model: pictures of
+ * people, and pictures it can't film from. Checked with a vision model; a
+ * picture that can't be checked is rejected, to be safe.
+ */
+async function unusablePictures(env: Env, srcs: (string | undefined)[]): Promise<Set<string>> {
+  const unique = [...new Set(srcs.filter((s): s is string => Boolean(s)))];
+  const rejected = new Set<string>();
+  await Promise.all(
+    unique.map(async (src) => {
+      try {
+        const small = src.replace(/\/960px-/, "/500px-");
+        const res = await fetch(small, { headers: { "User-Agent": UA }, cf: { cacheTtl: 86400, cacheEverything: true } });
+        if (!res.ok) throw new Error(`picture ${res.status}`);
+        const image = new Uint8Array(await res.arrayBuffer());
+        const mediaType = res.headers.get("content-type") ?? "image/jpeg";
+        const { output } = await visionCall(env, (model) =>
+          generateText({
+            model,
+            messages: [{ role: "user", content: [{ type: "image", image, mediaType }, { type: "text", text: PICTURE_CHECK_PROMPT }] }],
+            output: Output.object({ schema: PictureCheckSchema }),
+            maxOutputTokens: 3000,
+          }),
+        );
+        if (output?.person !== false || output?.filmable !== true) rejected.add(src);
+      } catch (error) {
+        console.warn("picture check failed, not using it:", src, error instanceof Error ? error.message : error);
+        rejected.add(src);
+      }
+    }),
+  );
+  if (rejected.size) console.log(`plan: dropped ${rejected.size} of ${unique.length} pictures (people, maps, flags, charts…)`);
+  return rejected;
+}
+
+const FaceBody = z.object({
+  /** A JPEG frame from the playing video, base64. */
+  image: z.string().max(600_000),
+  /** The host's description, from the plan's bible. */
+  host: z.string().max(1500),
+});
+
+/** Find the host's head in a video frame: a box (fractions of the frame) and a clarity score from 0 to 3. */
+export async function face(req: Request, env: Env): Promise<Response> {
+  const raw = (await req.json().catch(() => null)) as { model?: unknown } | null;
+  // Local dev only: try another model per request ({"model": "google/…"}).
+  if (import.meta.env.DEV && typeof raw?.model === "string") env = { ...env, VISION_MODEL: raw.model } as Env;
+  const parsed = FaceBody.safeParse(raw);
+  if (!parsed.success) return json({ error: "Bad face request." }, 400);
+  try {
+    const image = Uint8Array.from(atob(parsed.data.image), (c) => c.charCodeAt(0));
+    const { output } = await visionCall(env, (model) =>
+      generateText({
+        model,
+        messages: [{ role: "user", content: [{ type: "image", image, mediaType: "image/jpeg" }, { type: "text", text: facePrompt(parsed.data.host) }] }],
+        output: Output.object({ schema: FaceSchema }),
+        // Newer Gemini models think before they answer; leave room for that.
+        maxOutputTokens: 3000,
+      }),
+    );
+    if (!output?.found || output.box_2d.length !== 4) return json({ found: false });
+    const [ymin, xmin, ymax, xmax] = output.box_2d;
+    // Gemini answers in thousandths; some other models answer in fractions.
+    const scale = Math.max(ymin, xmin, ymax, xmax) > 1.5 ? 1000 : 1;
+    const clamp = (v: number) => Math.min(1, Math.max(0, v / scale));
+    const box = { top: clamp(ymin), left: clamp(xmin), bottom: clamp(ymax), right: clamp(xmax) };
+    if (box.bottom <= box.top || box.right <= box.left) return json({ found: false });
+    return json({ found: true, box, clarity: output.clarity });
+  } catch (error) {
+    console.error("face failed", error);
+    return json({ error: "Face check failed." }, 502);
+  }
 }

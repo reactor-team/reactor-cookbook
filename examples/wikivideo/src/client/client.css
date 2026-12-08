@@ -486,3 +486,6 @@ button.wv-fork { background: none; border: 0; padding: 0; cursor: pointer; }
 .wv-bar-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .wv-bar-middle { overflow: hidden; }
 .wv-remix-manual { width: 100%; margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--wv-marker); background: #12100e; color: #e9e2d4; font: 12px/1.4 ui-monospace, Menlo, monospace; resize: vertical; }
+
+/* The host's caught face, next to the show name in the guide. */
+.wv-host-thumb { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; vertical-align: -6px; margin-right: 8px; border: 2px solid var(--wv-marker); }

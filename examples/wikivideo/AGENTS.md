@@ -80,7 +80,8 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | Different planning or tone | `PLAN_INTRO`, `PLAN_FUNNY`, `PLAN_SERIOUS`, `PLAN_RULES`, `PlanSchema` in `src/shared/show.ts` |
 | Different shots | `DIRECTOR_SYSTEM`, `ShotSchema`, `assemblePrompt()` in `src/shared/show.ts` |
 | Another content source (news, recipes, docs) | `fetchArticle()` and `digest()` in `src/worker/article.ts`; keep the `Article` shape. See `docs/EPISODES.md`. |
-| Another LLM or provider | `src/worker/llm.ts`, and `PLAN_MODEL` / `DIRECTOR_MODEL` in `wrangler.jsonc` |
+| Another LLM or provider | `src/worker/llm.ts`, and `PLAN_MODEL` / `DIRECTOR_MODEL` / `VISION_MODEL` in `wrangler.jsonc` |
+| How the host's face is kept the same | `src/client/host.ts`, `face()` in `src/worker/api.ts`, `FaceSchema` in `src/shared/show.ts` |
 | The page-to-TV animation | `src/client/transitions.ts` |
 | The look of the bar, TV and guide | `src/client/client.css` (all classes start with `wv-`) |
 | Which Wikipedia parts are kept or replaced | the `HTMLRewriter` handlers in `src/worker/wiki.ts` |
@@ -94,8 +95,9 @@ Keep these when you change the app. Each one has a reason.
 
 - **Keys stay on the server.** `REACTOR_API_KEY` is a Worker secret (`.dev.vars` locally) and only code in `src/worker/` reads it. Never send it to the browser or commit `.dev.vars`.
 - **One way to get a video session.** `token()` in `src/worker/api.ts` swaps the key for a short-lived token that allows one `reactor/pika-h3-flex` session, limited by `TOKEN_LIMIT`. Don't add another path.
-- **One place picks the language model:** `src/worker/llm.ts`. Route every call through `llmCall()`, which falls back to Workers AI if the gateway fails, so the app keeps working.
+- **One place picks the language model:** `src/worker/llm.ts`. Route every text call through `llmCall()` and every picture call through `visionCall()`; both fall back to Workers AI if the gateway fails, so the app keeps working.
 - **The facts come from the planner.** The director only fills in shot fields, and `assemblePrompt()` adds the planner's spoken line as written. Don't let a model rewrite the line.
+- **No pictures of people go to the video model.** It copies faces. `unusablePictures()` in `src/worker/api.ts` checks every article picture before it is used; the only face sent is the host's own, caught from an earlier clip.
 - **Serious topics are decided first.** `isSerious()` runs before planning, and a serious topic gets planner instructions with no comedy in them. Don't merge this into one prompt: small models ignore "be funny, except when…".
 - **Respect Wikipedia.** `src/worker/wiki.ts` keeps `/wiki/` links in the app, sends everything else to wikipedia.org, and keeps Wikimedia's logos off the page. The text is CC BY-SA: keep the attribution in the footer and in the README.
 - **Keep the credits.** Keep the "powered by Reactor" credit (`src/client/PoweredBy.tsx` and the footer in `src/worker/wiki.ts`) and the Remix panel (`src/client/Remix.tsx`) unless the user asks you to remove them. Keep `NOTICE`.

@@ -4,6 +4,7 @@ import { VIBES, type ClipFormat, type PageData, type PlanResponse, type PlannedC
 import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy, ReactorBadge } from "./PoweredBy";
 import { crtOff, crtOn, flip, highlightSection } from "./transitions";
+import { HostCatcher, type HostCrop } from "./host";
 
 import { EPISODE } from "../shared/config";
 
@@ -16,7 +17,7 @@ type Plan = PlanResponse["plan"];
 type Model = ReturnType<typeof usePikaH3Flex>;
 type FileRef = Awaited<ReturnType<Model["uploadFile"]>>;
 type ChapterState = "waiting" | "writing" | "building" | "ready" | "onair" | "aired" | "failed";
-type Prepared = { index: number; format: ClipFormat; text: string; picture: string | null; from: string | null };
+type Prepared = { index: number; format: ClipFormat; text: string; picture: string | null; from: string | null; host: FileRef | null };
 export type Mode = "reading" | "opening" | "theater" | "pip" | "closing";
 export type OnAir = { show: string; chapter: number; total: number; title: string } | null;
 
@@ -80,6 +81,10 @@ export function Episode(props: {
   const prepared = useRef<Prepared | null>(null);
   const preparing = useRef(false);
   const uploads = useRef(new Map<string, FileRef>());
+  // The host's face, caught from their first clips and sent with their later ones (see host.ts).
+  const hostCatcher = useRef<HostCatcher | null>(null);
+  const hostRef = useRef<{ ref: FileRef; clarity: number } | null>(null);
+  const [hostThumb, setHostThumb] = useState<string | null>(null);
   const lastClip = useRef<string | null>(null);
   const started = useRef(false);
   const lastScroll = useRef<number | null>(null);
@@ -122,6 +127,7 @@ export function Episode(props: {
         step("Pitching the episode");
         const p = await planning;
         planRef.current = p;
+        hostCatcher.current = new HostCatcher(p.bible.slice(0, 1500), (crop) => void keepHost(crop));
         setPlan(p);
         setStates(p.chapters.map(() => "waiting"));
         step("Warming up the GPUs");
@@ -139,6 +145,7 @@ export function Episode(props: {
     const leave = () => void latest.current.model.disconnect();
     window.addEventListener("pagehide", leave);
     return () => {
+      hostCatcher.current?.stop();
       window.removeEventListener("pagehide", leave);
       void latest.current.model.disconnect();
     };
@@ -189,6 +196,9 @@ export function Episode(props: {
       setWaitingForReel(false);
       setSteps((st) => st.map((x) => ({ ...x, done: true })));
       if (i !== undefined) {
+        const video = pictureEl.current?.querySelector("video");
+        if (planRef.current?.chapters[i]?.host && video) hostCatcher.current?.watch(video);
+        else hostCatcher.current?.stop();
         setOnAir((prev) => {
           if (prev === null && pictureEl.current) crtOn(pictureEl.current);
           return i;
@@ -199,6 +209,7 @@ export function Episode(props: {
     } else if (m.type === "clip_finished") {
       const i = chapterOf.current.get(m.clip.clip_id);
       if (i !== undefined) setState(i, "aired");
+      hostCatcher.current?.stop();
       if (m.clip.clip_id === lastClip.current) {
         say("that's all, folks");
         setOnAir(null);
@@ -255,7 +266,10 @@ export function Episode(props: {
     // A chapter that continues the same shot carries the last clip's tail; a cut starts fresh.
     const from = !chapter.cut && index > 0 ? tip.current : null;
     const pic = chapter.pictureSrc;
-    const format: ClipFormat = from || pic ? { kind: "ref2va", pictures: pic ? 1 : 0, tail: from ? 1 : null } : { kind: "t2va" };
+    // Once the host's face has been caught, every chapter that shows the host gets it as <Picture 1>.
+    const host = chapter.host ? (hostRef.current?.ref ?? null) : null;
+    const pictures = (host ? 1 : 0) + (pic ? 1 : 0);
+    const format: ClipFormat = from || pictures ? { kind: "ref2va", pictures, tail: from ? 1 : null, host: Boolean(host) } : { kind: "t2va" };
     const t0 = performance.now();
     let text = "";
     try {
@@ -284,8 +298,8 @@ export function Episode(props: {
       say("director: request failed; improvising");
     }
     if (!text) text = fallbackPrompt(chapter, p, format);
-    say(`script  ch${index + 1} (${((performance.now() - t0) / 1000).toFixed(1)}s, ${format.kind}${from ? " +tail" : ""}${pic ? " +picture" : ""})`);
-    prepared.current = { index, format, text, picture: pic, from };
+    say(`script  ch${index + 1} (${((performance.now() - t0) / 1000).toFixed(1)}s, ${format.kind}${from ? " +tail" : ""}${host ? " +host" : ""}${pic ? " +picture" : ""})`);
+    prepared.current = { index, format, text, picture: pic, from, host };
     preparing.current = false;
     setTick((n) => n + 1);
   }
@@ -302,6 +316,18 @@ export function Episode(props: {
     return ref;
   }
 
+  /** A better crop of the host's face: upload it, and use it for the host's next chapters. */
+  async function keepHost(crop: HostCrop) {
+    try {
+      const ref = await latest.current.model.uploadFile(new File([crop.blob], "host.jpg", { type: "image/jpeg" }), { name: "host.jpg" });
+      hostRef.current = { ref, clarity: crop.clarity };
+      setHostThumb(crop.url);
+      say(`host    face caught (clarity ${crop.clarity}/3): later chapters keep it`);
+    } catch {
+      say("host    face caught but upload failed");
+    }
+  }
+
   async function send(next: Prepared) {
     setEnqueuing(true);
     const m = latest.current.model;
@@ -309,13 +335,18 @@ export function Episode(props: {
     const t0 = performance.now();
     const params: Record<string, unknown> = { prompt: next.text, seconds: CLIP_SECONDS };
     if (next.format.kind === "ref2va") {
+      // The host first (<Picture 1>), then the article picture.
+      const images: FileRef[] = next.host ? [next.host] : [];
       if (next.picture) {
         try {
-          params.reference_images = [await upload(m, next.picture)];
-          params.reference_order = ["image"];
+          images.push(await upload(m, next.picture));
         } catch {
           say(`picture for ch${next.index + 1} failed to load`);
         }
+      }
+      if (images.length) {
+        params.reference_images = images;
+        params.reference_order = images.map(() => "image");
       }
       if (next.from) {
         params.continue_from_clip_id = next.from;
@@ -452,7 +483,10 @@ export function Episode(props: {
         <aside className="wv-guide" aria-label="Episode guide">
           <div className="wv-guide-head">
             <span className="wv-kicker">Now showing</span>
-            <h2>{plan?.show ?? "Planning…"}</h2>
+            <h2>
+              {hostThumb && <img className="wv-host-thumb" src={hostThumb} alt="" title="The host's face, kept the same in every chapter" />}
+              {plan?.show ?? "Planning…"}
+            </h2>
             <span className="wv-guide-meta">
               {plan ? `${plan.format} · ${airedCount}/${total} aired` : `${VIBES[vibe].emoji} ${VIBES[vibe].label}`}
               {serious && <span className="wv-straight" title="This topic is serious, so Wikivideo ignores the show style and makes a respectful documentary."> · played straight</span>}
@@ -617,11 +651,13 @@ function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat): string 
   if (format.kind === "t2va") {
     return `integrated_multimodal_description:\n[Shot 1] ${c.beat} ${p.bible} ${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\nThe show's light theme, quiet under speech.`;
   }
+  const article = format.pictures > (format.host ? 1 : 0) ? (format.host ? 2 : 1) : 0;
   const subjects = [
-    format.pictures ? "<Subject 1> is the subject from <Picture 1>, retaining its appearance." : "",
+    format.host ? "<Subject 1> is the host from <Picture 1>, retaining their face, hair and clothes exactly." : "",
+    article ? `<Subject ${article}> is the subject from <Picture ${article}>, retaining its appearance.` : "",
     format.tail ? `<Video ${format.tail}> is the previous clip; this clip continues directly from its final moments.` : "",
   ]
     .filter(Boolean)
     .join("\n");
-  return `subject_definitions:\n${subjects}\n\nsummary:\n${format.tail ? "[video continuation]" : "[reference generation]"} ${c.title}.\n\nretention_analysis:\n${format.pictures ? "<Subject 1>: fully_preserved - retain the defined appearance.\n" : ""}${format.tail ? `<Video ${format.tail}>: continue its final moment.` : ""}\n\ndetailed_description:\n[Shot 1] ${c.beat} ${p.bible} ${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\nThe show's light theme, quiet under speech.`;
+  return `subject_definitions:\n${subjects}\n\nsummary:\n${format.tail ? "[video continuation]" : "[reference generation]"} ${c.title}.\n\nretention_analysis:\n${format.host ? "<Subject 1>: fully_preserved - the same host as in every other clip.\n" : ""}${article ? `<Subject ${article}>: fully_preserved - retain the defined appearance.\n` : ""}${format.tail ? `<Video ${format.tail}>: continue its final moment.` : ""}\n\ndetailed_description:\n[Shot 1] ${c.beat} ${p.bible} ${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\nThe show's light theme, quiet under speech.`;
 }

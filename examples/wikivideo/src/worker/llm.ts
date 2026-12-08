@@ -59,3 +59,17 @@ export async function llmCall<T>(env: Env, model: string, run: (m: LanguageModel
     return run(llm(env, model));
   }
 }
+
+/** Workers AI model that can look at pictures, used if the gateway's vision model fails. */
+export const WORKERS_AI_VISION_FALLBACK = "@cf/meta/llama-4-scout-17b-16e-instruct";
+
+/** Run one call that looks at a picture, on VISION_MODEL or, if that fails, on Workers AI. */
+export async function visionCall<T>(env: Env, run: (m: LanguageModel) => Promise<T>): Promise<T> {
+  const model = env.VISION_MODEL || "google/gemini-3.5-flash";
+  try {
+    return await run(llm(env, model));
+  } catch (error) {
+    console.warn(`llm: vision ${model} failed, falling back to ${WORKERS_AI_VISION_FALLBACK}:`, error instanceof Error ? error.message : error);
+    return run(llm(env, WORKERS_AI_VISION_FALLBACK));
+  }
+}

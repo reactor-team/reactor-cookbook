@@ -21,11 +21,13 @@ export const isVibe = (v: unknown): v is Vibe => typeof v === "string" && v in V
 
 export const ChapterSchema = z.object({
   section: z.number().int().min(0).describe("The [section N] number of the article this chapter explains; 0 for the introduction."),
-  title: z.string().describe("Short on-screen chapter title, 2-5 words, can be a pun."),
+  dark: z.boolean().describe("True if this chapter covers a war, a dictator or dictatorship, colonial rule, slavery, persecution, a massacre, a disaster, a disease, deaths or victims. Dark chapters are told straight: no jokes, puns or alliteration in their title or line."),
+  title: z.string().describe("Short on-screen chapter title, 2-5 words. Can be a pun, unless dark is true: then a plain factual title such as \"Fascist Rule\" or \"World War II\"."),
   beat: z.string().describe("What we SEE in this ~10 second clip: one clear visual action, who or what is on screen, where. 1-2 sentences, present tense."),
-  line: z.string().describe("The one thing the host or narrator SAYS in this clip: a real fact from that section, said in the show's voice, funny where possible. 12-24 words, plain English, no quotes inside."),
-  picture: z.number().int().nullable().describe("The [picture N] number from the article to use as the visual reference for this chapter, or null. Only use photos that clearly show the subject or setting; never diagrams, maps, charts or logos."),
+  line: z.string().describe("The one thing the host or narrator SAYS in this clip: a real fact from that section, said in the show's voice, funny where possible (never when dark is true). 12-24 words, plain English, no quotes inside."),
+  picture: z.number().int().nullable().describe("The [picture N] number from the article to use as the visual reference for this chapter, or null. Only photos that clearly show a place, an object, an animal or an artwork; never a picture of a person (a photo, painting or statue of a real human), and never diagrams, maps, charts or logos."),
   cut: z.boolean().describe("True when this chapter starts with a hard cut to a new scene; false when it continues the previous shot."),
+  host: z.boolean().describe("True when the host is seen on screen in this clip; false when only their voice is heard over other footage."),
 });
 
 export const PlanSchema = z.object({
@@ -73,7 +75,9 @@ const PLAN_FUNNY = `- The last chapter is a sign-off that lands a joke and wraps
 
 The episode must teach real facts from the article. Every chapter's line states a true fact from its section in plain words (numbers, names, dates are good). Never invent facts.
 
-Make it funny and charming: committed deadpan, absurd but affectionate staging, visual gags, a host who takes the format very seriously. Keep it kind; no mockery of real people.`;
+Make it funny and charming: committed deadpan, absurd but affectionate staging, visual gags, a host who takes the format very seriously. Keep it kind; no mockery of real people.
+
+When a chapter covers something dark (a war, a dictatorship, colonial rule, slavery, persecution, a massacre, a disaster, deaths, victims, illness), play that chapter straight: a plain, factual title (no puns, alliteration or words like "fiasco"), no jokes, a calm line.`;
 
 const PLAN_SERIOUS = `- The last chapter is a quiet, respectful close that reflects on why the subject matters.
 
@@ -85,7 +89,9 @@ const PLAN_RULES = `Rules:
 - One chapter is one clear visual action that fits in 10 seconds. Never cram two events into one.
 - Keep one recurring host or narrator with a fixed look and voice (in the bible). The host can appear on screen in some chapters and be heard over footage in others.
 - Visuals must be filmable as live action or high-quality animation: show the subject itself, the places, the people (as generic actors, never as photorealistic depictions of real living people), reenactments, objects. No on-screen text, signs or props with writing, captions, charts, diagrams or maps.
-- Use the article's pictures (listed with [picture N], their section and caption) as references where a photo clearly shows the subject or setting of a chapter. Reuse the best photo of the subject for several chapters if it helps keep the subject consistent. Not every chapter needs one.
+- Use the article's pictures (listed with [picture N], their section and caption) as references where a photo clearly shows a place, an object, an animal or an artwork in a chapter. Reuse the best photo of the subject for several chapters if it helps keep the subject consistent. Not every chapter needs one.
+- Never pick a picture of a person (a photo, painting or statue of a real human). The video model would copy that person's face, for example onto the host. Real people in the story are played by generic actors.
+- Mark host true for the chapters where the host is seen on screen. Show the host in the first chapter, so viewers meet them.
 - cut is true for the first chapter and whenever the scene changes; false when a chapter continues the same shot as the one before it. Use cuts freely: most chapters start a new scene.
 
 Reply with the plan only.`;
@@ -112,7 +118,8 @@ ${input.digest}`;
 /** Which Pika prompt format a clip uses, and the labels it may name. */
 export type ClipFormat =
   | { kind: "t2va" }
-  | { kind: "ref2va"; pictures: number; tail: number | null };
+  /** `host`: <Picture 1> is a close-up of the host from an earlier clip; an article picture, if any, comes after it. */
+  | { kind: "ref2va"; pictures: number; tail: number | null; host?: boolean };
 
 export const ShotSchema = z.object({
   subject: z.string().describe("Only when the request gives a reference picture: what the picture shows and exactly what to keep, e.g. 'the emu, retaining its shaggy grey-brown plumage, long neck and red eyes'. Empty string otherwise."),
@@ -163,7 +170,16 @@ ${history}
 Chapter ${r.number} of ${r.total}: "${r.chapter.title}". ${how}
 What we see: ${r.chapter.beat}
 Line that will be spoken (for timing and mood only): ${r.chapter.line}
-Reference picture: ${r.picture && r.clip.kind === "ref2va" && r.clip.pictures ? r.picture : "none (leave subject empty)"}${r.nextBeat ? `\n\nNext chapter, for context only (do not show it): ${r.nextBeat}` : ""}`;
+${pictureLines(r.clip, r.picture)}${r.nextBeat ? `\n\nNext chapter, for context only (do not show it): ${r.nextBeat}` : ""}`;
+}
+
+function pictureLines(clip: ClipFormat, picture?: string): string {
+  const host = clip.kind === "ref2va" && clip.host;
+  const article = clip.kind === "ref2va" && picture && clip.pictures > (host ? 1 : 0);
+  const lines = [];
+  if (host) lines.push("<Picture 1> is a close-up of the host, taken from an earlier clip. The host is on screen and must look exactly like it: same face, hair and clothes.");
+  lines.push(article ? `Article picture (<Picture ${host ? 2 : 1}>): ${picture}` : "Article picture: none (leave subject empty).");
+  return lines.join("\n");
 }
 
 /** Assemble Pika's prompt format from the director's fields and the plan's spoken line. */
@@ -175,10 +191,17 @@ export function assemblePrompt(shot: Shot, line: string, clip: ClipFormat): stri
   }
   const defs: string[] = [];
   const keep: string[] = [];
-  if (clip.pictures) {
+  let n = 0;
+  if (clip.host) {
+    n += 1;
+    defs.push(`<Subject ${n}> is the host from <Picture ${n}>, retaining their face, hair and clothes exactly.`);
+    keep.push(`<Subject ${n}> (appears in [Shot 1]): fully_preserved - the same host as in every other clip.`);
+  }
+  if (clip.pictures > n) {
+    n += 1;
     const subject = shot.subject.trim() || "the subject of the photo, retaining its appearance";
-    defs.push(`<Subject 1> is ${subject.replace(/\.$/, "")}, from <Picture 1>.`);
-    keep.push("<Subject 1> (appears in [Shot 1]): fully_preserved - retain the defined appearance.");
+    defs.push(`<Subject ${n}> is ${subject.replace(/\.$/, "")}, from <Picture ${n}>.`);
+    keep.push(`<Subject ${n}> (appears in [Shot 1]): fully_preserved - retain the defined appearance.`);
   }
   if (clip.tail) {
     defs.push(`<Video ${clip.tail}> is the previous clip; this clip continues directly from its final moments.`);
@@ -200,3 +223,43 @@ export type PlanResponse = {
 
 /** What the Worker tells the injected client about the page it is on. */
 export type PageData = { slug: string; title: string; lang: string; watchable: boolean; autoWatch: boolean; vibe: Vibe; mobile: boolean; mainPage: boolean };
+
+// Keeping the host the same: the video model redraws the host from the bible's
+// words in every clip, so their face drifts. While the host is on screen, the
+// app samples frames, asks a vision model for a box around the host's head and
+// how clear it is, and keeps the clearest crop as a reference picture for the
+// host's later clips (see src/client/host.ts and docs/EPISODES.md).
+
+/** How clearly a frame shows the host's face, from 0 to 3. */
+export const FACE_CLARITY = [
+  "the host isn't in the picture",
+  "small, turned away, or blocked",
+  "visible but blurry or at an angle",
+  "sharp, front-on, and unblocked",
+];
+
+export const FaceSchema = z.object({
+  found: z.boolean().describe("True if the host's head is visible in the frame."),
+  // Gemini's own box format: [ymin, xmin, ymax, xmax], each from 0 to 1000.
+  box_2d: z.array(z.number()).describe("A tight box around just the host's head, as [ymin, xmin, ymax, xmax] scaled from 0 to 1000. Empty if not found."),
+  clarity: z.number().int().min(0).max(3).describe(`How clearly the frame shows the host's face: ${FACE_CLARITY.map((c, i) => `${i} = ${c}`).join("; ")}.`),
+});
+export type FaceAnswer = z.infer<typeof FaceSchema>;
+
+export function facePrompt(host: string): string {
+  return `This is a frame from a TV show. The host is: ${host}
+
+Find the host's head. Give a tight box around just the head (about as wide as the head, not the shoulders), and score how clearly the face is shown. If several people are visible, pick the one who matches the host's description.`;
+}
+
+/**
+ * Whether an article picture can be a reference for the video model. Pictures
+ * of people are never used (the model would copy the face), and neither are
+ * pictures it can't film from (maps, flags, charts, logos, diagrams).
+ */
+export const PictureCheckSchema = z.object({
+  person: z.boolean().describe("True if a person is one of the main subjects: a photo, painting, drawing or statue of a human. Crowds far away or tiny figures in a landscape don't count."),
+  filmable: z.boolean().describe("True if it shows a real-looking place, object, animal, building or artwork. False for maps, flags, coats of arms, charts, diagrams, logos, text or symbols."),
+});
+
+export const PICTURE_CHECK_PROMPT = "Look at this picture from a Wikipedia article. Does it show a person as a main subject? And does it show something a film crew could shoot (a place, object, animal, building or artwork), rather than a map, flag, chart, diagram, logo or text?";

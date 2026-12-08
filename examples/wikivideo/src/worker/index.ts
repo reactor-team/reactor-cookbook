@@ -1,4 +1,4 @@
-import { director, image, plan, token } from "./api";
+import { director, face, image, plan, token } from "./api";
 import { proxyWiki } from "./wiki";
 
 export default {
@@ -16,6 +16,7 @@ export default {
     if (pathname === "/api/plan" && req.method === "POST") return plan(req, env);
     if (pathname === "/api/director" && req.method === "POST") return director(req, env);
     if (pathname === "/api/image") return image(url);
+    if (pathname === "/api/face" && req.method === "POST") return face(req, env);
     if (pathname.startsWith("/w/")) {
       // Other MediaWiki paths (edit, history, load.php) belong on Wikipedia itself.
       return Response.redirect(`https://${url.searchParams.get("lang") ?? "en"}.wikipedia.org${pathname}${url.search}`, 302);
