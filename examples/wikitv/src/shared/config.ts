@@ -13,7 +13,7 @@ export const APP = {
    * Wikimedia asks every client to identify itself with a contact URL.
    * Change this to your own site or repository before you deploy.
    */
-  userAgent: "WikiTV/1.0 (https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikitv)",
+  userAgent: "WikiTV/1.0 (https://television.wiki; https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikitv)",
   /** Who made it. Shown at the bottom of the Remix panel. A fork adds its own names. */
   credits: [
     { name: "Alberto Taiuti", url: "https://github.com/snowzurfer" },

@@ -5,6 +5,11 @@ export default {
   async fetch(req, env): Promise<Response> {
     const url = new URL(req.url);
     const { pathname } = url;
+    // Optional: with your own domain, send page visits on any other host (workers.dev, www.) there.
+    const canonical = (env as Env & { CANONICAL_HOST?: string }).CANONICAL_HOST;
+    if (canonical && url.hostname !== canonical && !import.meta.env.DEV && (req.method === "GET" || req.method === "HEAD")) {
+      return Response.redirect(`https://${canonical}${pathname}${url.search}`, 301);
+    }
     // Wikipedia's search form submits to /w/index.php; everything else under /wiki/ is a page.
     if (pathname.startsWith("/wiki/") || pathname === "/w/index.php") {
       if (req.method !== "GET" && req.method !== "HEAD") return new Response("Method not allowed", { status: 405 });

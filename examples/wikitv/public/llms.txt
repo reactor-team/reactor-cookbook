@@ -1,6 +1,6 @@
 # WikiTV
 
-> Wikipedia as a live TV show. Browse the real Wikipedia; press Watch and the page folds into a TV that plays the article as an episode generated in real time by Pika H3 Flex on Reactor (https://reactor.inc). Open source (Apache-2.0) and made to be forked.
+> Wikipedia as a live TV show. Browse the real Wikipedia; press Watch and the page folds into a TV that plays the article as an episode generated in real time by Pika H3 Flex on Reactor (https://reactor.inc). Open source (Apache-2.0) and made to be forked. Live at https://television.wiki.
 
 ## Make your own
 

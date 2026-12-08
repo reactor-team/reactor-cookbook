@@ -14,3 +14,7 @@ REACTOR_API_KEY=rk_your_api_key_here
 # Optional: use a named gateway instead of the account's "default" one.
 # AI_GATEWAY_ID=
 
+# Optional, production only: your own domain (for example example.com). Page visits on
+# any other host, such as the workers.dev address or www., are redirected there.
+# CANONICAL_HOST=
+

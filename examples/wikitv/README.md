@@ -10,6 +10,8 @@ a real-time video model running on [Reactor](https://reactor.inc), films each
 shot with sound. The first chapter plays about 12 seconds after you press Watch,
 and the later chapters are filmed while the earlier ones play.
 
+**Try it at [television.wiki](https://television.wiki).**
+
 ![An episode about the octopus, with the chapter guide on the right](./public/screenshot.jpg)
 
 ## What it does
@@ -111,6 +113,13 @@ If your Cloudflare login has more than one account, set `CLOUDFLARE_ACCOUNT_ID`
 first. To add AI Gateway credits, open the Cloudflare dashboard, then
 **AI → AI Gateway**. They take effect without a redeploy.
 
+To use your own domain, add it to your Cloudflare account, then attach it to
+the Worker in the dashboard: **Workers & Pages → wikitv → Settings → Domains &
+Routes → Add → Custom domain**. Keep it out of `wrangler.jsonc`, so copies of
+your code still deploy on accounts that don't own the domain. To send visitors
+from the workers.dev address to your domain, run
+`npx wrangler secret put CANONICAL_HOST` and enter the domain.
+
 Before you share your copy, set `APP.userAgent` in `src/shared/config.ts` to
 name your site (Wikimedia asks every client to identify itself), and
 `APP.sourceUrl` to your code, so the Remix button points to it.
@@ -126,6 +135,7 @@ name your site (Wikimedia asks every client to identify itself), and
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
 | `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |
+| `CANONICAL_HOST` | optional secret | Your own domain. Page visits on any other host (workers.dev, `www.`) are redirected there. |
 
 Locally, secrets come from `.dev.vars`. Once deployed, they are Worker secrets.
 
