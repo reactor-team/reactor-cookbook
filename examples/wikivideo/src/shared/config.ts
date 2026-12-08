@@ -14,6 +14,11 @@ export const APP = {
    * Change this to your own site or repository before you deploy.
    */
   userAgent: "Wikivideo/1.0 (https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikivideo)",
+  /** Who made it. Shown at the bottom of the Remix panel. A fork adds its own names. */
+  credits: [
+    { name: "Alberto Taiuti", url: "https://github.com/snowzurfer" },
+    { name: "Tom Krcha", url: "https://github.com/tomkrcha0" },
+  ],
 } as const;
 
 /** The real-time model, on Reactor. The client SDK is @reactor-models/pika-h3-flex. */

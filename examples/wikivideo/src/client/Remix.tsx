@@ -103,6 +103,16 @@ export function RemixPanel() {
           Real-time video by{" "}
           <a href={reactorUrl("remix")} target="_blank" rel="noopener">Reactor</a>. Get an API key there to run your own.
         </p>
+        <p className="wv-remix-fine wv-remix-credits">
+          Made by{" "}
+          {APP.credits.map((c, i) => (
+            <span key={c.url}>
+              {i > 0 && (i === APP.credits.length - 1 ? " and " : ", ")}
+              <a href={c.url} target="_blank" rel="noopener">{c.name}</a>
+            </span>
+          ))}
+          .
+        </p>
       </div>
     </>
   );

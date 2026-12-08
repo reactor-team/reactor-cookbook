@@ -36,6 +36,10 @@
     "node": ">=22"
   },
   "license": "Apache-2.0",
+  "contributors": [
+    "Alberto Taiuti (https://github.com/snowzurfer)",
+    "Tom Krcha (https://github.com/tomkrcha0)"
+  ],
   "description": "Browse Wikipedia, press Watch, and the page turns into a live TV episode made in real time with Pika H3 Flex on Reactor.",
   "allowScripts": {
     "workerd": true,

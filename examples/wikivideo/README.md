@@ -214,6 +214,9 @@ the prompts, the timings, and how to use another source than Wikipedia.
 
 ## Credits
 
+Made by [Alberto Taiuti](https://github.com/snowzurfer) and
+[Tom Krcha](https://github.com/tomkrcha0).
+
 Part of the [Reactor Cookbook](../../README.md). Pika H3 Flex is by Pika Labs.
 The director's continuity rules are adapted from
 [DreamVerse Harness](https://github.com/fastvideo-project/dreamverse-harness)
