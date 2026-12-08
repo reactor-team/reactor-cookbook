@@ -1,0 +1,314 @@
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { PikaH3FlexProvider } from "@reactor-models/pika-h3-flex";
+import { VIBES, type PageData, type Vibe } from "../shared/show";
+import { Episode, type Mode, type OnAir } from "./Episode";
+import { Intro, introSeen, markIntroSeen } from "./Intro";
+import { PoweredBy } from "./PoweredBy";
+import { freezePage, pageIntoScreen, pageOutOfScreen, startReading, unfreezePage } from "./transitions";
+
+type Stage = "idle" | Mode;
+
+// One audio element for the whole page. Mobile Safari only lets an element make
+// sound if it was started inside a user gesture, and the episode's audio track
+// arrives seconds after the tap, so we start this one silently on the tap itself.
+const tvAudio = new Audio();
+tvAudio.autoplay = true;
+const SILENCE = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=";
+function unlockAudio() {
+  tvAudio.srcObject = null;
+  tvAudio.src = SILENCE;
+  void tvAudio.play().then(() => tvAudio.pause()).catch(() => {});
+}
+
+/** A fresh JWT per episode: a session can only be driven by the token that opened it. */
+function tokenSource() {
+  let token: Promise<string> | null = null;
+  return () =>
+    (token ??= fetch("/api/token", { cache: "no-store" }).then(async (res) => {
+      const data = (await res.json()) as { jwt?: string; error?: string };
+      if (!res.ok || !data.jwt) {
+        token = null;
+        throw new Error(data.error ?? "Could not get a session token.");
+      }
+      return data.jwt;
+    }));
+}
+
+const READING_LINES = (title: string) => [
+  `📖 Reading “${title}”`,
+  "🖍️ Highlighting the good bits",
+  "📸 Picking out the photos",
+  "🎬 Pitching the episode",
+  "📡 Warming up the GPUs",
+];
+
+export function App({ page }: { page: PageData }) {
+  const [stage, setStage] = useState<Stage>("idle");
+  const [vibe, setVibe] = useState<Vibe>(page.vibe);
+  const [episode, setEpisode] = useState<{ key: number; jwt: () => Promise<string> } | null>(null);
+  const [onAir, setOnAir] = useState<OnAir>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [line, setLine] = useState(0);
+  const screen = useRef<HTMLDivElement | null>(null);
+  const stopReading = useRef<(() => Promise<void>) | null>(null);
+  const readingSince = useRef(0);
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
+  // First visit: a one-time welcome that spotlights the Watch button. Not for
+  // people who arrived via a "watch" link: they already know, and it starts on its own.
+  const [intro, setIntro] = useState(false);
+  useEffect(() => {
+    if (page.autoWatch) return markIntroSeen();
+    if (introSeen()) return;
+    const t = setTimeout(() => setIntro(true), 700); // let Wikipedia land first
+    return () => clearTimeout(t);
+  }, [page.autoWatch]);
+  function closeIntro() {
+    markIntroSeen();
+    setIntro(false);
+  }
+
+  // On Wikipedia's Main Page, Watch plays today's featured article.
+  const [featured, setFeatured] = useState<{ path: string; title: string } | null>(null);
+  useEffect(() => {
+    if (!page.mainPage) return;
+    const a = document.querySelector<HTMLAnchorElement>("#mp-tfa b a[href], #mp-tfa p > a[href]");
+    if (a) setFeatured({ path: new URL(a.href).pathname, title: a.textContent?.trim() || "today's featured article" });
+  }, [page.mainPage]);
+
+  function watchFeatured() {
+    if (!featured) return;
+    closeIntro();
+    const q = new URLSearchParams({ watch: "1" });
+    if (vibe !== "auto") q.set("vibe", vibe);
+    if (page.lang !== "en") q.set("lang", page.lang);
+    location.href = `${featured.path}?${q}`;
+  }
+
+  // The static placeholder bar the Worker painted is replaced by ours.
+  useEffect(() => {
+    document.getElementById("wv-bar-placeholder")?.remove();
+    const h1 = document.getElementById("firstHeading");
+    if (h1 && page.watchable) {
+      const slot = document.createElement("span");
+      slot.className = "wv-title-slot";
+      h1.append(slot);
+      setTitleSlot(slot);
+      return () => {
+        slot.remove();
+      };
+    }
+  }, [page.watchable]);
+
+  // Arriving with ?watch: let the page land, then start.
+  useEffect(() => {
+    if (!page.autoWatch || !page.watchable) return;
+    const url = new URL(location.href);
+    url.searchParams.delete("watch");
+    history.replaceState(null, "", url);
+    const t = setTimeout(() => start(), 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // W to watch.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement;
+      if (t.closest("input, textarea, select, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
+      if ((e.key === "w" || e.key === "W") && stage === "idle") (featured ? watchFeatured() : start());
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  useEffect(() => {
+    if (stage !== "reading" && stage !== "opening") return;
+    const lines = READING_LINES(page.title);
+    const id = setInterval(() => setLine((l) => Math.min(l + 1, lines.length - 1)), 1100);
+    return () => clearInterval(id);
+  }, [stage, page.title]);
+
+  function start() {
+    if (!page.watchable || stage !== "idle") return;
+    unlockAudio();
+    closeIntro();
+    setToast(null);
+    setLine(0);
+    setOnAir(null);
+    setEpisode({ key: Date.now(), jwt: tokenSource() });
+    setStage("reading");
+    readingSince.current = performance.now();
+    stopReading.current = startReading();
+  }
+
+  async function onReady() {
+    // Let the beam finish at least one full read of the page.
+    const wait = Math.max(0, 1700 - (performance.now() - readingSince.current));
+    await new Promise((r) => setTimeout(r, wait));
+    await stopReading.current?.();
+    stopReading.current = null;
+    setStage("opening");
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    if (screen.current) await pageIntoScreen(screen.current);
+    setStage("theater");
+  }
+
+  async function onFail(message: string) {
+    await stopReading.current?.();
+    stopReading.current = null;
+    unfreezePage();
+    setEpisode(null);
+    setStage("idle");
+    setToast(`📺 Technical difficulties: ${message}`);
+  }
+
+  function onMode(next: "theater" | "pip", scrollTo: number | null) {
+    if (next === "pip") unfreezePage(scrollTo ?? undefined);
+    else freezePage();
+    setStage(next);
+  }
+
+  async function onClose(scrollTo: number | null) {
+    const from = stage;
+    setStage("closing");
+    if (from !== "pip" && screen.current) await pageOutOfScreen(screen.current, scrollTo ?? undefined);
+    else unfreezePage();
+    setEpisode(null);
+    setOnAir(null);
+    setStage("idle");
+    setTimeout(() => document.querySelectorAll(".wv-airing").forEach((el) => el.classList.remove("wv-airing", "wv-airing-head")), 6000);
+  }
+
+  function changeVibe(v: Vibe) {
+    setVibe(v);
+    const url = new URL(location.href);
+    if (v === "auto") url.searchParams.delete("vibe");
+    else url.searchParams.set("vibe", v);
+    history.replaceState(null, "", url);
+  }
+
+  const live = stage === "theater" || stage === "pip";
+  const busy = stage === "reading" || stage === "opening";
+
+  return (
+    <>
+      <header className={`wv-bar wv-bar-${stage}`}>
+        <a className="wv-bar-logo" href="/" aria-label="Wikivideo home">
+          <svg viewBox="0 0 48 44" width="30" height="28" aria-hidden="true">
+            <path d="M14 3 24 11 34 3" stroke="#f7f2e8" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+            <rect x="2" y="10" width="44" height="31" rx="7" fill="#f7f2e8" />
+            <rect x="6" y="14" width="30" height="23" rx="4" fill="#0c0e0d" />
+            <text x="21" y="31.5" textAnchor="middle" fontFamily="Georgia, serif" fontSize="17" fontWeight="700" fill="#f7f2e8">W</text>
+            <circle cx="41" cy="19" r="2.2" fill="#e8472c" />
+            <circle cx="41" cy="27" r="2.2" fill="#171412" />
+          </svg>
+          <span className="wv-bar-word">Wiki<i>video</i></span>
+        </a>
+        <PoweredBy placement="bar" />
+
+        <div className="wv-bar-middle">
+          {live && onAir ? (
+            <div className="wv-bar-onair">
+              <span className="wv-rec" /> <b className="wv-long">LIVE</b>
+              <span className="wv-bar-show">{onAir.show}</span>
+              <span className="wv-bar-ch">Ch {onAir.chapter}/{onAir.total} · {onAir.title}</span>
+            </div>
+          ) : busy || (live && !onAir) ? (
+            <div className="wv-bar-status" key={line}>
+              <span className="wv-spinner" /> {live ? "📡 Tuning in…" : READING_LINES(page.title)[line]}
+            </div>
+          ) : toast ? (
+            <div className="wv-bar-toast" role="alert">{toast}</div>
+          ) : (
+            <div className="wv-bar-tag">
+              {featured
+                ? "Open any article, or watch today's featured one"
+                : page.watchable
+                  ? "Press ▶ Watch to turn this page into a TV show"
+                  : "Open any article, then press ▶ Watch"}
+            </div>
+          )}
+        </div>
+
+        <div className="wv-bar-actions">
+          {stage === "idle" && (
+            <button type="button" className="wv-help" onClick={() => setIntro(true)} aria-label="What is Wikivideo?" title="What is this?">
+              ?
+            </button>
+          )}
+          {stage === "idle" && (
+            <label className="wv-vibe" title={`Show style: ${VIBES[vibe].label}`}>
+              <span className="wv-sr">Show style</span>
+              <span className="wv-vibe-emoji" aria-hidden="true">{VIBES[vibe].emoji}</span>
+              <select value={vibe} onChange={(e) => changeVibe(e.target.value as Vibe)}>
+                {(Object.keys(VIBES) as Vibe[]).map((v) => (
+                  <option key={v} value={v}>
+                    {VIBES[v].emoji} {VIBES[v].label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {stage === "idle" && featured ? (
+            <button id="wv-watch-btn" type="button" className="wv-watch" onClick={watchFeatured} title={`Watch today's featured article: ${featured.title} (W)`}>
+              <span className="wv-watch-icon">▶</span>
+              <span className="wv-long">Watch today&apos;s featured article</span>
+              <span className="wv-short">Watch</span>
+            </button>
+          ) : stage === "idle" ? (
+            <button id="wv-watch-btn" type="button" className="wv-watch" onClick={start} disabled={!page.watchable} title={page.watchable ? "Watch this article (W)" : "Open an article to watch it"}>
+              <span className="wv-watch-icon">▶</span>
+              <span className="wv-long">{page.watchable ? "Watch this article" : "Pick an article"}</span>
+              <span className="wv-short">{page.watchable ? "Watch" : "—"}</span>
+            </button>
+          ) : (
+            <button type="button" className="wv-off" onClick={() => window.dispatchEvent(new Event("wv-close"))} disabled={!live}>
+              ⏻<span className="wv-long"> Turn off</span>
+            </button>
+          )}
+        </div>
+      </header>
+
+      {intro && stage === "idle" && (
+        <Intro
+          target={
+            featured
+              ? { label: "Watch today's featured article", title: featured.title }
+              : page.watchable
+                ? { label: `Watch “${page.title}”`, title: page.title }
+                : null
+          }
+          onWatch={() => (featured ? watchFeatured() : start())}
+          onClose={closeIntro}
+        />
+      )}
+
+      {titleSlot &&
+        stage === "idle" &&
+        createPortal(
+          <button type="button" className="wv-title-watch" onClick={start} title="Watch this article as a TV episode (W)">
+            ▶ Watch
+          </button>,
+          titleSlot,
+        )}
+
+      {episode && (
+        <PikaH3FlexProvider key={episode.key} jwtToken={episode.jwt}>
+          <Episode
+            page={page}
+            vibe={vibe}
+            audio={tvAudio}
+            mode={stage === "idle" ? "closing" : stage}
+            onReady={() => void onReady()}
+            onFail={(m) => void onFail(m)}
+            onAir={setOnAir}
+            onMode={onMode}
+            onClose={(y) => void onClose(y)}
+            screenRef={(el) => (screen.current = el)}
+          />
+        </PikaH3FlexProvider>
+      )}
+    </>
+  );
+}

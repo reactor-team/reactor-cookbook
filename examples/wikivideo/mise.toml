@@ -1,0 +1,38 @@
+# Tools and tasks for Wikivideo. `mise install`, then `mise run dev`.
+# Every task is also an npm script, so mise is optional.
+min_version = "2026.10.17"
+
+[tools]
+node = "24"
+
+[tasks.install]
+description = "Install dependencies"
+run = "npm ci"
+
+[tasks.dev]
+description = "Run the Worker and the client locally on http://localhost:5173"
+run = "npm run dev"
+
+[tasks.check]
+description = "Type-check the Worker and the client"
+run = "npm run check"
+
+[tasks.build]
+description = "Build the Worker and the client into dist/"
+run = "npm run build"
+
+[tasks.preview]
+description = "Serve the production build locally in workerd"
+run = "npm run preview"
+
+[tasks.deploy]
+description = "Build and deploy to Cloudflare Workers"
+run = "npm run deploy"
+
+[tasks.tailnet]
+description = "Serve the production build to your devices over Tailscale (tailnet only)"
+run = "npm run tailnet"
+
+[tasks."tailnet:stop"]
+description = "Stop serving over Tailscale"
+run = "npm run tailnet:stop"

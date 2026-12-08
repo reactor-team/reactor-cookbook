@@ -1,0 +1,10 @@
+# Copy to .dev.vars for local development. In production, set these with
+# `npx wrangler secret put <NAME>`. Never commit real values.
+
+# Required. Stays in the Worker and is exchanged for short-lived, session-scoped
+# tokens in src/worker/api.ts. Make one at https://reactor.inc under API Keys.
+REACTOR_API_KEY=rk_your_api_key_here
+
+# Required for the planner and the director (cheap LLM calls via Vercel AI Gateway).
+# Create one at https://vercel.com/ai-gateway. See src/worker/llm.ts to use another provider.
+AI_GATEWAY_API_KEY=

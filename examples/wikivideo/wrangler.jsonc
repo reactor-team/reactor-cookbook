@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wikivideo",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    // The root (→ Wikipedia's Main Page), Wikipedia pages and search, and our API go through the Worker;
+    // everything else (landing page, client bundle) is served as static assets.
+    "run_worker_first": ["/", "/wiki/*", "/w/*", "/api/*"]
+  },
+  "ratelimits": [
+    // Each token can open one GPU session; cap how fast one IP can mint them.
+    { "name": "TOKEN_LIMIT", "namespace_id": "4201", "simple": { "limit": 6, "period": 60 } }
+  ],
+  "vars": {
+    "PLAN_MODEL": "google/gemini-2.5-flash-lite",
+    "DIRECTOR_MODEL": "google/gemini-2.5-flash-lite"
+  },
+  "observability": { "enabled": true }
+  // Secrets (npx wrangler secret put <NAME>): REACTOR_API_KEY, AI_GATEWAY_API_KEY.
+  // Locally they come from .dev.vars.
+}
