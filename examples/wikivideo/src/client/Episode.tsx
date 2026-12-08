@@ -5,11 +5,12 @@ import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy, ReactorBadge } from "./PoweredBy";
 import { crtOff, crtOn, flip, highlightSection } from "./transitions";
 
-// Clips kept queued (building or built) ahead of the one on air.
-const CLIPS_AHEAD = 2;
-// Each chapter is one clip of this many seconds.
-const CLIP_SECONDS = 10 as const;
-const RECENT_PROMPTS = 3;
+import { EPISODE } from "../shared/config";
+
+// Pacing lives in src/shared/config.ts (EPISODE).
+const CLIPS_AHEAD = EPISODE.clipsAhead;
+const CLIP_SECONDS = EPISODE.clipSeconds;
+const RECENT_PROMPTS = EPISODE.recentPrompts;
 
 type Plan = PlanResponse["plan"];
 type Model = ReturnType<typeof usePikaH3Flex>;

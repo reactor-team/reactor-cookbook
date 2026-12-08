@@ -29,8 +29,41 @@ films the later chapters while the first ones play.
   illness) are always made as a respectful documentary, whatever style you pick.
 - **First visit.** A short welcome points at the Watch button. The **?** button
   shows it again.
+- **Remix.** A small button in the bar copies a prompt for your coding agent,
+  deploys your own copy to Cloudflare, or opens the code.
 
 ![The Octopus article with the Wikivideo bar on top](./public/screenshot-page.jpg)
+
+## Make your own
+
+Wikivideo is made to be copied. Turn it into a news channel for your docs, a
+cooking show for recipes, or a trailer for every movie page.
+
+- **With a coding agent** (Claude Code, Cursor, Codex…): give it this, then say
+  what you want to change.
+
+  ```text
+  Copy https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikivideo
+  with `npx degit reactor-team/reactor-cookbook/examples/wikivideo my-wikivideo`,
+  then follow the "Fork and deploy" playbook in its AGENTS.md. Ask me before deploying.
+  ```
+
+  The app's **Remix** button copies the same prompt. [AGENTS.md](./AGENTS.md) has
+  the step-by-step playbook, and [docs/EPISODES.md](./docs/EPISODES.md) explains
+  how the AI prepares each episode.
+
+- **In one click:** [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikivideo)
+  copies the code into your GitHub and deploys it to your Cloudflare account. It
+  asks for your Reactor API key.
+
+- **By hand:**
+
+  ```bash
+  npx degit reactor-team/reactor-cookbook/examples/wikivideo my-wikivideo
+  ```
+
+  Then follow [Start the app](#start-the-app). The settings a fork changes first
+  (name, links, pacing) are in [`src/shared/config.ts`](./src/shared/config.ts).
 
 ## Before you start
 
@@ -77,6 +110,15 @@ You need:
    **Watch today's featured article**, or open any article and press **Watch
    this article**.
 
+5. Optional: check everything without a browser. In another terminal:
+
+   ```bash
+   npm run smoke
+   ```
+
+   It checks the proxy, the session token, the planner and the director, and
+   tells you if the planner is on the slow fallback.
+
 The app runs as a Cloudflare Worker. `npm run dev` runs the Worker in workerd,
 Cloudflare's runtime, on your machine, so local behavior matches production.
 
@@ -99,18 +141,20 @@ Cloudflare's runtime, on your machine, so local behavior matches production.
    Gateway), or add a Google AI Studio key to the gateway as a stored provider
    key. Neither needs a redeploy.
 
-3. Build and deploy.
+3. Build and deploy, then check the deployed app.
 
    ```bash
    npm run deploy
+   npm run smoke -- https://wikivideo.<your-subdomain>.workers.dev
    ```
 
 Wrangler prints the address of the Worker, on `workers.dev`. To use your own
 domain, add a route or custom domain in `wrangler.jsonc`.
 
-Before you deploy for other people, change the `User-Agent` in
-`src/worker/article.ts` so that it names your site. Wikimedia asks every client
-to identify itself.
+Before you deploy for other people, set `APP.userAgent` in
+`src/shared/config.ts` so that it names your site. Wikimedia asks every client to
+identify itself. Set `APP.sourceUrl` to your fork, so the app's **Remix** button
+points to your code.
 
 ### Test on your phone
 
@@ -133,6 +177,9 @@ at `https://<machine>.<tailnet>.ts.net:8450`. `npm run tailnet:stop` stops it.
 Locally, secrets come from `.dev.vars`. In production, they are Worker secrets.
 
 ## How the app works
+
+This is the overview. [docs/EPISODES.md](./docs/EPISODES.md) has every step of
+the episode in detail: the data, the prompts, the timing, and how to adapt it.
 
 ### The page
 
@@ -201,6 +248,11 @@ the TV does the same in reverse.
 
 | Path | What it is |
 | --- | --- |
+| `src/shared/config.ts` | The settings a fork changes first: name, links, pacing. |
+| `docs/EPISODES.md` | How the AI prepares an episode, step by step. |
+| `AGENTS.md` | The playbook for coding agents: fork, deploy, where to change what. |
+| `scripts/smoke.mjs` | `npm run smoke`: checks a running copy end to end. |
+| `public/llms.txt` | Tells agents that visit the site what it is and how to fork it. |
 | `src/worker/index.ts` | The Worker's routes. |
 | `src/worker/wiki.ts` | The Wikipedia proxy and page rewrites. |
 | `src/worker/api.ts` | Token, plan, director and image routes. |
@@ -211,6 +263,7 @@ the TV does the same in reverse.
 | `src/client/Episode.tsx` | The episode loop, the TV and the guide. |
 | `src/client/transitions.ts` | The page-to-TV animations and the section highlight. |
 | `src/client/Intro.tsx` | The first-visit welcome. |
+| `src/client/Remix.tsx` | The Remix button and panel: agent prompt, deploy, code. |
 | `src/client/client.css` | All styles of the client. They are prefixed `wv-`. |
 | `tonight.html`, `src/landing/` | A small listings page at `/tonight`. |
 | `wrangler.jsonc` | The Worker's configuration. |
@@ -245,15 +298,16 @@ To use a provider directly, return that provider's model from the
 [AI SDK](https://ai-sdk.dev) instead, for example
 `createOpenAI({ apiKey })("gpt-5-mini")`, and add its key as a secret.
 
-What we measured for the planner, on one article each: Gemini 2.5 Flash Lite
-(AI Gateway) 3 to 6 s; gpt-oss-20b (Workers AI) 18 to 32 s; Llama 4 Scout 26 s;
-GLM 4.7 Flash and Gemma 4 37 to 66 s, and they did not always return a valid plan.
+What we measured for the planner: Gemini 2.5 Flash Lite through Cloudflare AI
+Gateway 3 to 9 s; gpt-oss-20b on Workers AI 17 to 39 s; Llama 4 Scout 26 s; GLM
+4.7 Flash and Gemma 4 37 to 66 s, and they did not always return a valid plan.
+See [docs/EPISODES.md](./docs/EPISODES.md#timing) for every step.
 
 ### Change the pacing
 
-`CLIPS_AHEAD` (default 2) and `CLIP_SECONDS` (default 10) are at the top of
-`src/client/Episode.tsx`. If your clips take longer to build than they play,
-queue more clips ahead.
+`EPISODE.clipsAhead` (default 2) and `EPISODE.clipSeconds` (default 10) are in
+`src/shared/config.ts`. If your clips take longer to build than they play, queue
+more clips ahead.
 
 ## Problems
 

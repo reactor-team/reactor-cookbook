@@ -189,7 +189,13 @@ export function assemblePrompt(shot: Shot, line: string, clip: ClipFormat): stri
 
 /** A chapter as the planner API returns it: the plan's fields plus what the client needs to film and follow it. */
 export type PlannedChapter = Chapter & { heading: string | null; pictureSrc: string | null; pictureCaption: string | null };
-export type PlanResponse = { plan: Omit<Plan, "chapters"> & { chapters: PlannedChapter[] }; serious: boolean; ms: number };
+export type PlanResponse = {
+  plan: Omit<Plan, "chapters"> & { chapters: PlannedChapter[] };
+  serious: boolean;
+  /** The model that wrote the plan (the configured one, or the Workers AI fallback). */
+  model: string;
+  ms: number;
+};
 
 /** What the Worker tells the injected client about the page it is on. */
 export type PageData = { slug: string; title: string; lang: string; watchable: boolean; autoWatch: boolean; vibe: Vibe; mobile: boolean; mainPage: boolean };

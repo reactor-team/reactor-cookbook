@@ -1,0 +1,109 @@
+import { useEffect, useRef, useState } from "react";
+import { APP, agentPrompt, deployUrl, reactorUrl } from "../shared/config";
+
+const OPEN_EVENT = "wv-remix";
+
+/** Open the Remix panel from anywhere (the bar button, "Make your own" links). */
+export function openRemix() {
+  window.dispatchEvent(new Event(OPEN_EVENT));
+}
+
+/** The small fork-icon button in the bar. */
+export function RemixButton() {
+  return (
+    <button type="button" className="wv-remix-btn" onClick={openRemix} aria-label={`Make your own ${APP.name}`} title="Make your own">
+      <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true">
+        <path fill="currentColor" d="M5 3.25a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm0 2.122a2.25 2.25 0 1 0-1.5 0v.878A2.25 2.25 0 0 0 5.75 8.5h1.5v2.128a2.251 2.251 0 1 0 1.5 0V8.5h1.5a2.25 2.25 0 0 0 2.25-2.25v-.878a2.25 2.25 0 1 0-1.5 0v.878a.75.75 0 0 1-.75.75h-4.5A.75.75 0 0 1 5 6.25v-.878Zm3.75 7.378a.75.75 0 1 1-1.5 0 .75.75 0 0 1 1.5 0Zm3-8.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z" />
+      </svg>
+      <span className="wv-long">Remix</span>
+    </button>
+  );
+}
+
+/**
+ * "Make your own": copy a prompt for a coding agent, deploy a copy to
+ * Cloudflare in one click, or read the code. Small, and only on request.
+ */
+export function RemixPanel() {
+  const [open, setOpen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [manual, setManual] = useState<string | null>(null);
+  const first = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    const show = () => setOpen(true);
+    window.addEventListener(OPEN_EVENT, show);
+    return () => window.removeEventListener(OPEN_EVENT, show);
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    setCopied(false);
+    setManual(null);
+    first.current?.focus({ preventScroll: true });
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  if (!open) return null;
+
+  async function copyPrompt() {
+    const text = agentPrompt(location.origin);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      // No clipboard permission: show the prompt, selected, to copy by hand.
+      setManual(text);
+    }
+  }
+
+  return (
+    <>
+      <div className="wv-remix-catch" onClick={() => setOpen(false)} aria-hidden="true" />
+      <div className="wv-remix" role="dialog" aria-modal="true" aria-labelledby="wv-remix-title">
+        <button type="button" className="wv-remix-close" onClick={() => setOpen(false)} aria-label="Close">✕</button>
+        <div className="wv-intro-kicker">Open source</div>
+        <h2 id="wv-remix-title" className="wv-remix-title">Make your own {APP.name}</h2>
+        <p className="wv-remix-lede">Fork it into anything: a news channel for your docs, a cooking show for recipes, a trailer for every movie page.</p>
+
+        <button ref={first} type="button" className="wv-remix-action" onClick={() => void copyPrompt()}>
+          <span className="wv-remix-icon" aria-hidden="true">🤖</span>
+          <span>
+            <b>{copied ? "Copied! Paste it into your agent" : "Copy a prompt for your coding agent"}</b>
+            <small>Claude Code, Cursor, Codex… It copies the code, sets it up and deploys it with you.</small>
+          </span>
+        </button>
+        {manual && (
+          <textarea
+            className="wv-remix-manual"
+            readOnly
+            value={manual}
+            rows={7}
+            ref={(el) => el?.select()}
+            aria-label="Prompt for your coding agent"
+          />
+        )}
+        <a className="wv-remix-action" href={deployUrl()} target="_blank" rel="noopener">
+          <span className="wv-remix-icon" aria-hidden="true">☁️</span>
+          <span>
+            <b>Deploy to Cloudflare</b>
+            <small>One click: copies the code into your GitHub and deploys it. You need a Reactor API key.</small>
+          </span>
+        </a>
+        <a className="wv-remix-action" href={APP.sourceUrl} target="_blank" rel="noopener">
+          <span className="wv-remix-icon" aria-hidden="true">⌥</span>
+          <span>
+            <b>View the code on GitHub</b>
+            <small>Apache-2.0, in the Reactor Cookbook. Start with README.md and AGENTS.md.</small>
+          </span>
+        </a>
+        <p className="wv-remix-fine">
+          Real-time video by{" "}
+          <a href={reactorUrl("remix")} target="_blank" rel="noopener">Reactor</a>. Get an API key there to run your own.
+        </p>
+      </div>
+    </>
+  );
+}

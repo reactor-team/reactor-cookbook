@@ -23,7 +23,9 @@ type Vars = Env & { AI_GATEWAY_API_KEY?: string; VERCEL_OIDC_TOKEN?: string; AI_
 
 export function llm(env: Env, model: string): LanguageModel {
   const vars = env as Vars;
-  if (model.startsWith("@cf/")) return createWorkersAI({ binding: env.AI })(model as never);
+  // Workers AI reasoning models (gpt-oss) think before they answer; keep that short so
+  // the planner and director stay quick and don't spend their output budget thinking.
+  if (model.startsWith("@cf/")) return createWorkersAI({ binding: env.AI })(model as `@cf/${string}`, { reasoning_effort: "low" });
   if (vars.AI_GATEWAY_API_KEY) return createGateway({ apiKey: vars.AI_GATEWAY_API_KEY })(model);
   if (vars.VERCEL_OIDC_TOKEN) return createGateway({ apiKey: vars.VERCEL_OIDC_TOKEN, headers: { "ai-gateway-auth-method": "oidc" } })(model);
   return createWorkersAI({
@@ -34,13 +36,27 @@ export function llm(env: Env, model: string): LanguageModel {
   })(model);
 }
 
-/** Run one LLM call on `model`, retrying once on Workers AI if the gateway route fails. */
-export async function llmCall<T>(env: Env, model: string, run: (m: LanguageModel) => Promise<T>): Promise<T> {
+/**
+ * Run one LLM call on `model`, retrying once on Workers AI if the gateway route
+ * fails. `trace.model` is set to the model that answered.
+ */
+export async function llmCall<T>(env: Env, model: string, run: (m: LanguageModel) => Promise<T>, trace: { model?: string } = {}): Promise<T> {
+  if (!model.startsWith("@cf/")) {
+    try {
+      const result = await run(llm(env, model));
+      trace.model = model;
+      return result;
+    } catch (error) {
+      console.warn(`llm: ${model} failed, falling back to ${WORKERS_AI_FALLBACK}:`, error instanceof Error ? error.message : error);
+      model = WORKERS_AI_FALLBACK;
+    }
+  }
+  trace.model = model;
+  // Workers AI models sometimes return malformed structured output: try once more.
   try {
     return await run(llm(env, model));
   } catch (error) {
-    if (model.startsWith("@cf/")) throw error;
-    console.warn(`llm: ${model} failed, falling back to ${WORKERS_AI_FALLBACK}:`, error instanceof Error ? error.message : error);
-    return run(llm(env, WORKERS_AI_FALLBACK));
+    console.warn(`llm: ${model} failed, retrying once:`, error instanceof Error ? error.message : error);
+    return run(llm(env, model));
   }
 }

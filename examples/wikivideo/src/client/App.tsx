@@ -5,6 +5,7 @@ import { VIBES, type PageData, type Vibe } from "../shared/show";
 import { Episode, type Mode, type OnAir } from "./Episode";
 import { Intro, introSeen, markIntroSeen } from "./Intro";
 import { PoweredBy } from "./PoweredBy";
+import { RemixButton, RemixPanel } from "./Remix";
 import { freezePage, pageIntoScreen, pageOutOfScreen, startReading, unfreezePage } from "./transitions";
 
 type Stage = "idle" | Mode;
@@ -237,6 +238,7 @@ export function App({ page }: { page: PageData }) {
               ?
             </button>
           )}
+          {stage === "idle" && <RemixButton />}
           {stage === "idle" && (
             <label className="wv-vibe" title={`Show style: ${VIBES[vibe].label}`}>
               <span className="wv-sr">Show style</span>
@@ -269,6 +271,8 @@ export function App({ page }: { page: PageData }) {
           )}
         </div>
       </header>
+
+      <RemixPanel />
 
       {intro && stage === "idle" && (
         <Intro

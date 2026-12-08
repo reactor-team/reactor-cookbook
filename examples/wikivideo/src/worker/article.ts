@@ -14,8 +14,10 @@ export type Article = {
   pictures: Picture[];
 };
 
-// Wikimedia asks every client to identify itself: change this to name your own site.
-export const UA = "Wikivideo/1.0 (https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikivideo)";
+import { APP } from "../shared/config";
+
+// Wikimedia asks every client to identify itself: set APP.userAgent in src/shared/config.ts.
+export const UA = APP.userAgent;
 const SKIP = /^(See also|References|Notes|Further reading|External links|Bibliography|Sources|Citations|Footnotes|Explanatory notes|Works cited|Gallery)$/i;
 
 export function cleanLang(lang: string | undefined | null): string {

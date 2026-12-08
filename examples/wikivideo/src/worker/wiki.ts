@@ -6,6 +6,7 @@
 
 import { UA, cleanLang } from "./article";
 import { isVibe, type PageData } from "../shared/show";
+import { reactorUrl } from "../shared/config";
 
 /** Query parameters that belong to us, not to Wikipedia. */
 const OUR_PARAMS = ["lang", "watch", "vibe", "view"];
@@ -207,7 +208,7 @@ function headTags(dev: boolean): string {
 }
 
 const FOOTER_CREDIT = `<div class="wv-footer-credit">
-  <a class="wv-powered wv-powered-footer" href="https://reactor.inc/?utm_source=wikivideo&amp;utm_medium=app&amp;utm_campaign=powered_by&amp;utm_content=footer" target="_blank" rel="noopener">
+  <a class="wv-powered wv-powered-footer" href="${reactorUrl("footer").replace(/&/g, "&amp;")}" target="_blank" rel="noopener">
     <span class="wv-powered-label">Wikivideo is powered by</span><img class="wv-r-symbol" src="/brand/reactor-symbol.svg" alt="" width="18" height="13"><span class="wv-r-word" role="img" aria-label="Reactor"></span>
   </a>
   <span class="wv-footer-note">Pages from Wikipedia (CC BY-SA). Not affiliated with the Wikimedia Foundation.</span>

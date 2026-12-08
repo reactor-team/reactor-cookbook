@@ -1,11 +1,8 @@
 // "Powered by Reactor": the credit and the way back to Reactor, used in the bar,
 // on the TV, in the guide, the welcome card and the end card.
 
-export const SOURCE_URL = "https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikivideo";
-
-export function reactorUrl(placement: string): string {
-  return `https://reactor.inc/?utm_source=wikivideo&utm_medium=app&utm_campaign=powered_by&utm_content=${placement}`;
-}
+import { reactorUrl } from "../shared/config";
+import { openRemix } from "./Remix";
 
 export function PoweredBy({ placement, label = "powered by" }: { placement: string; label?: string | null }) {
   return (
@@ -28,8 +25,8 @@ export function ReactorBadge() {
 
 export function MakeYourOwn({ placement }: { placement: string }) {
   return (
-    <a className={`wv-fork wv-fork-${placement}`} href={SOURCE_URL} target="_blank" rel="noopener">
+    <button type="button" className={`wv-fork wv-fork-${placement}`} onClick={openRemix}>
       Make your own ↗
-    </a>
+    </button>
   );
 }

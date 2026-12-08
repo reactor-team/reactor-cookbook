@@ -57,13 +57,14 @@ export async function plan(req: Request, env: Env): Promise<Response> {
   const started = Date.now();
   try {
     const serious = await isSerious(env, article.title, article.description, article.lead);
+    const trace: { model?: string } = {};
     const { output } = await llmCall(env, env.PLAN_MODEL, (model) => generateText({
       model,
       system: planSystem(serious),
       prompt: planMessage({ title: article.title, description: article.description, digest: digest(article), pictures, vibe, serious }),
       output: Output.object({ schema: PlanSchema }),
       maxOutputTokens: 4000,
-    }));
+    }), trace);
     if (!output?.chapters?.length) return json({ error: "The showrunner came back empty-handed." }, 502);
     const headings = new Map(article.sections.map((s) => [s.index, s.heading]));
     const chapters = output.chapters.slice(0, 10).map((c) => {
@@ -76,7 +77,7 @@ export async function plan(req: Request, env: Env): Promise<Response> {
         pictureCaption: pic ? (pic.caption || pic.file).slice(0, 400) : null,
       };
     });
-    const response: PlanResponse = { plan: { ...output, chapters }, serious, ms: Date.now() - started };
+    const response: PlanResponse = { plan: { ...output, chapters }, serious, model: trace.model ?? env.PLAN_MODEL, ms: Date.now() - started };
     return json(response);
   } catch (error) {
     console.error("plan failed", error);

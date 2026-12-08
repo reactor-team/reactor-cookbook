@@ -11,7 +11,8 @@
     "deploy": "npm run build && wrangler deploy",
     "types": "wrangler types src/worker/worker-configuration.d.ts",
     "tailnet": "npm run build && sh scripts/tailnet.sh",
-    "tailnet:stop": "sh scripts/tailnet.sh stop"
+    "tailnet:stop": "sh scripts/tailnet.sh stop",
+    "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",
@@ -41,5 +42,15 @@
   "allowScripts": {
     "workerd": true,
     "esbuild": true
+  },
+  "cloudflare": {
+    "bindings": {
+      "REACTOR_API_KEY": {
+        "description": "Your Reactor API key (rk_\u2026). Make one at https://reactor.inc under API Keys. It stays in the Worker and is exchanged for short-lived session tokens."
+      },
+      "AI": {
+        "description": "Workers AI and AI Gateway. The planner calls Gemini Flash Lite through AI Gateway: load AI Gateway credits or store a Google AI Studio key for fast planning; otherwise it falls back to Workers AI."
+      }
+    }
   }
 }
