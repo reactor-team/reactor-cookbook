@@ -5,15 +5,14 @@ world model. A client uploads a seed image, and the model generates a world
 from it, four frames per step at 1280×720, steered live by keyboard and mouse
 controls. This folder serves one session per instance.
 
-To serve two sessions from one GPU, see
-[`../waypoint-sessions`](../waypoint-sessions): the same model converted to a
-model server that keeps a world for each session.
+To serve several sessions from one GPU, see
+[`../waypoint-batched`](../waypoint-batched): the same model served by a model
+server that steps every session's world in one batch.
 
 ## Prerequisites
 
 - The `reactor` CLI, signed in with `reactor auth login`.
-- A GPU: an NVIDIA B200, which the measurements in `../waypoint-sessions` use,
-  or another GPU your account can deploy.
+- A GPU: an NVIDIA B200, or another GPU your account can deploy.
 - An API key of the same account, for a client.
 - `uv`, to run `prepare_weights.py`.
 - For the optional local run: Docker with the NVIDIA container toolkit, and a
