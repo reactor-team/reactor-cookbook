@@ -12,6 +12,12 @@
   --wv-serif: "Linux Libertine", "Georgia", "Times", serif;
   --wv-tv: "VT323", ui-monospace, monospace;
   --wv-ease: cubic-bezier(.77, 0, .18, 1);
+  /* Control heights. Every button uses one of these; phones get bigger ones below. */
+  --wv-h-sm: 28px;
+  --wv-h-md: 34px;
+  --wv-h-lg: 40px;
+  --wv-line: #3d3832;
+  --wv-surface: #2a2622;
 }
 
 /* ---- the page itself ---- */
@@ -31,12 +37,8 @@
 
 /* Watch chip next to the article title */
 .wv-title-slot { margin-left: 12px; vertical-align: middle; }
-.wv-title-watch {
-  font: 700 13px var(--wv-sans); letter-spacing: .02em; color: #fff; background: var(--wv-accent); border: 0;
-  border-radius: 999px; padding: 6px 12px 6px 11px; cursor: pointer; vertical-align: middle; position: relative; top: -4px;
-  box-shadow: 0 2px 0 #9d2a17, 0 6px 16px -6px rgba(232,71,44,.7); transition: transform .12s;
-}
-.wv-title-watch:hover { transform: translateY(-1px) rotate(-1.5deg); }
+.wv-title-watch { position: relative; top: -4px; }
+.wv-title-watch:hover:not(:disabled) { transform: translateY(-1px) rotate(-1.5deg); }
 
 /* Section on air */
 #wv-page .wv-airing { background: linear-gradient(rgba(255,224,102,.38), rgba(255,224,102,.38)); box-shadow: -14px 0 0 -10px var(--wv-accent); transition: background .6s; }
@@ -65,19 +67,9 @@
 .wv-bar-ch { color: #b8ab96; overflow: hidden; text-overflow: ellipsis; }
 .wv-bar-toast { color: #ffb4a6; font-size: 13px; }
 .wv-bar-actions { display: flex; align-items: center; gap: 10px; flex: none; }
-.wv-vibe select {
-  appearance: none; background: #2a2622 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23b8ab96' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
-  color: var(--wv-paper); border: 1px solid #3d3832; border-radius: 999px; padding: 7px 28px 7px 12px; font: 13px var(--wv-sans); cursor: pointer;
-}
-.wv-watch, .wv-off {
-  display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 999px; padding: 8px 16px 8px 12px; cursor: pointer;
-  font: 700 14px var(--wv-sans); color: #fff; background: var(--wv-accent); box-shadow: 0 2px 0 #9d2a17; transition: transform .12s, filter .12s;
-}
-.wv-watch:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
-.wv-watch:disabled { background: #3d3832; color: #8f877b; box-shadow: none; cursor: default; }
-.wv-watch-icon { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.22); font-size: 10px; }
-.wv-off { background: #2a2622; box-shadow: none; border: 1px solid #3d3832; padding: 8px 14px; font-weight: 600; }
-.wv-off:disabled { opacity: .5; cursor: default; }
+.wv-watch { padding-left: 7px; }
+.wv-watch-icon { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: rgba(255,255,255,.22); font-size: 9px; line-height: 1; flex: none; }
+.wv-watch:disabled .wv-watch-icon { background: rgba(255,255,255,.08); }
 .wv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 .wv-spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); border-top-color: var(--wv-marker); animation: wv-spin .8s linear infinite; flex: none; }
 .wv-rec { width: 10px; height: 10px; border-radius: 50%; background: var(--wv-accent); box-shadow: 0 0 10px var(--wv-accent); animation: wv-blink 1.2s steps(2) infinite; flex: none; display: inline-block; }
@@ -190,15 +182,7 @@ ul.wv-steps li { margin: 0; }
 .wv-end-card p { color: #cfc6b6; margin: 0 0 16px; }
 .wv-end-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 .wv-tv.wv-mode-pip .wv-end-card p, .wv-tv.wv-mode-pip .wv-end-kicker { display: none; }
-.wv-btn, a.wv-btn, a.wv-btn:visited {
-  display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px; border: 1px solid #5a5249;
-  background: #2a2622; color: var(--wv-paper); font: 600 14px var(--wv-sans); cursor: pointer; text-decoration: none;
-}
-.wv-btn-primary { background: var(--wv-accent); border-color: var(--wv-accent); color: #fff; }
-.wv-unmute {
-  position: absolute; z-index: 6; right: 14px; top: 46px; border: 0; border-radius: 999px; padding: 8px 14px;
-  background: var(--wv-marker); color: var(--wv-ink); font: 700 14px var(--wv-sans); cursor: pointer; animation: wv-wiggle 1.6s ease-in-out infinite;
-}
+.wv-unmute { position: absolute; z-index: 6; right: 14px; top: 46px; animation: wv-wiggle 1.6s ease-in-out infinite; }
 
 .wv-tv-controls { display: flex; align-items: center; gap: 12px; padding: 9px 4px 2px; }
 .wv-knobs { display: flex; gap: 8px; }
@@ -207,9 +191,6 @@ ul.wv-steps li { margin: 0; }
 .wv-knob.wv-small { width: 16px; height: 16px; margin-top: 4px; }
 .wv-tv-brand { font: italic 700 14px var(--wv-serif); letter-spacing: .24em; color: #b8ab96; flex: 1; text-align: center; }
 .wv-tv-buttons { display: flex; gap: 6px; }
-.wv-chip { border: 1px solid #3a3631; background: #24211e; color: #e9e2d4; border-radius: 8px; padding: 5px 9px; font: 600 12px var(--wv-sans); cursor: pointer; white-space: nowrap; }
-.wv-chip.on { background: var(--wv-marker); color: var(--wv-ink); border-color: var(--wv-marker); }
-.wv-chip:disabled { opacity: .4; cursor: default; }
 .wv-tv.wv-mode-pip .wv-knobs, .wv-tv.wv-mode-pip .wv-tv-brand { display: none; }
 .wv-tv.wv-mode-pip .wv-tv-controls { padding: 6px 2px 2px; justify-content: flex-end; }
 .wv-tv.wv-mode-pip .wv-tv-buttons { gap: 4px; }
@@ -261,10 +242,8 @@ ul.wv-steps li { margin: 0; }
   .wv-bar-show { overflow: hidden; text-overflow: ellipsis; }
   .wv-bar-toast { font-size: 12px; line-height: 1.2; }
   /* The style picker becomes an emoji button that opens the native picker. */
-  .wv-vibe-emoji { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #2a2622; border: 1px solid #3d3832; font-size: 18px; }
+  .wv-vibe-emoji { display: grid; place-items: center; width: var(--wv-h-md); height: var(--wv-h-md); box-sizing: border-box; border-radius: 50%; background: transparent; border: 1px solid var(--wv-line); font-size: 18px; line-height: 1; transition: border-color .15s; }
   .wv-vibe select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; padding: 0; font-size: 16px; }
-  .wv-watch { padding: 10px 14px 10px 10px; font-size: 15px; min-height: 40px; }
-  .wv-off { padding: 10px 14px; min-height: 40px; font-size: 16px; }
 
   .wv-theater { padding: 10px 10px calc(10px + env(safe-area-inset-bottom)); gap: 10px; }
   .wv-tv-slot { margin-bottom: 46px; }
@@ -273,7 +252,6 @@ ul.wv-steps li { margin: 0; }
   .wv-tv-controls { padding: 6px 2px 2px; gap: 6px; }
   .wv-tv-brand, .wv-knobs { display: none; }
   .wv-tv-buttons { flex: 1; justify-content: space-between; }
-  .wv-chip { padding: 8px 11px; font-size: 13px; min-height: 36px; }
   .wv-osd-bug { font-size: 16px; top: 8px; left: 10px; }
   .wv-osd-show { display: none; }
   .wv-bottom { left: 8px; right: 8px; bottom: 6px; gap: 6px; }
@@ -281,7 +259,7 @@ ul.wv-steps li { margin: 0; }
   .wv-lt-title { font-size: 15px; padding: 1px 8px 2px; }
   .wv-captions { font-size: 12.5px; padding: 3px 8px; }
   .wv-osd-wait { font-size: 15px; bottom: 44px; right: 8px; }
-  .wv-unmute { top: 8px; right: 8px; font-size: 13px; padding: 7px 12px; }
+  .wv-unmute { top: 8px; right: 8px; }
   .wv-tuning { padding: 8px; }
   .wv-tuning-title { font-size: 15px; }
   .wv-tuning-article { font-size: 22px; margin: 2px 0 6px; }
@@ -290,7 +268,6 @@ ul.wv-steps li { margin: 0; }
   .wv-end-card { padding: 10px; }
   .wv-end-card p, .wv-end-kicker { display: none; }
   .wv-end-title { font-size: 20px; margin: 0 0 10px; }
-  .wv-btn, a.wv-btn { padding: 8px 12px; font-size: 13px; }
 
   .wv-guide { gap: 10px; -webkit-overflow-scrolling: touch; }
   .wv-guide-head { padding-bottom: 8px; }
@@ -301,7 +278,6 @@ ul.wv-steps li { margin: 0; }
   /* Read along: the TV floats over the page; keep only the essential buttons. */
   .wv-tv.wv-mode-pip { padding: 5px 5px 3px; border-radius: 14px; }
   .wv-tv.wv-mode-pip .wv-tv-buttons { justify-content: flex-end; gap: 4px; }
-  .wv-tv.wv-mode-pip .wv-chip { min-height: 30px; padding: 5px 8px; font-size: 12px; }
   .wv-tv.wv-mode-pip .wv-chip-cc, .wv-tv.wv-mode-pip .wv-chip-skip { display: none; }
   .wv-tv.wv-mode-pip .wv-lower-third, .wv-tv.wv-mode-pip .wv-osd-bug { display: none; }
   .wv-tv.wv-mode-pip .wv-captions { font-size: 10.5px; }
@@ -310,7 +286,6 @@ ul.wv-steps li { margin: 0; }
   .wv-tv.wv-mode-pip .wv-joke { font-size: 12px; }
   .wv-tv.wv-mode-pip .wv-end-title { font-size: 15px; margin-bottom: 6px; }
 
-  .wv-title-watch { font-size: 14px; padding: 8px 14px 8px 12px; }
   #wv-page .wv-airing-head::after { font-size: 15px; }
 }
 
@@ -332,11 +307,6 @@ ul.wv-steps li { margin: 0; }
 .wv-straight { color: var(--wv-marker); }
 
 /* ---- first-visit welcome ---- */
-.wv-help {
-  width: 32px; height: 32px; border-radius: 50%; border: 1px solid #3d3832; background: transparent; color: #b8ab96;
-  font: 700 15px var(--wv-sans); cursor: pointer; flex: none;
-}
-.wv-help:hover { color: var(--wv-paper); border-color: #6f665a; }
 .wv-intro { position: fixed; inset: 0; z-index: 57; font: 14px/1.45 var(--wv-sans); color: var(--wv-paper); }
 .wv-intro-catch { position: fixed; inset: 0; z-index: 57; cursor: default; }
 /* The dim is a huge shadow around the spotlight; it sits under the bar so the real button stays clickable. */
@@ -344,7 +314,7 @@ ul.wv-steps li { margin: 0; }
 .wv-intro-spot { border-radius: 999px; box-shadow: 0 0 0 200vmax rgba(10, 9, 8, .74); }
 .wv-intro-dim { inset: 0; background: rgba(10, 9, 8, .74); }
 .wv-intro-ring {
-  position: fixed; z-index: 61; pointer-events: none; border-radius: 999px; border: 2px solid var(--wv-marker);
+  position: fixed; z-index: 61; pointer-events: none; box-sizing: border-box; border-radius: 999px; border: 2px solid var(--wv-marker);
   animation: wv-ring 1.6s ease-out infinite;
 }
 .wv-intro-card {
@@ -361,8 +331,6 @@ ol.wv-intro-steps li { margin: 0 0 5px; padding-left: 2px; }
 ol.wv-intro-steps li::marker { font: 17px var(--wv-tv); color: var(--wv-accent); }
 .wv-intro-steps b { color: #fff; }
 .wv-intro-actions { display: flex; flex-wrap: wrap; gap: 8px; }
-.wv-intro-go { font-size: 15px; padding: 11px 18px; box-shadow: 0 2px 0 #9d2a17; }
-.wv-intro-later { background: transparent; }
 .wv-intro-fine { margin: 12px 0 0; font-size: 12px; color: #8f877b; }
 
 /* The trick in miniature: a page folds into a TV, which starts playing. */
@@ -400,7 +368,6 @@ ol.wv-intro-steps li::marker { font: 17px var(--wv-tv); color: var(--wv-accent);
 
 @media (max-width: 640px) {
   .wv-bar-tag { display: none; }
-  .wv-help { width: 36px; height: 36px; }
   /* A bottom sheet on phones; the ring still marks the Watch button in the bar. */
   .wv-intro-card { top: auto; bottom: 0; left: 0; right: 0; width: auto; border-radius: 22px 22px 0 0; padding: 16px 18px calc(16px + env(safe-area-inset-bottom)); animation-name: wv-sheet-in; }
   .wv-intro-pointer { display: none; }
@@ -429,8 +396,8 @@ a.wv-powered:hover { color: #fff; text-decoration: none; }
 
 .wv-guide-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px; color: #8f877b; border-top: 1px solid #3d3832; padding-top: 12px; }
 .wv-guide-credit a.wv-powered { color: #e9e2d4; }
-a.wv-fork, a.wv-fork:visited { color: var(--wv-marker); font: 600 12px var(--wv-sans); text-decoration: none; white-space: nowrap; }
-a.wv-fork:hover { text-decoration: underline; }
+.wv-fork, a.wv-fork, a.wv-fork:visited { color: var(--wv-marker); font: 600 12px/1.2 var(--wv-sans); text-decoration: none; white-space: nowrap; }
+.wv-fork:hover { text-decoration: underline; text-underline-offset: 2px; }
 .wv-end-credit, .wv-intro-credit { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
 .wv-intro-credit { justify-content: flex-start; margin-top: 10px; padding-top: 10px; border-top: 1px solid #3d3832; }
 
@@ -451,12 +418,7 @@ a.wv-fork:hover { text-decoration: underline; }
 }
 
 /* ---- Remix ---- */
-.wv-remix-btn {
-  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; flex: none;
-  border: 1px solid #3d3832; background: transparent; color: #b8ab96; font: 600 13px var(--wv-sans); cursor: pointer;
-}
-.wv-remix-btn:hover { color: var(--wv-paper); border-color: #6f665a; }
-button.wv-fork { background: none; border: 0; padding: 0; cursor: pointer; }
+button.wv-fork { background: none; border: 0; padding: 0; margin: 0; cursor: pointer; }
 .wv-remix-catch { position: fixed; inset: 0; z-index: 70; background: rgba(10, 9, 8, .45); animation: wv-fade-in .25s ease both; }
 .wv-remix {
   position: fixed; z-index: 71; top: calc(var(--wv-bar-h) + 10px); right: 14px; width: min(400px, calc(100vw - 24px));
@@ -479,7 +441,6 @@ button.wv-fork { background: none; border: 0; padding: 0; cursor: pointer; }
 .wv-remix-fine { margin: 8px 0 0; font-size: 12px; color: #8f877b; }
 .wv-remix-fine a, .wv-remix-fine a:visited { color: #e9e2d4; }
 @media (max-width: 640px) {
-  .wv-remix-btn { width: 36px; height: 36px; padding: 0; justify-content: center; }
   .wv-remix { top: auto; bottom: 0; left: 0; right: 0; width: auto; border-radius: 22px 22px 0 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); animation-name: wv-sheet-in; }
 }
 .wv-remix, .wv-remix * { box-sizing: border-box; }
@@ -489,3 +450,74 @@ button.wv-fork { background: none; border: 0; padding: 0; cursor: pointer; }
 
 /* The host's caught face, next to the show name in the guide. */
 .wv-host-thumb { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; vertical-align: -6px; margin-right: 8px; border: 2px solid var(--wv-marker); }
+
+/* ---- controls ----
+   Every button in the app is built from these rules: one of three heights
+   (--wv-h-sm/md/lg), one look (primary, secondary, quiet or TV chip), and the
+   same hover, pressed, disabled and focus states. Set a height, never padding
+   top or bottom, so buttons side by side always line up. */
+.wv-watch, .wv-off, .wv-btn, a.wv-btn, .wv-remix-btn, .wv-help, .wv-chip, .wv-unmute, .wv-title-watch, .wv-vibe select {
+  box-sizing: border-box; height: var(--wv-h-md); margin: 0; padding: 0 14px; border: 1px solid transparent; border-radius: 999px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex: none; vertical-align: middle;
+  font: 600 14px/1 var(--wv-sans); letter-spacing: 0; white-space: nowrap; text-decoration: none; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: transform .12s, filter .12s, background-color .15s, border-color .15s, color .15s;
+}
+/* Sizes */
+.wv-btn, a.wv-btn { height: var(--wv-h-lg); padding: 0 18px; font-size: 15px; }
+.wv-chip { height: var(--wv-h-sm); min-width: 38px; padding: 0 9px; border-radius: 8px; font-size: 12px; }
+.wv-title-watch { height: var(--wv-h-sm); padding: 0 12px; font-size: 13px; letter-spacing: .02em; }
+.wv-help { width: var(--wv-h-md); padding: 0; font-size: 15px; font-weight: 700; }
+
+/* Secondary: a real alternative, on a dark surface. */
+.wv-off, .wv-btn, a.wv-btn, a.wv-btn:visited { background-color: var(--wv-surface); border-color: #5a5249; color: var(--wv-paper); }
+.wv-off { border-color: var(--wv-line); }
+/* Primary: the one main action. The lip is drawn inside the box, so it doesn't make the button taller. */
+.wv-watch, .wv-btn.wv-btn-primary, a.wv-btn.wv-btn-primary, a.wv-btn.wv-btn-primary:visited, .wv-title-watch {
+  background: var(--wv-accent); border-color: var(--wv-accent); color: #fff; font-weight: 700;
+  box-shadow: inset 0 -2px 0 rgba(0,0,0,.22);
+}
+.wv-title-watch { box-shadow: inset 0 -2px 0 rgba(0,0,0,.22), 0 6px 16px -6px rgba(232,71,44,.7); }
+/* Quiet: small helpers in the bar. */
+.wv-help, .wv-remix-btn, .wv-intro-later, .wv-vibe select { background-color: transparent; border-color: var(--wv-line); color: #b8ab96; }
+.wv-vibe select { color: var(--wv-paper); }
+.wv-vibe select option { background: var(--wv-ink); color: var(--wv-paper); }
+.wv-intro-later { color: var(--wv-paper); border-color: #5a5249; }
+/* TV chips: the remote's buttons. */
+.wv-chip { background: #24211e; border-color: #3a3631; color: #e9e2d4; }
+.wv-chip.on { background: var(--wv-marker); border-color: var(--wv-marker); color: var(--wv-ink); }
+.wv-unmute { background: var(--wv-marker); color: var(--wv-ink); font-weight: 700; }
+
+/* The style picker is a native select dressed as a button. */
+.wv-vibe select {
+  appearance: none; -webkit-appearance: none; display: inline-block; line-height: calc(var(--wv-h-md) - 2px); padding: 0 30px 0 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23b8ab96' fill='none' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 12px center; font-weight: 500;
+}
+
+/* States */
+.wv-watch:hover:not(:disabled), .wv-btn-primary:hover, .wv-unmute:hover { filter: brightness(1.08); }
+.wv-off:hover:not(:disabled), .wv-btn:not(.wv-btn-primary):hover { border-color: #7a7064; }
+.wv-help:hover, .wv-remix-btn:hover, .wv-vibe select:hover, .wv-vibe:hover .wv-vibe-emoji { color: var(--wv-paper); border-color: #6f665a; }
+.wv-chip:hover:not(:disabled):not(.on) { border-color: #5a5249; background: #2c2824; }
+.wv-watch:active:not(:disabled), .wv-off:active:not(:disabled), .wv-btn:active, .wv-remix-btn:active, .wv-help:active,
+.wv-chip:active:not(:disabled), .wv-unmute:active, .wv-title-watch:active { transform: translateY(1px); filter: brightness(.95); }
+.wv-watch:disabled { background: var(--wv-line); border-color: var(--wv-line); color: #8f877b; box-shadow: none; cursor: default; }
+.wv-off:disabled, .wv-chip:disabled { opacity: .45; cursor: default; }
+.wv-watch:focus-visible, .wv-off:focus-visible, .wv-btn:focus-visible, .wv-remix-btn:focus-visible, .wv-help:focus-visible,
+.wv-chip:focus-visible, .wv-unmute:focus-visible, .wv-title-watch:focus-visible, .wv-vibe select:focus-visible,
+.wv-remix-action:focus-visible, .wv-remix-close:focus-visible, button.wv-fork:focus-visible, a.wv-powered:focus-visible {
+  outline: 2px solid var(--wv-marker); outline-offset: 2px;
+}
+.wv-vibe:focus-within .wv-vibe-emoji { outline: 2px solid var(--wv-marker); outline-offset: 2px; }
+.wv-watch:focus:not(:focus-visible), .wv-btn:focus:not(:focus-visible) { outline: none; }
+
+/* Phones: bigger targets. The bar's controls are all the same height. */
+@media (max-width: 640px) {
+  :root { --wv-h-sm: 36px; --wv-h-md: 40px; --wv-h-lg: 44px; }
+  .wv-remix-btn { width: var(--wv-h-md); padding: 0; }
+  .wv-watch { padding: 0 14px 0 9px; font-size: 15px; }
+  .wv-off { font-size: 15px; }
+  .wv-chip { min-width: 44px; padding: 0 11px; font-size: 13px; }
+  .wv-tv.wv-mode-pip .wv-chip { height: 30px; min-width: 30px; padding: 0 8px; font-size: 12px; }
+  .wv-end-actions .wv-btn { height: 36px; padding: 0 14px; font-size: 14px; }
+}
