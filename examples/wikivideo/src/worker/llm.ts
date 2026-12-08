@@ -1,27 +1,46 @@
-import { createGateway } from "ai";
+import { createGateway, type LanguageModel } from "ai";
 import { createWorkersAI } from "workers-ai-provider";
+import { google } from "workers-ai-provider/google";
+import { openai } from "workers-ai-provider/openai";
 
-// The planner and director are cheap LLM calls. The model id picks the provider:
+// The planner and director are cheap LLM calls. The model id picks the route:
 //
-// - "@cf/…" runs on Workers AI through the Worker's AI binding. No API key: it
-//   bills to the Cloudflare account the Worker is deployed to.
-// - anything else ("google/gemini-2.5-flash-lite", "anthropic/claude-haiku-5.5", …)
-//   goes through Vercel AI Gateway with AI_GATEWAY_API_KEY (a Vercel OIDC token
-//   from `vercel env pull` also works).
+// - "@cf/…" runs on Workers AI.
+// - "google/gemini-2.5-flash-lite" and other "<provider>/<model>" ids go through
+//   Cloudflare AI Gateway, over the same AI binding: no API key in the app. The
+//   gateway pays with the account's unified-billing credits, or with a provider
+//   key stored in the gateway (BYOK). It uses the account's "default" gateway,
+//   or AI_GATEWAY_ID if set.
+// - With AI_GATEWAY_API_KEY set, those ids go through Vercel AI Gateway instead.
 //
-// Without AI Gateway credentials, gateway models fall back to Workers AI
-// (WORKERS_AI_FALLBACK), so a fresh deploy works with only a Reactor key. It is
-// slower: planning takes 20-30 s on Workers AI against 3-5 s on Gemini Flash Lite.
+// If a gateway call fails (no credits, no gateway, provider error), llmCall()
+// retries once on WORKERS_AI_FALLBACK, so the app keeps working, more slowly.
 //
-// To use another provider, change this function: it is the only place that
-// picks the model.
+// This file is the only place that picks the model.
 export const WORKERS_AI_FALLBACK = "@cf/openai/gpt-oss-20b";
 
-export function llm(env: Env, requested: string) {
-  const vars = env as Env & { AI_GATEWAY_API_KEY?: string; VERCEL_OIDC_TOKEN?: string };
-  const model = requested.startsWith("@cf/") || vars.AI_GATEWAY_API_KEY || vars.VERCEL_OIDC_TOKEN ? requested : WORKERS_AI_FALLBACK;
-  if (model.startsWith("@cf/")) return createWorkersAI({ binding: env.AI })(model as Parameters<ReturnType<typeof createWorkersAI>>[0]);
+type Vars = Env & { AI_GATEWAY_API_KEY?: string; VERCEL_OIDC_TOKEN?: string; AI_GATEWAY_ID?: string };
+
+export function llm(env: Env, model: string): LanguageModel {
+  const vars = env as Vars;
+  if (model.startsWith("@cf/")) return createWorkersAI({ binding: env.AI })(model as never);
   if (vars.AI_GATEWAY_API_KEY) return createGateway({ apiKey: vars.AI_GATEWAY_API_KEY })(model);
   if (vars.VERCEL_OIDC_TOKEN) return createGateway({ apiKey: vars.VERCEL_OIDC_TOKEN, headers: { "ai-gateway-auth-method": "oidc" } })(model);
-  throw new Error(`No credentials for ${model}: use a Workers AI model (@cf/…) or set AI_GATEWAY_API_KEY.`);
+  return createWorkersAI({
+    binding: env.AI,
+    // Cloudflare's unified catalog answers Gemini in OpenAI's wire format, so both plugins are needed.
+    providers: [google, openai],
+    ...(vars.AI_GATEWAY_ID ? { gateway: { id: vars.AI_GATEWAY_ID } } : {}),
+  })(model);
+}
+
+/** Run one LLM call on `model`, retrying once on Workers AI if the gateway route fails. */
+export async function llmCall<T>(env: Env, model: string, run: (m: LanguageModel) => Promise<T>): Promise<T> {
+  try {
+    return await run(llm(env, model));
+  } catch (error) {
+    if (model.startsWith("@cf/")) throw error;
+    console.warn(`llm: ${model} failed, falling back to ${WORKERS_AI_FALLBACK}:`, error instanceof Error ? error.message : error);
+    return run(llm(env, WORKERS_AI_FALLBACK));
+  }
 }

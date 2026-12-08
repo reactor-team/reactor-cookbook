@@ -14,6 +14,8 @@
     "tailnet:stop": "sh scripts/tailnet.sh stop"
   },
   "dependencies": {
+    "@ai-sdk/google": "^4.0.133",
+    "@ai-sdk/openai": "^4.0.130",
     "@fontsource/vt323": "^5.3.1",
     "@reactor-models/pika-h3-flex": "3.1.0",
     "ai": "^7.1.1",

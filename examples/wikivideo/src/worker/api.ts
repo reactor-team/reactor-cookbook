@@ -2,7 +2,7 @@ import { generateText, Output } from "ai";
 import { z } from "zod";
 import { MODEL_NAME } from "@reactor-models/pika-h3-flex/core";
 import { UA, digest, fetchArticle } from "./article";
-import { llm } from "./llm";
+import { llmCall } from "./llm";
 import {
   ChapterSchema,
   DIRECTOR_SYSTEM,
@@ -57,13 +57,13 @@ export async function plan(req: Request, env: Env): Promise<Response> {
   const started = Date.now();
   try {
     const serious = await isSerious(env, article.title, article.description, article.lead);
-    const { output } = await generateText({
-      model: llm(env, env.PLAN_MODEL),
+    const { output } = await llmCall(env, env.PLAN_MODEL, (model) => generateText({
+      model,
       system: planSystem(serious),
       prompt: planMessage({ title: article.title, description: article.description, digest: digest(article), pictures, vibe, serious }),
       output: Output.object({ schema: PlanSchema }),
       maxOutputTokens: 4000,
-    });
+    }));
     if (!output?.chapters?.length) return json({ error: "The showrunner came back empty-handed." }, 502);
     const headings = new Map(article.sections.map((s) => [s.index, s.heading]));
     const chapters = output.chapters.slice(0, 10).map((c) => {
@@ -89,13 +89,14 @@ async function isSerious(env: Env, title: string, description: string, lead: str
   const summary = `${title}. ${description}. ${lead.slice(0, 2500)}`;
   if (looksSerious(summary)) return true;
   try {
-    const { output } = await generateText({
-      model: llm(env, env.PLAN_MODEL),
+    const { output } = await llmCall(env, env.PLAN_MODEL, (model) => generateText({
+      model,
       system: SENSITIVITY_SYSTEM,
       prompt: `Article: ${title}${description ? ` (${description})` : ""}\n\n${lead.slice(0, 2500)}`,
       output: Output.object({ schema: SensitivitySchema }),
-      maxOutputTokens: 200,
-    });
+      // Room for a reasoning model's thinking on the fallback route.
+      maxOutputTokens: 1500,
+    }));
     return output?.serious ?? true;
   } catch {
     return true;
@@ -128,14 +129,14 @@ export async function director(req: Request, env: Env): Promise<Response> {
   const parsed = DirectorBody.safeParse(raw);
   if (!parsed.success) return json({ error: "Bad director request." }, 400);
   try {
-    const { output } = await generateText({
-      model: llm(env, env.DIRECTOR_MODEL),
+    const { output } = await llmCall(env, env.DIRECTOR_MODEL, (model) => generateText({
+      model,
       system: DIRECTOR_SYSTEM,
       prompt: directorMessage(parsed.data),
       output: Output.object({ schema: ShotSchema }),
       // Generous: reasoning models (the Workers AI fallback) think before they answer.
       maxOutputTokens: 4000,
-    });
+    }));
     if (!output?.shot) return json({ error: "The director returned no shot." }, 502);
     return json({ prompt: assemblePrompt(output, parsed.data.chapter.line, parsed.data.clip) });
   } catch (error) {

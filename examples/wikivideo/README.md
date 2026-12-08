@@ -43,11 +43,12 @@ You need:
   **API Keys**.
 - A Cloudflare account. Local development calls Workers AI on it, so log in
   once with `npx wrangler login`.
-- Recommended: an AI Gateway API key for the planner and the director. Make one
-  at [vercel.com/ai-gateway](https://vercel.com/ai-gateway). Without it, the app
-  uses Workers AI on your Cloudflare account. That needs no key, but planning
-  takes 20 to 30 seconds instead of 3 to 5, so the first picture comes later.
-  See [Change the LLM](#change-the-llm).
+- For a fast start: AI Gateway credits on your Cloudflare account, or a Google AI
+  Studio key stored in AI Gateway. The planner and the director call Gemini 2.5
+  Flash Lite through [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/),
+  over the Worker's AI binding, so the app holds no LLM key. Without credits or a
+  stored key, the app falls back to Workers AI: it still works, but planning
+  takes 20 to 30 seconds instead of 3 to 5. See [Change the LLM](#change-the-llm).
 
 ## Start the app
 
@@ -92,8 +93,11 @@ Cloudflare's runtime, on your machine, so local behavior matches production.
 
    ```bash
    npx wrangler secret put REACTOR_API_KEY
-   npx wrangler secret put AI_GATEWAY_API_KEY   # optional, recommended
    ```
+
+   For Gemini, load AI Gateway credits in the Cloudflare dashboard (AI → AI
+   Gateway), or add a Google AI Studio key to the gateway as a stored provider
+   key. Neither needs a redeploy.
 
 3. Build and deploy.
 
@@ -119,10 +123,11 @@ at `https://<machine>.<tailnet>.ts.net:8450`. `npm run tailnet:stop` stops it.
 | Name | Where | What it does |
 | --- | --- | --- |
 | `REACTOR_API_KEY` | secret | Exchanged in the Worker for a 30-minute token that can open one Pika H3 Flex session. It never goes to the browser. |
-| `AI_GATEWAY_API_KEY` | secret | Optional. The planner and the director call AI Gateway models with it. Without it they use Workers AI. |
-| `PLAN_MODEL` | `wrangler.jsonc` | The planner's model. Default `google/gemini-2.5-flash-lite`. A model that starts with `@cf/` runs on Workers AI. |
+| `PLAN_MODEL` | `wrangler.jsonc` | The planner's model. Default `google/gemini-2.5-flash-lite`, through Cloudflare AI Gateway. A model that starts with `@cf/` runs on Workers AI. |
 | `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model. Same default and rule. |
-| `AI` | `wrangler.jsonc` | The Workers AI binding, for `@cf/` models and the fallback. |
+| `AI` | `wrangler.jsonc` | The AI binding: Cloudflare AI Gateway, Workers AI, and the fallback. |
+| `AI_GATEWAY_ID` | var | Optional. A named gateway; default is the account's `default` gateway. |
+| `AI_GATEWAY_API_KEY` | secret | Optional. Sends the same model ids through Vercel AI Gateway instead. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | A rate limit: 6 session tokens per IP address per minute. |
 
 Locally, secrets come from `.dev.vars`. In production, they are Worker secrets.
@@ -224,10 +229,14 @@ and a sentence that tells the planner what kind of show to make.
 - A model id that starts with `@cf/` runs on Workers AI, for example
   `@cf/openai/gpt-oss-20b`. Set it as `PLAN_MODEL` or `DIRECTOR_MODEL` in
   `wrangler.jsonc`.
-- Any other id goes through AI Gateway, for example `google/gemini-2.5-flash-lite`
-  or `anthropic/claude-haiku-5.5`.
-- Without `AI_GATEWAY_API_KEY`, AI Gateway ids fall back to
-  `WORKERS_AI_FALLBACK` (`@cf/openai/gpt-oss-20b`).
+- A `google/…` id, such as the default `google/gemini-2.5-flash-lite`, goes
+  through Cloudflare AI Gateway over the AI binding. It is paid with the
+  account's AI Gateway credits, or with a Google key stored in the gateway.
+  Other providers need their plugin added in `llm()`.
+- With `AI_GATEWAY_API_KEY` set, the same ids go through Vercel AI Gateway.
+- If a gateway call fails (for example "Payment Required" with no credits), that
+  call is retried on `WORKERS_AI_FALLBACK` (`@cf/openai/gpt-oss-20b`). The Worker
+  log shows a line that starts with `llm:` each time.
 
 To compare models locally, send `"model"` in the body of `/api/plan` or
 `/api/director`. This works only in `npm run dev`.
@@ -250,11 +259,12 @@ queue more clips ahead.
 
 - **The page loads but Watch fails at once.** Check that `REACTOR_API_KEY` is
   set. The bar shows the reason.
-- **Watch fails after "Pitching the episode".** The planner could not reach the
-  LLM. Check `AI_GATEWAY_API_KEY`, or that Workers AI is available on your
-  Cloudflare account.
+- **Watch fails after "Pitching the episode".** The planner could not reach any
+  LLM. Check that Workers AI is available on your Cloudflare account.
 - **The first picture takes a minute.** The app is on the Workers AI fallback.
-  Add `AI_GATEWAY_API_KEY`.
+  `npx wrangler tail` shows `llm: … failed` with the reason. "Payment Required"
+  means AI Gateway has no credits: load credits, or store a Google key in the
+  gateway.
 - **No sound on iPhone.** Sound starts with your tap on Watch. If the episode
   started on its own (from a link with `?watch=1`), press **Tap for sound**.
 - **The picture freezes between chapters.** The next clip is still being built.

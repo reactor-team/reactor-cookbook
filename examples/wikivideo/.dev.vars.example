@@ -5,8 +5,14 @@
 # tokens in src/worker/api.ts. Make one at https://reactor.inc under API Keys.
 REACTOR_API_KEY=rk_your_api_key_here
 
-# Recommended, for the planner and the director (cheap LLM calls via Vercel AI Gateway):
-# planning takes 3-5 s. Create one at https://vercel.com/ai-gateway.
-# Without it the app uses Workers AI on your Cloudflare account instead: no key, but
-# planning takes 20-30 s. See src/worker/llm.ts.
-AI_GATEWAY_API_KEY=
+# The planner and the director call Gemini Flash Lite through Cloudflare AI Gateway,
+# over the Worker's AI binding: no key here. Load AI Gateway credits on your Cloudflare
+# account (unified billing), or store a Google AI Studio key in the gateway (BYOK).
+# Without either, they fall back to Workers AI: slower (planning 20-30 s instead of
+# 3-5 s). See src/worker/llm.ts.
+
+# Optional: use a named gateway instead of the account's "default" one.
+# AI_GATEWAY_ID=
+
+# Optional: route the same model ids through Vercel AI Gateway instead.
+# AI_GATEWAY_API_KEY=
