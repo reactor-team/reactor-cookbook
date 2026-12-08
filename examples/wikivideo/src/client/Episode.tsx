@@ -488,7 +488,14 @@ export function Episode(props: {
               {plan?.show ?? "Planning…"}
             </h2>
             <span className="wv-guide-meta">
-              {plan ? `${plan.format} · ${airedCount}/${total} aired` : `${VIBES[vibe].emoji} ${VIBES[vibe].label}`}
+              {plan ? (
+                <span className="wv-meta-list">
+                  <span>{plan.format}</span>
+                  <span className="wv-nowrap">{airedCount}/{total} aired</span>
+                </span>
+              ) : (
+                `${VIBES[vibe].emoji} ${VIBES[vibe].label}`
+              )}
               {serious && <span className="wv-straight" title="This topic is serious, so Wikivideo ignores the show style and makes a respectful documentary."> · played straight</span>}
             </span>
           </div>

@@ -24,7 +24,8 @@
 #wv-page { padding-top: var(--wv-bar-h); background: var(--background-color-base, #fff); }
 #wv-page.wv-frozen { position: fixed; inset: 0; overflow: hidden; z-index: 1; }
 #wv-page.wv-in-tv { z-index: 55; transform-origin: 0 0; will-change: transform, clip-path, filter; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
-#wv-page.wv-hidden { visibility: hidden; }
+/* Opacity as well as visibility: Wikipedia sets visibility: visible on some children (the old table of contents), which would show through. */
+#wv-page.wv-hidden { visibility: hidden; opacity: 0; pointer-events: none; }
 #wv-bar-placeholder { display: none; }
 
 /* Our logo in Wikipedia's header slot */
@@ -107,7 +108,11 @@
 .wv-guide-head { border-bottom: 1px solid #3d3832; padding-bottom: 12px; }
 .wv-kicker { font: 18px var(--wv-tv); letter-spacing: .14em; text-transform: uppercase; color: var(--wv-accent); }
 .wv-theater h2, .wv-guide-head h2 { font: 600 26px/1.15 var(--wv-serif); color: #fff; margin: 2px 0 4px; padding: 0; border: 0; }
-.wv-guide-meta { font: 17px var(--wv-tv); color: #b8ab96; text-transform: uppercase; letter-spacing: .04em; }
+.wv-guide-meta { display: block; overflow: hidden; font: 17px var(--wv-tv); color: #b8ab96; text-transform: uppercase; letter-spacing: .04em; }
+/* Items separated by "·", but a separator that would start a line is pushed into the clipped margin. */
+.wv-meta-list { display: flex; flex-wrap: wrap; margin-left: -1.2em; }
+.wv-meta-list > span::before { content: "·"; display: inline-block; width: 1.2em; text-align: center; }
+.wv-nowrap { white-space: nowrap; }
 .wv-guide-empty { color: #b8ab96; }
 ol.wv-chapters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
 .wv-chapter { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 10px; margin: 0; border-radius: 10px; transition: background .3s, opacity .3s; }
@@ -127,8 +132,9 @@ ol.wv-chapters { list-style: none; margin: 0; padding: 0; display: flex; flex-di
 .wv-log pre { font: 11px/1.45 ui-monospace, Menlo, monospace; color: #b8ab96; background: rgba(0,0,0,.3); border: 0; padding: 8px; border-radius: 8px; max-height: 200px; overflow: auto; white-space: pre-wrap; }
 
 /* ---- the TV ---- */
+/* The TV is exactly as wide as its slot: the bezel is inside that width (border-box), so it never spills into the guide or off screen. */
 .wv-tv {
-  position: fixed; z-index: 50; padding: 14px 14px 8px; border-radius: 26px; opacity: 0; pointer-events: none;
+  position: fixed; z-index: 50; box-sizing: border-box; padding: 14px 14px 8px; border-radius: 26px; opacity: 0; pointer-events: none;
   background: linear-gradient(160deg, #3b352f, #1c1916 55%, #2a2520);
   box-shadow: 0 2px 0 #000, 0 30px 60px -20px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.12);
   transition: opacity .35s ease; color: var(--wv-paper); font: 14px var(--wv-sans);
