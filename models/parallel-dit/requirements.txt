@@ -1,0 +1,5 @@
+# Model dependencies resolved with Reactor Runtime during `reactor build`.
+# `build.runtime_version` in reactor.yaml selects the Runtime release.
+numpy
+pyyaml>=6.0
+torch>=2.4

@@ -1,0 +1,19 @@
+$schema: reactor/v2
+
+model:
+  name: your-org/parallel-dit
+  version: v0.1.0
+  description: |
+    A small diffusion transformer that splits each step across the GPUs of the
+    instance with CFG, sequence or tensor parallelism, as parallel_dit.yaml says.
+
+runtime:
+  import: parallel_dit:ParallelDiT
+  config: parallel_dit.yaml
+
+build:
+  runtime_version: "3.12.1"
+  python_requirements: requirements.txt
+  cuda_version: "12.9.1"
+  runtime_env:
+    HF_HUB_OFFLINE: "1"

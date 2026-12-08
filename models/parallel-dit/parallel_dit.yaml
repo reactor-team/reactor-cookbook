@@ -1,0 +1,23 @@
+# Read by parallel_dit_config.DiTSettings. The runtime passes this file's path
+# through and does not parse it.
+
+# How one step splits across the GPUs of the instance:
+#   none          1 GPU
+#   cfg           2 GPUs: the conditional and unconditional passes run side by side
+#   sequence      2, 4 or 8 GPUs: each GPU holds a part of the tokens
+#   tensor        2, 4 or 8 GPUs: each GPU holds a part of every weight matrix
+#   cfg+sequence  4 or 8 GPUs: CFG across two groups, sequence inside each group
+# world_size must match the GPU count you deploy with (--gpu NVIDIA_B200xN).
+strategy: none
+world_size: 1
+
+# The network. It has fixed random weights, so it needs no weight files.
+hidden: 1024
+heads: 16
+layers: 12
+channels: 16
+# Each step makes `frames` frames from frames x grid x grid tokens.
+frames: 4
+grid: 32
+patch: 8
+denoise_steps: 4
