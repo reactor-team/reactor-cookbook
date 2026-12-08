@@ -5,6 +5,8 @@
 # tokens in src/worker/api.ts. Make one at https://reactor.inc under API Keys.
 REACTOR_API_KEY=rk_your_api_key_here
 
-# Required for the planner and the director (cheap LLM calls via Vercel AI Gateway).
-# Create one at https://vercel.com/ai-gateway. See src/worker/llm.ts to use another provider.
+# Recommended, for the planner and the director (cheap LLM calls via Vercel AI Gateway):
+# planning takes 3-5 s. Create one at https://vercel.com/ai-gateway.
+# Without it the app uses Workers AI on your Cloudflare account instead: no key, but
+# planning takes 20-30 s. See src/worker/llm.ts.
 AI_GATEWAY_API_KEY=

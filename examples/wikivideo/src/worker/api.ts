@@ -43,7 +43,9 @@ export async function token(req: Request, env: Env): Promise<Response> {
 
 /** The showrunner: one cheap LLM call that turns the article into an episode plan. */
 export async function plan(req: Request, env: Env): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; model?: unknown } | null;
+  // Local dev only: try another model per request ({"model": "@cf/…"}).
+  if (import.meta.env.DEV && typeof body?.model === "string") env = { ...env, PLAN_MODEL: body.model as Env["PLAN_MODEL"] };
   if (typeof body?.slug !== "string" || !body.slug.trim()) return json({ error: "Missing article." }, 400);
   const vibe = isVibe(body.vibe) ? body.vibe : "auto";
   const article = await fetchArticle(body.slug, typeof body.lang === "string" ? body.lang : "en");
@@ -120,7 +122,10 @@ const DirectorBody = z.object({
 
 /** The director: one chapter as structured shot fields, assembled into Pika's prompt format. */
 export async function director(req: Request, env: Env): Promise<Response> {
-  const parsed = DirectorBody.safeParse(await req.json().catch(() => null));
+  const raw = (await req.json().catch(() => null)) as { model?: unknown } | null;
+  // Local dev only: try another model per request ({"model": "@cf/…"}).
+  if (import.meta.env.DEV && typeof raw?.model === "string") env = { ...env, DIRECTOR_MODEL: raw.model as Env["DIRECTOR_MODEL"] };
+  const parsed = DirectorBody.safeParse(raw);
   if (!parsed.success) return json({ error: "Bad director request." }, 400);
   try {
     const { output } = await generateText({
@@ -128,7 +133,8 @@ export async function director(req: Request, env: Env): Promise<Response> {
       system: DIRECTOR_SYSTEM,
       prompt: directorMessage(parsed.data),
       output: Output.object({ schema: ShotSchema }),
-      maxOutputTokens: 1200,
+      // Generous: reasoning models (the Workers AI fallback) think before they answer.
+      maxOutputTokens: 4000,
     });
     if (!output?.shot) return json({ error: "The director returned no shot." }, 502);
     return json({ prompt: assemblePrompt(output, parsed.data.chapter.line, parsed.data.clip) });

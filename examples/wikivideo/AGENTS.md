@@ -1,7 +1,7 @@
 # Workspace instructions
 
 - The app is one Cloudflare Worker (`src/worker/`) plus a client (`src/client/`) that the Worker injects into Wikipedia pages. `npm run dev` runs both in workerd; `npm run check` type-checks the Worker and the client separately (`tsconfig.worker.json`, `tsconfig.client.json`).
-- `REACTOR_API_KEY` and `AI_GATEWAY_API_KEY` are Worker secrets (`.dev.vars` locally). Only `src/worker/api.ts` reads them. Never send a raw key to the browser or commit `.dev.vars`.
+- `REACTOR_API_KEY` and the optional `AI_GATEWAY_API_KEY` are Worker secrets (`.dev.vars` locally). Only `src/worker/` reads them. `src/worker/llm.ts` is the one place that picks the LLM: `@cf/` models run on the `AI` binding; other ids go through AI Gateway, falling back to Workers AI without a key. Never send a raw key to the browser or commit `.dev.vars`.
 - Session tokens are minted in `token()` in `src/worker/api.ts`, scoped to `reactor/pika-h3-flex` and one session, and rate limited by the `TOKEN_LIMIT` binding. Keep that the only auth path.
 - `src/worker/wiki.ts` proxies Wikipedia through `HTMLRewriter`. Keep `/wiki/` links relative, point every other Wikipedia path at wikipedia.org, drop MediaWiki's scripts, and keep Wikimedia's logos and marks out of the page. Set a `User-Agent` that names the deployment (`src/worker/article.ts`).
 - Prompts live in `src/shared/show.ts`. The planner returns structured chapters; the director returns structured shot fields, and `assemblePrompt()` builds the Pika H3 Flex prompt with the plan's spoken line inserted verbatim. Do not let an LLM rewrite the facts.

@@ -11,6 +11,9 @@
     // everything else (landing page, client bundle) is served as static assets.
     "run_worker_first": ["/", "/wiki/*", "/w/*", "/api/*"]
   },
+  // Workers AI, for "@cf/…" models (see src/worker/llm.ts). Local dev calls it
+  // remotely, on the account you are logged in to with `wrangler login`.
+  "ai": { "binding": "AI", "remote": true },
   "ratelimits": [
     // Each token can open one GPU session; cap how fast one IP can mint them.
     { "name": "TOKEN_LIMIT", "namespace_id": "4201", "simple": { "limit": 6, "period": 60 } }
