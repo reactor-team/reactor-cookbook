@@ -1,0 +1,17 @@
+# Read by WaypointModel.load(). The runtime passes this file's path through and
+# does not parse it. The weights are not named here: the model server passes
+# `load()` the folder `get_weights_path()` returns. The number of worlds is
+# `runtime.model_server.max_batch` in reactor.yaml.
+
+# Inference quantization: null, intw8a8, fp8w8a8, or nvfp4. See the world_engine
+# README for the GPUs each one supports. fp8w8a8 is a few percent faster on a
+# B200 and looks the same; nvfp4 is faster still, but its worlds break up
+# within a few seconds.
+quant: null
+
+device: cuda
+
+# Steps of every world run once at load, so both compiled attention paths are
+# built before the first client waits: the masked one a new world uses, and
+# the dense one it switches to after 16 steps. 0 skips the warmup.
+warmup_steps: 24
