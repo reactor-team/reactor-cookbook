@@ -56,6 +56,7 @@ The planner is one call with a fixed answer format (a schema): `planSystem()`,
 | `format` | The kind of show, for example "nature documentary". |
 | `bible` | The look and sound that stay the same all episode: the host's name, looks, clothes and voice, the set, the style, the music. The video model remembers nothing between clips, so every clip repeats it. |
 | `voice` | The host's voice as one phrase: who speaks (gender, age), pitch, timbre, pace, accent. The app puts it in every clip word for word, so the voice doesn't drift. |
+| `facts` | The facts the episode teaches, one per chapter, as plain statements with no style, written before any narration. The first says what the subject is, where and when. Each line then tells its fact in the host's voice, so a style can change how a fact is said but not drop it. The app doesn't use this field itself. |
 | `story` | The episode's through-line in a sentence or two: the hook, how it builds, the payoff. Written before the chapters so the lines read as one story, not a list. |
 | `narration` | The whole voiceover as one paragraph, one passage per chapter, written before the chapters. Each chapter's `line` is its passage copied: a small model writing one line per chapter makes separate soundbites, but a paragraph written in one go flows as a story. The app doesn't use this field itself. |
 | `chapters` | The chapters, in order. |
