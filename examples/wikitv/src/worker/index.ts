@@ -1,5 +1,4 @@
 import { director, face, image, plan, token } from "./api";
-import { serveShare, shareApi, sweepShares } from "./share";
 import { proxyWiki } from "./wiki";
 
 export default {
@@ -23,17 +22,10 @@ export default {
     if (pathname === "/api/director" && req.method === "POST") return director(req, env);
     if (pathname === "/api/image") return image(url);
     if (pathname === "/api/face" && req.method === "POST") return face(req, env);
-    if (pathname === "/api/share" || pathname.startsWith("/api/share/")) return shareApi(req, env, url);
-    // A shared episode: its page, video and poster picture.
-    if (pathname.startsWith("/s/")) return serveShare(req, env, url);
     if (pathname.startsWith("/w/")) {
       // Other MediaWiki paths (edit, history, load.php) belong on Wikipedia itself.
       return Response.redirect(`https://${url.searchParams.get("lang") ?? "en"}.wikipedia.org${pathname}${url.search}`, 302);
     }
     return env.ASSETS.fetch(req);
-  },
-  /** The daily cron: delete shared episodes after their 30 days. */
-  async scheduled(_controller, env, ctx): Promise<void> {
-    ctx.waitUntil(sweepShares(env));
   },
 } satisfies ExportedHandler<Env>;

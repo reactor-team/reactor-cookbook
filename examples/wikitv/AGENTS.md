@@ -85,7 +85,6 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | The page-to-TV animation | `src/client/transitions.ts` |
 | The downloaded file or its watermark | `src/client/recorder.ts` (`drawBug()` draws the mark) |
 | Where the episode can be shared, or the post text | `src/client/Share.tsx` (`NETWORKS`, `caption()`) |
-| How long shared videos are kept, the size limit, or the page a shared link opens | `src/worker/share.ts` (`KEEP_DAYS`, `MAX_BYTES`, `page()`) |
 | The look of the bar, TV and guide | `src/client/client.css` (all classes start with `wtv-`) |
 | Which Wikipedia parts are kept or replaced | the `HTMLRewriter` handlers in `src/worker/wiki.ts` |
 
@@ -103,6 +102,5 @@ Keep these when you change the app. Each one has a reason.
 - **No pictures of people go to the video model.** It copies faces. `checkPictures()` in `src/worker/api.ts` checks every article picture, in parallel with planning so it adds no time; the only face sent is the host's own, caught from an earlier clip.
 - **Serious topics are decided first.** `isSerious()` runs before planning, and a serious topic gets planner instructions with no comedy in them. Don't merge this into one prompt: small models ignore "be funny, except when…".
 - **Respect Wikipedia.** `src/worker/wiki.ts` keeps `/wiki/` links in the app, sends everything else to wikipedia.org, and keeps Wikimedia's logos off the page. The text is CC BY-SA: keep the attribution in the footer and in the README.
-- **Shared videos are public, small and temporary.** `src/worker/share.ts` lets anyone store a video, so it keeps the guards that make that safe: `SHARE_LIMIT`, the size cap, the check that the file starts like an MP4 or WebM, an unguessable id, `nosniff` and a sandboxing CSP on media, escaping of every value the page prints, and the daily sweep. Keep them when you change it, and tell the user before raising `KEEP_DAYS` or `MAX_BYTES`: both cost them storage.
 - **Keep the credits.** Keep the "powered by Reactor" credit (`src/client/PoweredBy.tsx` and the footer in `src/worker/wiki.ts`) and the Remix panel (`src/client/Remix.tsx`) unless the user asks you to remove them. Add the user's names to `APP.credits` in `src/shared/config.ts` if they want; keep the original ones. Keep `NOTICE`.
 - **Check before you finish.** Run `npm run check` and `npm run smoke`.

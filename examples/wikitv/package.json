@@ -50,9 +50,6 @@
       "REACTOR_API_KEY": {
         "description": "Your Reactor API key (rk_\u2026). Make one at https://reactor.inc under API Keys. It stays in the Worker and is exchanged for short-lived session tokens."
       },
-      "EPISODES": {
-        "description": "R2 bucket where episodes people choose to share as a link are kept for 30 days. Created for you on deploy."
-      },
       "AI": {
         "description": "Workers AI and AI Gateway. The planner calls Gemini Flash Lite through AI Gateway: load AI Gateway credits or store a Google AI Studio key for fast planning; otherwise it falls back to Workers AI."
       }
