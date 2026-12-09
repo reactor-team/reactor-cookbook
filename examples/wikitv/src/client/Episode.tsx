@@ -732,7 +732,7 @@ export function Episode(props: {
                   <ul className="wtv-steps">
                     {steps.map((s, i) => (
                       <li key={i} className={s.done ? "done" : "doing"}>
-                        <span>{s.done ? "✓" : "◌"}</span> {s.text}
+                        <span className="wtv-step-mark">{s.done ? "✓" : <i className="wtv-step-ring" />}</span> {s.text}
                       </li>
                     ))}
                   </ul>

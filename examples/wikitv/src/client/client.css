@@ -271,8 +271,11 @@ ol.wtv-chapters { list-style: none; margin: -6px 0 0; padding: 0; display: flex;
 .wtv-tuning-article { font: 600 clamp(24px, 3.6vw, 44px)/1.1 var(--wtv-serif); margin: 6px 0 14px; color: #fff; }
 ul.wtv-steps { list-style: none; padding: 0; margin: 0 auto 12px; display: inline-flex; flex-direction: column; gap: 2px; text-align: left; font-size: 20px; }
 ul.wtv-steps li { margin: 0; }
-.wtv-steps li.done span { color: #7ddc9a; }
-.wtv-steps li.doing span { display: inline-block; animation: wtv-spin 1s linear infinite; color: var(--wtv-marker); }
+/* Each mark sits in the same 1em square, so the text lines up and the ring turns about its own centre:
+   a font's "◌" sits off-centre in its line box, and rotating that box made it wobble. */
+.wtv-step-mark { display: inline-flex; align-items: center; justify-content: center; width: 1em; height: 1em; vertical-align: -.14em; }
+.wtv-steps li.done .wtv-step-mark { color: #7ddc9a; }
+.wtv-step-ring { display: block; width: .7em; height: .7em; box-sizing: border-box; border-radius: 50%; border: .11em dashed var(--wtv-marker); animation: wtv-spin 1.6s linear infinite; }
 .wtv-joke { font-size: 19px; color: var(--wtv-marker); animation: wtv-rise .4s ease both; }
 .wtv-tv.wtv-mode-pip .wtv-tuning-article { font-size: 18px; margin: 2px 0 6px; }
 .wtv-tv.wtv-mode-pip ul.wtv-steps, .wtv-tv.wtv-mode-pip .wtv-joke { font-size: 14px; }
