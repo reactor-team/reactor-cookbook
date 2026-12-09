@@ -213,7 +213,46 @@ ul.wtv-steps li { margin: 0; }
 @keyframes wtv-spin { to { transform: rotate(360deg); } }
 @keyframes wtv-wiggle { 0%, 100% { transform: rotate(0); } 10% { transform: rotate(-4deg); } 20% { transform: rotate(4deg); } 30% { transform: rotate(0); } }
 
-@media (prefers-reduced-motion: reduce) { .wtv-scan { display: none; } #wtv-root * { animation: none !important; } }
+/* ---- idle hints ----
+   WikiTV looks like Wikipedia on purpose, so the parts we added move a little
+   while nothing is happening, to say "this is new, press it". Each hint is
+   rare, short and on its own clock, so the page is still most of the time.
+   Only pseudo-elements and inner parts move: the buttons' own transform is
+   left to their hover and pressed states. */
+
+/* The Watch chip by the title: a soft ring, and the ▶ nudges forward. */
+.wtv-title-watch::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  animation: wtv-beckon 5s ease-out 1.5s infinite;
+}
+.wtv-title-watch-icon { display: inline-block; animation: wtv-nudge 5s ease-in-out 1.5s infinite; }
+.wtv-title-watch:hover::before, .wtv-title-watch:hover .wtv-title-watch-icon { animation: none; }
+
+/* The bar's Watch button: a glint runs across it now and then. */
+.wtv-watch { position: relative; overflow: hidden; isolation: isolate; }
+.wtv-watch:not(:disabled)::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 36%; pointer-events: none; z-index: -1;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.32), transparent);
+  transform: translateX(-160%) skewX(-20deg); animation: wtv-glint 8s ease-in-out 3.5s infinite;
+}
+
+/* The little TV in both logos: the power light breathes, the antenna twitches. */
+.wtv-logo-led { animation: wtv-led 3.2s ease-in-out infinite; }
+.wtv-logo-antenna { transform-box: fill-box; transform-origin: 50% 100%; animation: wtv-antenna 11s ease-in-out 2.5s infinite; }
+
+@keyframes wtv-beckon { 0% { box-shadow: 0 0 0 0 rgba(232,71,44,.5); } 32%, 100% { box-shadow: 0 0 0 9px rgba(232,71,44,0); } }
+@keyframes wtv-nudge { 0%, 16%, 100% { transform: none; } 6% { transform: translateX(2px); } 11% { transform: translateX(-1px); } }
+@keyframes wtv-glint { 0% { transform: translateX(-160%) skewX(-20deg); } 13%, 100% { transform: translateX(420%) skewX(-20deg); } }
+@keyframes wtv-led { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes wtv-antenna { 0%, 7%, 100% { transform: none; } 2% { transform: rotate(-7deg); } 4.5% { transform: rotate(5deg); } }
+
+/* The title chip and the header logo live in the page, not in #wtv-root, so they are named here. */
+@media (prefers-reduced-motion: reduce) {
+  .wtv-scan { display: none; }
+  #wtv-root *, #wtv-root *::before, #wtv-root *::after,
+  .wtv-title-watch::before, .wtv-title-watch-icon, .wtv-logo-led, .wtv-logo-antenna { animation: none !important; }
+  .wtv-watch::after { display: none; }
+}
 
 /* Without MediaWiki's JS, Vector can't collapse the contents sidebar on narrow
    screens; tuck it away there (it's still reachable from the page's headings). */

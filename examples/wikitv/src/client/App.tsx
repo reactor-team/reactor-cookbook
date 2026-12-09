@@ -197,11 +197,11 @@ export function App({ page }: { page: PageData }) {
       <header className={`wtv-bar wtv-bar-${stage}`}>
         <a className="wtv-bar-logo" href="/" aria-label="WikiTV home">
           <svg viewBox="0 0 48 44" width="30" height="28" aria-hidden="true">
-            <path d="M14 3 24 11 34 3" stroke="#f7f2e8" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+            <path className="wtv-logo-antenna" d="M14 3 24 11 34 3" stroke="#f7f2e8" strokeWidth="2.5" fill="none" strokeLinecap="round" />
             <rect x="2" y="10" width="44" height="31" rx="7" fill="#f7f2e8" />
             <rect x="6" y="14" width="30" height="23" rx="4" fill="#0c0e0d" />
             <text x="21" y="31.5" textAnchor="middle" fontFamily="Georgia, serif" fontSize="17" fontWeight="700" fill="#f7f2e8">W</text>
-            <circle cx="41" cy="19" r="2.2" fill="#e8472c" />
+            <circle className="wtv-logo-led" cx="41" cy="19" r="2.2" fill="#e8472c" />
             <circle cx="41" cy="27" r="2.2" fill="#171412" />
           </svg>
           <span className="wtv-bar-word">Wiki<i>TV</i></span>
@@ -292,7 +292,7 @@ export function App({ page }: { page: PageData }) {
         stage === "idle" &&
         createPortal(
           <button type="button" className="wtv-title-watch" onClick={start} title="Watch this article as a TV episode (W)">
-            ▶ Watch
+            <span className="wtv-title-watch-icon" aria-hidden="true">▶</span> Watch
           </button>,
           titleSlot,
         )}
