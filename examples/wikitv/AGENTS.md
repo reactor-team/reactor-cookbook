@@ -76,7 +76,7 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | The user wants | Change |
 | --- | --- |
 | A different name, links, pacing | `src/shared/config.ts` |
-| New show styles | `VIBES` in `src/shared/show.ts` |
+| New show styles | `VIBES` in `src/shared/show.ts` (each has a `hint` and the host's `delivery`) |
 | Different planning or tone | `PLAN_INTRO`, `PLAN_FUNNY`, `PLAN_SERIOUS`, `PLAN_RULES`, `PlanSchema` in `src/shared/show.ts` |
 | Different shots | `DIRECTOR_SYSTEM`, `ShotSchema`, `assemblePrompt()` in `src/shared/show.ts` |
 | Another content source (news, recipes, docs) | `fetchArticle()` and `digest()` in `src/worker/article.ts`; keep the `Article` shape. See `docs/EPISODES.md`. |

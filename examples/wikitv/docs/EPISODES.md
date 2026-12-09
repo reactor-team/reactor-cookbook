@@ -55,7 +55,7 @@ The planner is one call with a fixed answer format (a schema): `planSystem()`,
 | `show` | A made-up name for this episode's show. |
 | `format` | The kind of show, for example "nature documentary". |
 | `bible` | The look and sound that stay the same all episode: the host's name, looks, clothes and voice, the set, the style, the music. The video model remembers nothing between clips, so every clip repeats it. |
-| `voice` | The host's voice as one phrase: who speaks (gender, age), pitch, timbre, pace, accent. The app puts it in every clip word for word, so the voice doesn't drift. |
+| `voice` | The host's voice as one phrase: who speaks (gender, age), their role in the show ("a West Coast rapper"), pitch, timbre, pace, accent, and the delivery: how they perform every line ("rapping every line in a laid-back, rhythmic flow that rides the beat"). Each show style in `VIBES` has its own `delivery`, which the planner ends the voice with; a serious episode always gets a calm, measured one. The app puts the voice in every clip word for word, so neither the voice nor the performance drifts. |
 | `facts` | The facts the episode teaches, one per chapter, as plain statements with no style, written before any narration. The first says what the subject is, where and when. Each line then tells its fact in the host's voice, so a style can change how a fact is said but not drop it. The app doesn't use this field itself. |
 | `story` | The episode's through-line in a sentence or two: the hook, how it builds, the payoff. Written before the chapters so the lines read as one story, not a list. |
 | `narration` | The whole voiceover as one paragraph, one passage per chapter, written before the chapters. Each chapter's `line` is its passage copied: a small model writing one line per chapter makes separate soundbites, but a paragraph written in one go flows as a story. The app doesn't use this field itself. |
@@ -128,7 +128,7 @@ It fills in fields:
 | `subject` | What the reference picture shows, and what must look the same (only with a picture). |
 | `summary` | One sentence about the clip. |
 | `shot` | Who and what is on screen, where, the light, one action, one camera move. No spoken words. |
-| `manner` | How the line is said in this clip, without the voice: "to camera, deadpan". |
+| `manner` | How the line is performed in this clip, within the voice's delivery: "to camera, deadpan", "rapping on the beat with a cool nod". The director sees the voice so its manner never works against it. `spokenLine()` drops camera directions from an off-screen line. |
 | `soundscape` | Ambience, physical sounds and non-verbal human sounds. No speech or music. |
 | `music` | Background music for the clip's music cue, the way MiniMax H3 expects it: the bible's theme instruments by name, the part each plays, the tempo and rhythm, and how the volume changes, no mood words, and `N/A` for no music. It plays from the first second to the last. Music played on screen goes in the shot instead. |
 
@@ -152,6 +152,13 @@ huggingface.co/MiniMaxAI/MiniMax-H3):
 - When the host is only heard, the line uses the exact phrase "says in an
   off-screen voiceover" and is followed by "while anyone on screen keeps their
   lips completely closed". Without it, actors in the shot mouth the narration.
+
+The delivery matters as much as the voice. MiniMax H3 reads the speaker's
+role and delivery from the words outside `<d>`, and before the voice carried
+them, every host came out as a plain narrator "at a natural pace". In a test
+clip with the same seed, the rapper written as a rapper "rapping every line in
+a laid-back, rhythmic flow that rides the beat" also kept the beat playing
+under the whole verse, where the plain narrator silenced it.
 
 Music follows the same guides' rule for `non_diegetic_music`: name the
 instruments, tempo, rhythm and volume changes, never a mood. Two things matter

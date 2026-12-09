@@ -10,21 +10,21 @@ import { z } from "zod";
 
 export const VIBES = {
   auto: { label: "Surprise me", emoji: "🎲", hint: "Pick whatever TV format suits the article best, and play it big: a larger-than-life host with a strong accent and a cheesy, irreverent edge." },
-  documentary: { label: "Nature doc", emoji: "🦎", hint: "A hushed nature documentary, played a little too seriously: a plummy, velvet-voiced elderly British naturalist crouching in the undergrowth and whispering about the subject as if it might bolt, with long, dramatic pauses and deadpan understatement, even for mundane topics." },
-  news: { label: "Breaking news", emoji: "📺", hint: "Cheesy 24-hour breaking news: a square-jawed anchor with a booming, over-enunciated American newsreader voice at a glossy desk, treating the topic as the story of the century, with dramatic pauses and stern looks to camera, and a breathless reporter on the scene. Every 'update' is a real fact." },
-  infomercial: { label: "3am infomercial", emoji: "📞", hint: "A cheesy late-night infomercial: a grinning, fast-talking host with a big, brassy New Jersey accent, demonstrating how the topic works as if it were a product, with exaggerated gasps, double takes and a whooping studio audience. The pitch is all specifics (how it works, what it does, real numbers from the article), never empty hype." },
-  kids: { label: "Kids' TV", emoji: "🧸", hint: "A sugary children's show: a bright puppet-filled set, a wide-eyed, sing-song host with a bouncy, exaggerated voice who explains things simply and clearly, and a squeaky puppet sidekick whose questions set up each explanation." },
-  trailer: { label: "Movie trailer", emoji: "🎬", hint: "A cheesy blockbuster movie trailer: a gravel-voiced, booming narrator who leans hard on every word, sweeping slow-motion shots and a thundering score. Each line is one concrete event of the real story, in order (who did what, when, and what happened next), in short, punchy trailer cadence, never vague grandeur." },
-  history: { label: "History reenactment", emoji: "🏛️", hint: "A slightly hammy history-channel docudrama: overacted costumed reenactments and an intense presenter in a tweed jacket with a rich, theatrical Received Pronunciation voice, who strides through the scenes explaining what happened and why." },
+  documentary: { label: "Nature doc", emoji: "🦎", hint: "A hushed nature documentary, played a little too seriously: a plummy, velvet-voiced elderly British naturalist crouching in the undergrowth and whispering about the subject as if it might bolt, with long, dramatic pauses and deadpan understatement, even for mundane topics.", delivery: "whispering every line in a slow, hushed, conspiratorial cadence with long, dramatic pauses" },
+  news: { label: "Breaking news", emoji: "📺", hint: "Cheesy 24-hour breaking news: a square-jawed anchor with a booming, over-enunciated American newsreader voice at a glossy desk, treating the topic as the story of the century, with dramatic pauses and stern looks to camera, and a breathless reporter on the scene. Every 'update' is a real fact.", delivery: "booming every word in a clipped, over-enunciated newsreader cadence with stern, dramatic pauses" },
+  infomercial: { label: "3am infomercial", emoji: "📞", hint: "A cheesy late-night infomercial: a grinning, fast-talking host with a big, brassy New Jersey accent, demonstrating how the topic works as if it were a product, with exaggerated gasps, double takes and a whooping studio audience. The pitch is all specifics (how it works, what it does, real numbers from the article), never empty hype.", delivery: "pitching every line in a fast, brassy, high-energy sales patter" },
+  kids: { label: "Kids' TV", emoji: "🧸", hint: "A sugary children's show: a bright puppet-filled set, a wide-eyed, sing-song host with a bouncy, exaggerated voice who explains things simply and clearly, and a squeaky puppet sidekick whose questions set up each explanation.", delivery: "bouncing through every line in a bright, sing-song lilt" },
+  trailer: { label: "Movie trailer", emoji: "🎬", hint: "A cheesy blockbuster movie trailer: a gravel-voiced, booming narrator who leans hard on every word, sweeping slow-motion shots and a thundering score. Each line is one concrete event of the real story, in order (who did what, when, and what happened next), in short, punchy trailer cadence, never vague grandeur.", delivery: "growling every word in a slow, booming trailer cadence that leans hard on each word" },
+  history: { label: "History reenactment", emoji: "🏛️", hint: "A slightly hammy history-channel docudrama: overacted costumed reenactments and an intense presenter in a tweed jacket with a rich, theatrical Received Pronunciation voice, who strides through the scenes explaining what happened and why.", delivery: "declaiming every line with theatrical intensity in rolling, dramatic phrases" },
   // Hosts below are archetypes, never a real person: the video model would copy a real face or voice.
-  rapper: { label: "West Coast rap", emoji: "🎤", hint: "A laid-back West Coast hip-hop show, cranked up: an original rapper character called Lil' Breeze, in sunglasses and a bucket hat, leaning back in a bouncing lowrider or a sunny backyard, explaining each fact in a slow, smooth, heavy Californian drawl, stretching his vowels, with easy half-rhymes, a few words of West Coast slang and a cool nod after every line, over a mellow G-funk beat. Spoken, not sung; clean language." },
-  bodybuilder: { label: "Austrian bodybuilder", emoji: "💪", hint: "A cheesy 80s gym show: an original Austrian bodybuilder character called Franz Flexmeister, with enormous muscles and a tank top, flexing between sets, with a very thick, heavy Austrian-German accent (hard consonants, 'ja', clipped and deadpan). He explains every fact mid-workout in short, confident sentences, comparing it to reps, protein and pumping iron, and finishes lines with a pose." },
-  glamrock: { label: "80s glam rock", emoji: "🎸", hint: "A cheesy 80s glam-metal music video: an original band with huge teased hair, spandex, leather and eyeliner on a smoky stage with lasers and pyrotechnics. The raspy, swaggering frontman, with a big Sunset Strip rocker drawl, shouts each fact to the crowd like a stadium shout-out, striking rock-god poses, between wailing guitar riffs, with big synth stabs and a pounding drum beat that keep playing under his words." },
-  cooking: { label: "Cooking show", emoji: "🍳", hint: "A cheesy TV cooking show: a flamboyant chef with a thick, theatrical Italian accent at a gleaming studio kitchen, kissing his fingers and gesturing wildly, explains the topic as if walking through a recipe, step by step, with real ingredients and utensils standing in for its parts, sizzling pans and satisfying close-ups." },
-  sports: { label: "Sports commentary", emoji: "🏟️", hint: "Over-the-top live sports coverage: an excitable play-by-play commentator with a booming, breathless voice calls the topic as if it were the final of the century, with slow-motion replays of the key moments, roaring crowds and a deadpan co-commentator's dry asides. Every call is a real fact from the article." },
-  noir: { label: "Film noir", emoji: "🕵️", hint: "A cheesy 1940s black-and-white film noir: a weary, hard-boiled detective in a trench coat and fedora with a thick, gravelly 1940s New York accent narrates the topic like a case he's cracking, full of moody similes, with rain-slicked streets, venetian-blind shadows, hazy lamplight and a lonely saxophone." },
-  telenovela: { label: "Telenovela", emoji: "🌹", hint: "A lush, melodramatic daytime telenovela: impossibly glamorous original characters with strong, passionate Spanish accents in a sunlit hacienda deliver each fact as a shocking revelation, with gasps, dramatic pauses, slow push-ins on stunned faces and swelling strings. The drama is in the delivery, never in made-up facts." },
-  bedtime: { label: "Bedtime story", emoji: "🌙", hint: "A cosy bedtime story: a soft-spoken grandmotherly storyteller with a gentle Irish lilt in an armchair by a crackling fire, and the topic told as a cozy tale in warm, storybook-style animation, with a quiet music box under the narration." },
+  rapper: { label: "West Coast rap", emoji: "🎤", hint: "A laid-back West Coast hip-hop show, cranked up: an original rapper character called Lil' Breeze, in sunglasses and a bucket hat, leaning back in a bouncing lowrider or a sunny backyard, rapping each fact in a laid-back, rhythmic flow that rides a mellow G-funk beat, in a heavy Californian drawl, stretching his vowels and landing a half-rhyme at the end of each line, with a few words of West Coast slang and a cool nod after every line. Rapped on the beat, never sung; clean language.", delivery: "rapping every line in a laid-back, rhythmic flow that rides the beat" },
+  bodybuilder: { label: "Austrian bodybuilder", emoji: "💪", hint: "A cheesy 80s gym show: an original Austrian bodybuilder character called Franz Flexmeister, with enormous muscles and a tank top, flexing between sets, with a very thick, heavy Austrian-German accent (hard consonants, 'ja', clipped and deadpan). He explains every fact mid-workout in short, confident sentences, comparing it to reps, protein and pumping iron, and finishes lines with a pose.", delivery: "barking every line in short, clipped, deadpan bursts" },
+  glamrock: { label: "80s glam rock", emoji: "🎸", hint: "A cheesy 80s glam-metal music video: an original band with huge teased hair, spandex, leather and eyeliner on a smoky stage with lasers and pyrotechnics. The raspy, swaggering frontman, with a big Sunset Strip rocker drawl, shouts each fact to the crowd like a stadium shout-out, striking rock-god poses, between wailing guitar riffs, with big synth stabs and a pounding drum beat that keep playing under his words.", delivery: "shouting every line to the crowd like a stadium shout-out, with raspy rock-star swagger" },
+  cooking: { label: "Cooking show", emoji: "🍳", hint: "A cheesy TV cooking show: a flamboyant chef with a thick, theatrical Italian accent at a gleaming studio kitchen, kissing his fingers and gesturing wildly, explains the topic as if walking through a recipe, step by step, with real ingredients and utensils standing in for its parts, sizzling pans and satisfying close-ups.", delivery: "gushing through every line with sweeping, passionate flourishes" },
+  sports: { label: "Sports commentary", emoji: "🏟️", hint: "Over-the-top live sports coverage: an excitable play-by-play commentator with a booming, breathless voice calls the topic as if it were the final of the century, with slow-motion replays of the key moments, roaring crowds and a deadpan co-commentator's dry asides. Every call is a real fact from the article.", delivery: "calling every line in a breathless, rising play-by-play rush" },
+  noir: { label: "Film noir", emoji: "🕵️", hint: "A cheesy 1940s black-and-white film noir: a weary, hard-boiled detective in a trench coat and fedora with a thick, gravelly 1940s New York accent narrates the topic like a case he's cracking, full of moody similes, with rain-slicked streets, venetian-blind shadows, hazy lamplight and a lonely saxophone.", delivery: "drawling every line in a weary, gravelly, hard-boiled monotone" },
+  telenovela: { label: "Telenovela", emoji: "🌹", hint: "A lush, melodramatic daytime telenovela: impossibly glamorous original characters with strong, passionate Spanish accents in a sunlit hacienda deliver each fact as a shocking revelation, with gasps, dramatic pauses, slow push-ins on stunned faces and swelling strings. The drama is in the delivery, never in made-up facts.", delivery: "delivering every line as a shocked, breathless revelation with dramatic pauses" },
+  bedtime: { label: "Bedtime story", emoji: "🌙", hint: "A cosy bedtime story: a soft-spoken grandmotherly storyteller with a gentle Irish lilt in an armchair by a crackling fire, and the topic told as a cozy tale in warm, storybook-style animation, with a quiet music box under the narration.", delivery: "murmuring every line in a soft, slow, soothing storytelling cadence" },
 } as const;
 export type Vibe = keyof typeof VIBES;
 export const isVibe = (v: unknown): v is Vibe => typeof v === "string" && v in VIBES;
@@ -49,7 +49,7 @@ export const PlanSchema = z.object({
   show: z.string().describe("The made-up name of this episode's TV show, 2-6 words, specific to the topic (funny unless the topic is serious). Never just 'WikiTV', and never a real person's name."),
   format: z.string().describe("The TV format in a few words, e.g. 'nature documentary', 'breaking news'."),
   bible: z.string().describe("The fixed look and sound of the episode, reused in every clip: the host or narrator (name, exact appearance and wardrobe, or 'off-screen narrator'), their voice (accent, pitch, manner), the set or locations, the visual style, lighting and palette, and the theme music, described only as sound: two or three named instruments, the part each plays (such as a plucked walking line, long held notes, a repeating arpeggio, an off-beat snare), and the tempo (slow, moderate or fast), with instruments chosen for this show's style and era. No mood words (mysterious, mournful, epic, playful, triumphant), no sound effects and no singing, so every clip can name the same instruments. 60-130 words."),
-  voice: z.string().describe("The host's or narrator's voice as one phrase, the same voice the bible describes, reused word for word in every clip so it never changes. Write it for this show's host and style, in this order: 'a [man or woman] in [their age] with a [pitch], [timbre], [pace] voice and a [strength] [accent] accent'. Pick each part to suit the host; don't default to a deep British narrator. In a funny show the accent is strong (thick, heavy or broad, never light or slight) and the voice theatrical; in a serious one, plain and calm. 10-25 words, no name, no quotes."),
+  voice: z.string().describe("The host's or narrator's voice as one phrase, the same voice the bible describes, reused word for word in every clip so it never changes. Write it for this show's host and style, in this order: 'a [man or woman] in [their age], a [role], with a [pitch], [timbre], [pace] voice and a [strength] [accent] accent, [delivery]'. The role is what the host is in this show, in a few words (a West Coast rapper, a nature-documentary naturalist, a breaking-news anchor, a hard-boiled detective, a bedtime storyteller), never a name. The delivery is how they perform every line in this style: the request's host delivery, word for word, or when it gives none, a phrase starting with a verb that fits the style (e.g. 'rapping every line in a laid-back, rhythmic flow that rides the beat'). Pick each part to suit the host; don't default to a deep British narrator. In a funny show the accent is strong (thick, heavy or broad, never light or slight) and the delivery theatrical; in a serious one, a documentary narrator, plain and calm. 20-40 words, no name, no quotes."),
   facts: z.array(z.string()).describe("Written first, before any wording: the facts this episode teaches, one per chapter, in the order the episode tells them. Each is one plain, specific statement taken from the article (what, where, when, who, how, why, how many), with no style, slang or jokes. The first says what the subject is, where and when. Each fact builds on the ones before it, so a newcomer can follow; no fact or event appears twice."),
   story: z.string().describe("Written before the chapters: the episode's through-line in two or three sentences, as the narrator would tell it: the hook it opens with, the chain of events or causes that carries it from chapter to chapter, and how the ending rounds it off by answering the hook."),
   narration: z.string().describe("Written before the chapters: the episode's whole voiceover, as ONE paragraph of flowing storytelling, the way the narrator reads it aloud from start to finish. It has one passage per chapter, in chapter order, each 25-32 words (one or two full sentences): passage N tells fact N, in the host's voice, and runs on from the passage before it. Each chapter's line is then its passage, copied word for word."),
@@ -162,15 +162,15 @@ export function planSystem(serious: boolean): string {
 }
 
 export function planMessage(input: { title: string; description: string; digest: string; pictures: string; vibe: Vibe; serious: boolean; length: { min: number; max: number } }): string {
-  const style = input.serious
-    ? "A sober, respectful documentary (the requested style is overridden because the topic is serious)."
-    : VIBES[input.vibe].hint;
+  const vibe: { hint: string; delivery?: string } = VIBES[input.vibe];
+  const style = input.serious ? "A sober, respectful documentary (the requested style is overridden because the topic is serious)." : vibe.hint;
+  const delivery = input.serious ? SERIOUS_DELIVERY : vibe.delivery;
   const { min, max } = input.length;
   const minutes = (n: number) => (n / 5).toFixed(1).replace(/\.0$/, "");
   return `Article: ${input.title}${input.description ? ` (${input.description})` : ""}
 
 Show style: ${style}
-
+${delivery ? `\nHost delivery (end the voice with it, word for word): ${delivery}\n` : ""}
 Length: ${min === max ? max : `${min} to ${max}`} chapters (about ${min === max ? minutes(max) : `${minutes(min)} to ${minutes(max)}`} minutes). This article has enough material for that.
 
 Line length: every line is 25-32 words, one or two full sentences, because each clip is 12 seconds of speech. A line under 22 words leaves the clip half silent, so give it the next step of the story too.
@@ -181,6 +181,9 @@ ${input.pictures || "(none)"}
 Article text:
 ${input.digest}`;
 }
+
+/** How a serious episode's narrator performs every line, whatever style was asked for. */
+const SERIOUS_DELIVERY = "speaking every line in a calm, measured cadence";
 
 /** The most words a host can say clearly in one ~12 second clip. */
 export const MAX_LINE_WORDS = 34;
@@ -222,7 +225,7 @@ export const ShotSchema = z.object({
   subject: z.string().describe("Only when the request gives a reference picture: what the picture shows and exactly what to keep, e.g. 'the emu, retaining its shaggy grey-brown plumage, long neck and red eyes'. Empty string otherwise."),
   summary: z.string().describe("One sentence summarising the clip."),
   shot: z.string().describe("The full visual description of the single 12-second shot, present tense, 3-5 sentences: who and what is on screen with the host's exact look from the bible, the setting, lighting, the one action, and exactly one named camera move. Real things only: no diagrams, maps, graphics, screens, labels or text. Do NOT include any spoken words."),
-  manner: z.string().describe("How the line is said in this clip, as a few words that follow 'says', without the words and without describing the voice itself (the app adds the voice): e.g. 'to camera, deadpan' or 'quietly, with dry amusement'. When the host is heard but not seen, no camera direction: e.g. 'softly, with gentle wonder'. In a funny episode, perform it in character and a little over the top (a dramatic pause, a wink, a flex, a breathless rush), unless the chapter is dark or the topic serious. Always clear, so every word is understood."),
+  manner: z.string().describe("How the line is performed in this clip, as a few words that follow 'says', without the words and without describing the voice itself (the app adds the voice and its delivery): e.g. 'to camera, deadpan', 'quietly, with dry amusement' or 'to camera, rapping on the beat with a cool nod'. Keep to the delivery the voice describes: a rapper still raps, a whispering naturalist still whispers. When the host is heard but not seen, no camera direction: e.g. 'softly, with gentle wonder'. In a funny episode, perform it in character and a little over the top (a dramatic pause, a wink, a flex, a breathless rush), unless the chapter is dark or the topic serious. Always clear, so every word is understood."),
   soundscape: z.string().describe("Ambience, physical sounds and non-verbal human sounds of the clip, one or two sentences. No speech and no music: music heard in the scene goes in shot."),
   music: z.string().describe("Background music only the viewer hears, following this clip's music cue, in 1-3 sentences: name the instruments (the bible's theme instruments, so the show sounds like one show), the part each plays, the tempo and rhythm, and how the volume changes over the clip. It plays from the first second to the last; under speech, one phrase such as 'beneath the voice' is enough. Never write 'the show's theme' (the video model doesn't know it), mood words ('mysterious', 'triumphant', 'sad') or 'very low', 'faint' or 'barely audible': a faint score comes out as no score. Exactly 'N/A' when the cue is none or in-scene."),
 });
@@ -241,7 +244,7 @@ Rules:
 - Explain with real things: live action, close-ups, demonstrations, reenactments or naturalistic animation of the subject itself. Never diagrams, maps, charts, arrows, labels, news tickers or chyrons, and never a TV, monitor or screen showing the subject.
 - No on-screen text, signs with words, captions, titles, logos or watermarks. No morphing. People are generic actors, never a real person's likeness.
 - Music follows the clip's music cue and plays through the whole clip, under the spoken line too: describe it by its instruments, their parts, tempo and volume changes, never by mood or as "the theme". Music played inside the scene (a band, a radio) goes in the shot, with who plays it and what it sounds like, never in music or the soundscape.
-- Do not write the spoken line or describe the speaker's voice; the app adds both, the same in every clip. In manner, say only how the line is said in this clip, clearly and at a natural pace, so every word is understood.`;
+- Do not write the spoken line or describe the speaker's voice; the app adds both, the same in every clip. In manner, say only how the line is performed in this clip, in character and in the delivery the voice describes (rapped on the beat, whispered, boomed to camera), with every word still clear.`;
 
 export function directorMessage(r: {
   serious?: boolean;
@@ -249,6 +252,7 @@ export function directorMessage(r: {
   show: string;
   format: string;
   bible: string;
+  voice?: string;
   chapter: Chapter;
   number: number;
   total: number;
@@ -270,7 +274,7 @@ Latest clips, oldest first:
 ${history}
 
 Chapter ${r.number} of ${r.total}: "${r.chapter.title}". ${how}
-Host: ${r.chapter.host ? "on screen in this clip." : "heard only, not seen. The subject fills the frame and the host speaks off-screen."}
+Host: ${r.chapter.host ? "on screen in this clip." : "heard only, not seen. The subject fills the frame and the host speaks off-screen."}${r.voice?.trim() ? `\nHost's voice and delivery (the app adds it; your manner performs this line in it, never against it): ${r.voice.trim()}` : ""}
 What we see: ${r.chapter.beat}
 Music: ${MUSIC_DIRECTIONS[musicCue(r.chapter, r.number, r.total, r.serious)]}${r.chapter.dark ? " This chapter is dark: slow, sustained, restrained playing, no drums." : ""}
 Line that will be spoken (show what it talks about; do not repeat its words on screen): ${r.chapter.line}
@@ -337,7 +341,9 @@ export type Speech = {
  */
 export function spokenLine(s: Speech): string {
   const voice = s.voice.trim().replace(/[.,;:\s]+$/, "");
-  const manner = (s.manner ?? "").trim().replace(/^says\s+/i, "").replace(/[.,;:\s]+$/, "");
+  const said = (s.manner ?? "").trim().replace(/^says\s+/i, "");
+  // Nobody is on camera in a voiceover, so a camera direction there ("to camera") would put the host back in the shot.
+  const manner = (s.onScreen ? said : said.replace(/\b(?:straight\s+)?(?:to|into|at)\s+(?:the\s+)?camera\b,?\s*/gi, "")).replace(/^[,;\s]+/, "").replace(/[.,;:\s]+$/, "");
   const words = `<d>[English] ${fitLine(s.line)}</d>`;
   if (!s.onScreen) {
     const who = voice ? `The narrator, ${voice} (S1),` : "The narrator (S1)";
