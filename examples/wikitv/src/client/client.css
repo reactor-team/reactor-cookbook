@@ -167,7 +167,9 @@ ol.wtv-chapters { list-style: none; margin: 0; padding: 0; display: flex; flex-d
 .wtv-chapter.wtv-writing .wtv-ch-state, .wtv-chapter.wtv-building .wtv-ch-state { color: #a06d00; }
 .wtv-chapter.wtv-aired { opacity: .5; }
 .wtv-chapter.wtv-failed { opacity: .4; text-decoration: line-through; }
-.wtv-bible { font-size: 12.5px; color: #4a443d; border-left: 2px solid var(--wtv-accent); padding: 4px 0 4px 10px; margin: 0; }
+/* The host's and set's description: there for the curious, closed unless opened. */
+.wtv-bible summary { cursor: pointer; color: #7a7064; font-size: 12px; }
+.wtv-bible p { font-size: 12.5px; color: #4a443d; border-left: 2px solid var(--wtv-accent); padding: 4px 0 4px 10px; margin: 8px 0 0; }
 .wtv-log summary { cursor: pointer; color: #7a7064; font-size: 12px; }
 .wtv-log pre { font: 11px/1.45 ui-monospace, Menlo, monospace; color: #4a443d; background: rgba(43,39,35,.06); border: 0; padding: 8px; border-radius: 4px; max-height: 200px; overflow: auto; white-space: pre-wrap; }
 
