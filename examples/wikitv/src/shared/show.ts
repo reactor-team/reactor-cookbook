@@ -34,7 +34,7 @@ export const ChapterSchema = z.object({
   dark: z.boolean().describe("True if this chapter covers a war, a dictator or dictatorship, colonial rule, slavery, persecution, a massacre, a disaster, a disease, deaths or victims. Dark chapters are told straight: no jokes, puns or alliteration in their title or line."),
   title: z.string().describe("Short on-screen chapter title, 2-5 words. Can be a pun, unless dark is true: then a plain factual title such as \"Fascist Rule\" or \"World War II\"."),
   beat: z.string().describe("What we SEE in this ~10 second clip: the thing the line explains, shown so the picture helps it make sense (the object at work, the place, the process, the event reenacted). One clear visual action, who or what is on screen, where. 1-2 sentences, present tense."),
-  line: z.string().describe("The one thing the host or narrator SAYS in this clip. It explains one concrete, true fact from that section (what, how, why or how much) in plain conversational English, and puts it with a wry twist: a sharp comparison, an understatement or a cheeky aside of a few words (no twist when dark is true). It continues the story from the previous chapter's line and leads into the next, like the next sentence of one narration. No hype words (amazing, incredible, remarkable, epic...), no exclamation marks. 15-24 words, so it fits 10 seconds of speech. No quotes inside."),
+  line: z.string().describe("What the host or narrator SAYS in this clip: this chapter's passage of the narration, copied word for word, never a standalone quote. It picks up where the previous chapter's line left off (what happened next, why, what that meant), tells one concrete, true fact from that section (what, how, why or how much) in plain conversational English, and ends by rounding off this scene: a closing clause that lands the thought, often a consequence or a small hint of what comes next. Wit lives in the telling, a wry word or aside now and then, never a punchline on every line (none when dark is true). No hype words (amazing, incredible, remarkable, epic...), no exclamation marks. 15-24 words, so it fits 10 seconds of speech. No quotes inside."),
   picture: z.number().int().nullable().describe("The [picture N] number from the article to use as the visual reference for this chapter, or null. Only photos that clearly show a place, an object, an animal or an artwork; never a picture of a person (a photo, painting or statue of a real human), and never diagrams, maps, charts or logos."),
   cut: z.boolean().describe("True when this chapter starts with a hard cut to a new scene; false when it continues the previous shot."),
   host: z.boolean().describe("True when the host is seen on screen in this clip; false when only their voice is heard over other footage."),
@@ -45,8 +45,9 @@ export const PlanSchema = z.object({
   format: z.string().describe("The TV format in a few words, e.g. 'nature documentary', 'breaking news'."),
   bible: z.string().describe("The fixed look and sound of the episode, reused in every clip: the host or narrator (name, exact appearance and wardrobe, or 'off-screen narrator'), their voice (accent, pitch, manner), the set or locations, the visual style, lighting and palette, and the theme music. 60-130 words."),
   voice: z.string().describe("The host's or narrator's voice as one phrase, the same voice the bible describes, reused word for word in every clip so it never changes. Write it for this show's host and style, in this order: 'a [man or woman] in [their age] with a [pitch], [timbre], [pace] voice and a [strength] [accent] accent'. Pick each part to suit the host; don't default to a deep British narrator. In a funny show the accent is strong (thick, heavy or broad, never light or slight) and the voice theatrical; in a serious one, plain and calm. 10-25 words, no name, no quotes."),
-  story: z.string().describe("Written before the chapters: the episode's through-line in one or two sentences, the hook it opens with, how it builds from chapter to chapter, and the payoff it ends on."),
-  chapters: z.array(ChapterSchema).describe("The episode in order, as many chapters as the request asks for: a cold open, the article's sections that explain it best, and a sign-off."),
+  story: z.string().describe("Written before the chapters: the episode's through-line in two or three sentences, as the narrator would tell it: the hook it opens with, the chain of events or causes that carries it from chapter to chapter, and how the ending rounds it off by answering the hook."),
+  narration: z.string().describe("Written before the chapters: the episode's whole voiceover, as ONE paragraph of flowing storytelling, the way the narrator reads it aloud from start to finish. It has one passage per chapter, in chapter order, each 15-24 words, and every passage runs on from the one before it. Each chapter's line is then its passage, copied word for word."),
+  chapters: z.array(ChapterSchema).describe("The episode in order, as many chapters as the request asks for: a cold open, the article's sections that explain it best, and a closing chapter that rounds the story off."),
 });
 
 export type Chapter = z.infer<typeof ChapterSchema>;
@@ -90,35 +91,40 @@ The episode's job is to EXPLAIN. Someone who knew nothing about the subject shou
 - No hype or filler: no empty superlatives (amazing, incredible, remarkable, astonishing, magnificent, wondrous, legendary, dazzling, mind-blowing, epic, truly, fascinating, captivating, marvel, "a testament to"), no lines that only say something is impressive, weird or big, no "welcome to", "folks" or "behold". A question only as a hook that the same or the next line answers. Avoid exclamation marks: let the fact carry the line.
 - Each chapter builds on the last, so the episode adds up to an explanation rather than a list of trivia.
 
-Tell it as ONE story, narrated in one continuous voice, not a string of separate facts. The viewer should want to hear the next line.
+NARRATE it. The lines, read one after another, are ONE story told aloud by one storyteller, like the voiceover of a good documentary, not a string of quotes, soundbites or punchlines. Write the narration first, as one paragraph, then cut it into the chapters' lines: that way it is told as one piece.
 - Follow a thread: how it came to be, how it works, what happened next, what it led to. Use cause and effect and time order, and let small tensions build (a problem, then how it was solved; a mystery, then the answer).
-- Each line picks up from the one before and leads into the next, with a natural spoken link where it helps: "So...", "But here's the catch:", "Which is why...", "Then...", "Centuries later...", "Turns out...". Vary them; never the same link twice in a row, and not on every line.
+- Each line opens by picking up the previous scene: the next step, the consequence, the reason, the moment after. Use what a storyteller uses: "it", "they", "there", "that", a callback to something already said, and spoken links where they help ("So...", "But...", "Which is why...", "Then...", "Centuries later...", "By now...", "And that's where..."). Vary them; never the same link twice in a row.
+- Each line ends by rounding off its own scene, so every clip feels finished: the sentence carries its fact through to what it meant or led to ("..., so...", "..., which meant...", "..., and that is how..."), often leaning toward the next scene. Never stop on a bare fact or a dangling setup, and never tack a verdict onto the end ("a vital process", "quite agile", "a remarkable adaptation", "truly unique"): that is padding, not a story.
+- A line is not a catchy one-liner that could stand on a poster. Don't open a line by restating the subject's name as if starting over ("The octopus is...", "Pizza is...") after the first chapter.
 - The narrator talks to the viewer like a storyteller: a little anticipation, a callback to an earlier chapter now and then, never a list read aloud.
-- Each line still makes sense alone (it is also a caption) and still teaches one concrete fact.
 
-Lines that flow like one story, on another topic (each is one chapter):
-1. "Honey is nectar that bees spend their whole lives concentrating, and a sealed jar of it can outlast its owner."
-2. "It starts with one bee visiting up to a hundred flowers a trip, sipping nectar into a second stomach."
-3. "Back at the hive, she passes it mouth to mouth to house bees, who add enzymes that split the sugar."
-4. "Then they fan it with their wings until barely a fifth is water, which is why bacteria starve in it."
-5. "That's how honey from Egyptian tombs was still edible: the bees built the perfect preservative, one flower at a time."`;
+A story told across five chapters, on another topic (each line is one ~10 second clip):
+1. "Honey is nectar that bees spend their whole lives concentrating, and the result keeps so well that a sealed jar can outlast its owner."
+2. "It begins with a single forager, who visits up to a hundred flowers a trip and carries the nectar home in a second stomach."
+3. "Back at the hive, she passes it mouth to mouth to the house bees, and with every pass their enzymes split a little more of the sugar."
+4. "Then the whole colony fans it with their wings until barely a fifth is water, and in that thick syrup no bacteria can survive."
+5. "And that is why honey sealed in Egyptian tombs was still good to eat: a preservative built one flower at a time, by bees who never taste the finished jar."`;
 
-const PLAN_FUNNY = `- The last chapter is a sign-off whose line still teaches and pays off the cold open's hook: it sums up the most important thing about the subject in one specific sentence (never just "that's all", "back after the break" or a slogan), with a light joke.
+const PLAN_FUNNY = `- The last chapter rounds the whole episode off, in the host's character: it brings the story back to the cold open's hook and answers it, says in one specific clause what it all adds up to, and closes with a warm goodbye in the host's own style (a few words, the character's signature sign-off). Never a bare "that's all", "back after the break" or a slogan with nothing in it.
 
-The tone is irreverent: dry, a little cheeky, confident, like a clever friend explaining something over a drink. Keep that up through the episode: most lines put their fact with a wry twist, such as a sharp comparison, an understatement, or a cheeky aside of a few words. The twist rides on the fact and never replaces it; one per line is plenty. Lines in this spirit, on other topics:
-- "Honey never really spoils: it's too sugary and acidic for bacteria, so jars from Egyptian tombs were still edible. Bring your own toast."
-- "The Eiffel Tower grows about fifteen centimetres every summer as its iron expands, so it's technically taller on holiday."
-- "Venice stands on millions of wooden piles in lagoon mud, where no oxygen means no rot. The city is held up by underwater forests." The show style shapes the host and the staging, not the content: an infomercial host still explains how the thing works. Keep it kind; no mockery of real people.
+The tone is irreverent: dry, a little cheeky, confident, like a clever friend telling the story over a drink. The humour lives inside the storytelling: a wry word, an understatement or a cheeky aside of a few words in some lines, woven into the sentence, never a punchline tacked on the end of every line. The show style shapes the host, the staging and the voice, not the content: an infomercial host still tells how the thing came to be and how it works. Keep it kind; no mockery of real people.
+
+The same honey story, told by a cheeky host:
+1. "So, honey: bee spit, basically, and so stubbornly unspoilable that a sealed jar will probably outlive you."
+2. "It all starts with one forager, who hits up to a hundred flowers a trip and hauls the nectar home in a spare stomach."
+3. "Back at the hive she passes it mouth to mouth down the line, which is as glamorous as it sounds, and the enzymes split the sugar."
+4. "Then everyone fans it with their wings until it's barely a fifth water, thick enough that bacteria simply give up and die."
+5. "Which is how honey from Egyptian tombs was still edible, three thousand years on. Next time you spread it on toast, thank a bee. Goodnight, everybody."
 
 Commit to the show style and play it big: the host is a slightly cheesy, larger-than-life TV character with a strong, unmistakable accent and a few signature mannerisms, and performs every line in character. A line may carry a few words of the character's slang or catchphrase, on top of the fact, never instead of it. The host is always an original character: never name, play or imitate a real person, in the show name, the bible or the lines.
 
 When a chapter covers something dark (a war, a dictatorship, colonial rule, slavery, persecution, a massacre, a disaster, deaths, victims, illness), play that chapter straight: a plain, factual title (no puns, alliteration or words like "fiasco"), no jokes, a calm line.`;
 
-const PLAN_SERIOUS = `- The last chapter is a quiet, respectful close that returns to the opening and says, specifically, why the subject matters.
+const PLAN_SERIOUS = `- The last chapter is a quiet, respectful close that rounds the story off: it returns to the opening, says specifically why the subject matters, and ends on a calm closing sentence.
 
 This is a SERIOUS topic. Make a sober, respectful documentary. No jokes, puns, gags, wordplay, silly costumes, disguises, fake accents, wacky props, exclamation marks or upbeat music. Chapter titles are plain and dignified. The narrator is calm and measured, usually off-screen. Show places, objects, documents, landscapes and quiet reenactments; never depict violence, suffering or death explicitly. Music, if any, is restrained.
 
-Every chapter's line states and explains a true fact from its section in plain, careful words.`;
+Every chapter's line tells and explains a true fact from its section in plain, careful words, as the next part of one continuous narration.`;
 
 const PLAN_RULES = `Rules:
 - One chapter is one clear visual action that fits in 10 seconds. Never cram two events into one.

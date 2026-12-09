@@ -57,6 +57,7 @@ The planner is one call with a fixed answer format (a schema): `planSystem()`,
 | `bible` | The look and sound that stay the same all episode: the host's name, looks, clothes and voice, the set, the style, the music. The video model remembers nothing between clips, so every clip repeats it. |
 | `voice` | The host's voice as one phrase: who speaks (gender, age), pitch, timbre, pace, accent. The app puts it in every clip word for word, so the voice doesn't drift. |
 | `story` | The episode's through-line in a sentence or two: the hook, how it builds, the payoff. Written before the chapters so the lines read as one story, not a list. |
+| `narration` | The whole voiceover as one paragraph, one passage per chapter, written before the chapters. Each chapter's `line` is its passage copied: a small model writing one line per chapter makes separate soundbites, but a paragraph written in one go flows as a story. The app doesn't use this field itself. |
 | `chapters` | The chapters, in order. |
 
 Each chapter (`ChapterSchema`):
@@ -67,7 +68,7 @@ Each chapter (`ChapterSchema`):
 | `dark` | `true` for a war, a dictatorship, a disaster, deaths and the like. Those chapters get a plain title and no jokes, even in a funny episode. |
 | `title` | The chapter title shown on screen. |
 | `beat` | What we see: the thing the line explains, as one action that fits in one clip. |
-| `line` | What the host says: one true fact from that section, explained (what, how, why, how much) with a wry twist. It is spoken as written and shown as captions. `fitLine()` shortens a line over 26 words at a clause end, since the Workers AI fallback often writes 30 or more, and makes sure it ends with `.`, `?` or `!`. |
+| `line` | What the host says: this chapter's passage of the narration. It picks up from the previous line, tells one true fact from that section, and ends by rounding off its scene (what the fact meant or led to). The last chapter rounds off the episode: it answers the cold open and ends on the host's own goodbye. It is spoken as written and shown as captions. `fitLine()` shortens a line over 26 words at a clause end, since the Workers AI fallback often writes 30 or more, and makes sure it ends with `.`, `?` or `!`. |
 | `picture` | An article picture to use, or `null`. Never a picture of a person. |
 | `host` | `true` if the host is on screen in this chapter (the first, and about a third of the rest); `false` if we only hear them over the subject. |
 | `cut` | `true` starts a new scene; `false` continues the previous one. |
