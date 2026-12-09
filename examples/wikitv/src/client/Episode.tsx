@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PikaH3FlexMainVideoView, usePikaH3Flex, usePikaH3FlexMessage, usePikaH3FlexTrack } from "@reactor-models/pika-h3-flex";
-import { VIBES, type ClipFormat, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
+import { VIBES, spokenLine, type ClipFormat, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
 import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy, ReactorBadge } from "./PoweredBy";
 import { crtOff, crtOn, flip, highlightSection } from "./transitions";
@@ -293,6 +293,7 @@ export function Episode(props: {
           show: p.show,
           format: p.format,
           bible: p.bible,
+          voice: p.voice,
           chapter,
           number: index + 1,
           total: p.chapters.length,
@@ -768,7 +769,7 @@ const STATE_LABEL: Record<ChapterState, string> = {
 
 /** A plain prompt for when the director is unavailable. */
 function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat): string {
-  const line = `The host says (S1), <d>[English] ${c.line}</d>`;
+  const line = spokenLine({ line: c.line, voice: p.voice ?? "", onScreen: c.host, subject: format.kind === "ref2va" && Boolean(format.host) && c.host });
   if (format.kind === "t2va") {
     return `integrated_multimodal_description:\n[Shot 1] ${c.beat} ${p.bible} ${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\nThe show's light theme, quiet under speech.`;
   }

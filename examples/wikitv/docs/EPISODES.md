@@ -55,6 +55,7 @@ The planner is one call with a fixed answer format (a schema): `planSystem()`,
 | `show` | A made-up name for this episode's show. |
 | `format` | The kind of show, for example "nature documentary". |
 | `bible` | The look and sound that stay the same all episode: the host's name, looks, clothes and voice, the set, the style, the music. The video model remembers nothing between clips, so every clip repeats it. |
+| `voice` | The host's voice as one phrase: who speaks (gender, age), pitch, timbre, pace, accent. The app puts it in every clip word for word, so the voice doesn't drift. |
 | `chapters` | The chapters, in order. |
 
 Each chapter (`ChapterSchema`):
@@ -65,7 +66,7 @@ Each chapter (`ChapterSchema`):
 | `dark` | `true` for a war, a dictatorship, a disaster, deaths and the like. Those chapters get a plain title and no jokes, even in a funny episode. |
 | `title` | The chapter title shown on screen. |
 | `beat` | What we see: the thing the line explains, as one action that fits in one clip. |
-| `line` | What the host says: one true fact from that section, explained (what, how, why, how much) with a wry twist. It is spoken as written and shown as captions. `fitLine()` shortens a line over 26 words at a clause end, since the Workers AI fallback often writes 30 or more. |
+| `line` | What the host says: one true fact from that section, explained (what, how, why, how much) with a wry twist. It is spoken as written and shown as captions. `fitLine()` shortens a line over 26 words at a clause end, since the Workers AI fallback often writes 30 or more, and makes sure it ends with `.`, `?` or `!`. |
 | `picture` | An article picture to use, or `null`. Never a picture of a person. |
 | `host` | `true` if the host is on screen in this chapter (the first, and about a third of the rest); `false` if we only hear them over the subject. |
 | `cut` | `true` starts a new scene; `false` continues the previous one. |
@@ -123,16 +124,30 @@ It fills in fields:
 | `subject` | What the reference picture shows, and what must look the same (only with a picture). |
 | `summary` | One sentence about the clip. |
 | `shot` | Who and what is on screen, where, the light, one action, one camera move. No spoken words. |
-| `delivery` | Who says the line, and how: "the narrator says quietly, off-screen". |
+| `manner` | How the line is said in this clip, without the voice: "to camera, deadpan". |
 | `soundscape` | Background sound and noises. |
 | `music` | The bible's music, described the same way every time. |
 
 `assemblePrompt()` in `src/shared/show.ts` turns these fields into Pika H3
-Flex's prompt format and adds the planner's `line` itself. Two reasons:
+Flex's prompt format and adds the planner's `line` and `voice` itself. Two reasons:
 
 - small models fill in short fields reliably, but make mistakes in long,
   strictly formatted prompts;
 - the facts come from the planner, so the director can't change them.
+
+The spoken part is written by `spokenLine()`, following the speech rules of
+MiniMax H3, the model Pika H3 Flex is built on (the `docs/` prompt guides at
+huggingface.co/MiniMaxAI/MiniMax-H3):
+
+- The speaker has one ID, `(S1)`, and the voice is described in full every
+  clip, since each clip is generated on its own.
+- Inside `<d>[English] …</d>` go only the exact words. Who speaks, the voice and
+  the manner go outside it.
+- When the host is on screen in a Ref2VA clip with their face as `<Picture 1>`,
+  the speaker is `<Subject 1> (S1)`, which ties the voice to that face.
+- When the host is only heard, the line uses the exact phrase "says in an
+  off-screen voiceover" and is followed by "while anyone on screen keeps their
+  lips completely closed". Without it, actors in the shot mouth the narration.
 
 The director also sees the last few prompts (`EPISODE.recentPrompts`), so a
 continuing scene stays consistent. If the director fails, `fallbackPrompt()` in

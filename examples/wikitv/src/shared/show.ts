@@ -4,7 +4,8 @@ import { z } from "zod";
 // turns an article into a short TV episode, and the director describes each
 // chapter as one ~10 s Pika H3 Flex clip. docs/EPISODES.md explains both.
 // Pika's prompt formats follow github.com/Pika-Labs/Pika-H3-Flex
-// docs/prompt-guidance.md; the continuity rules for the director are adapted
+// docs/prompt-guidance.md, and the speech rules MiniMax H3's own prompt guides
+// (huggingface.co/MiniMaxAI/MiniMax-H3, docs/), which Pika H3 Flex is built on; the continuity rules for the director are adapted
 // from DreamVerse Harness (MIT, see NOTICE).
 
 export const VIBES = {
@@ -34,6 +35,7 @@ export const PlanSchema = z.object({
   show: z.string().describe("The made-up name of this episode's TV show, 2-6 words, specific to the topic (funny unless the topic is serious). Never just 'WikiTV'."),
   format: z.string().describe("The TV format in a few words, e.g. 'nature documentary', 'breaking news'."),
   bible: z.string().describe("The fixed look and sound of the episode, reused in every clip: the host or narrator (name, exact appearance and wardrobe, or 'off-screen narrator'), their voice (accent, pitch, manner), the set or locations, the visual style, lighting and palette, and the theme music. 60-130 words."),
+  voice: z.string().describe("The host's or narrator's voice as one phrase, the same voice the bible describes, reused word for word in every clip so it never changes. Write it for this show's host and style, in this order: 'a [man or woman] in [their age] with a [pitch], [timbre], [pace] [accent] voice'. Pick each part to suit the host; don't default to a deep British narrator. 10-25 words, no name, no quotes."),
   chapters: z.array(ChapterSchema).describe("The episode in order, as many chapters as the request asks for: a cold open, the article's sections that explain it best, and a sign-off."),
 });
 
@@ -95,7 +97,7 @@ Every chapter's line states and explains a true fact from its section in plain, 
 
 const PLAN_RULES = `Rules:
 - One chapter is one clear visual action that fits in 10 seconds. Never cram two events into one.
-- Keep one recurring host or narrator with a fixed look and voice (in the bible). Show the subject more than the host: the host is on screen in a few chapters, and in the others we see what they are explaining while they speak over it.
+- Keep one recurring host or narrator with a fixed look and voice (in the bible, and the voice again in voice). Show the subject more than the host: the host is on screen in a few chapters, and in the others we see what they are explaining while they speak over it.
 - Visuals must be filmable as live action or high-quality animation: show the subject itself, the places, the people (as generic actors, never as photorealistic depictions of real living people), reenactments, objects. No on-screen text, signs or props with writing, captions, charts, diagrams, maps, graphics or screens. Explain with real things: in a studio format, the subject is on the set as a real object, model or puppet.
 - Use the article's pictures (listed with [picture N], their section and caption) as references where a photo clearly shows a place, an object, an animal or an artwork in a chapter. Reuse the best photo of the subject for several chapters if it helps keep the subject consistent. Not every chapter needs one.
 - Never pick a picture of a person (a photo, painting or statue of a real human). The video model would copy that person's face, for example onto the host. Real people in the story are played by generic actors.
@@ -140,13 +142,20 @@ export const MAX_LINE_WORDS = 26;
 export function fitLine(line: string): string {
   const text = line.trim();
   const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
-  if (count(text) <= MAX_LINE_WORDS) return text;
+  if (count(text) <= MAX_LINE_WORDS) return endLine(text);
   const ends = [/[.!?](?=\s)/g, /[;:\u2013\u2014](?=\s)/g, /,(?=\s+(?:and|but|while|whereas|so|which|because|though)\s)/g];
   for (const pattern of ends) {
     const fits = [...text.matchAll(pattern)].map((m) => text.slice(0, m.index).trim()).filter((t) => count(t) >= 10 && count(t) <= MAX_LINE_WORDS);
     if (fits.length) return `${fits.at(-1)}.`;
   }
-  return text;
+  return endLine(text);
+}
+
+/** H3 reads a spoken line as a sentence: it must end with ".", "?" or "!" (a trailing comma or dash becomes a full stop). */
+function endLine(text: string): string {
+  const trimmed = text.replace(/["'\u201c\u201d\u2018\u2019]+$/, "").trim();
+  if (/[.!?]$/.test(trimmed)) return trimmed;
+  return `${trimmed.replace(/[\s,;:\u2013\u2014-]+$/, "")}.`;
 }
 
 /** Which Pika prompt format a clip uses, and the labels it may name. */
@@ -159,7 +168,7 @@ export const ShotSchema = z.object({
   subject: z.string().describe("Only when the request gives a reference picture: what the picture shows and exactly what to keep, e.g. 'the emu, retaining its shaggy grey-brown plumage, long neck and red eyes'. Empty string otherwise."),
   summary: z.string().describe("One sentence summarising the clip."),
   shot: z.string().describe("The full visual description of the single 10-second shot, present tense, 3-5 sentences: who and what is on screen with the host's exact look from the bible, the setting, lighting, the one action, and exactly one named camera move. Real things only: no diagrams, maps, graphics, screens, labels or text. Do NOT include any spoken words."),
-  delivery: z.string().describe("Who speaks the line and how, without the words, clear and at a natural pace, e.g. 'Bob says to camera in a chipper, sunburnt Australian voice' or 'The narrator says off-screen in a hushed, velvety British voice'."),
+  manner: z.string().describe("How the line is said in this clip, as a few words that follow 'says', without the words and without describing the voice itself (the app adds the voice): e.g. 'to camera, deadpan' or 'quietly, with dry amusement'. When the host is heard but not seen, no camera direction: e.g. 'softly, with gentle wonder'. Always clear and at a natural pace."),
   soundscape: z.string().describe("Ambience and physical sounds of the clip, one sentence."),
   music: z.string().describe("The bible's theme music, described the same way each time, quieter under speech. 'N/A' only if the bible has none."),
 });
@@ -177,7 +186,7 @@ Rules:
 - When the request gives a reference picture, it is a real photo from the article. Put that subject (animal, object, building, landscape) clearly on screen in the shot, looking exactly like the photo.
 - Explain with real things: live action, close-ups, demonstrations, reenactments or naturalistic animation of the subject itself. Never diagrams, maps, charts, arrows, labels, news tickers or chyrons, and never a TV, monitor or screen showing the subject.
 - No on-screen text, signs with words, captions, titles, logos or watermarks. No morphing. People are generic actors, never a real person's likeness.
-- Do not write the spoken line; the app adds it. Describe only how it is delivered: clearly and at a natural pace, so every word is understood.`;
+- Do not write the spoken line or describe the speaker's voice; the app adds both, the same in every clip. In manner, say only how the line is said in this clip, clearly and at a natural pace, so every word is understood.`;
 
 export function directorMessage(r: {
   serious?: boolean;
@@ -221,9 +230,44 @@ function pictureLines(clip: ClipFormat, picture?: string): string {
   return lines.join("\n");
 }
 
-/** Assemble Pika's prompt format from the director's fields and the plan's spoken line. */
-export function assemblePrompt(shot: Shot, line: string, clip: ClipFormat): string {
-  const spoken = `${shot.delivery.replace(/[.,;:\s]+$/, "")} (S1), <d>[English] ${line.trim()}</d>`;
+/** What the host says in one clip, and how. */
+export type Speech = {
+  /** The plan's line, spoken as written. */
+  line: string;
+  /** The plan's voice, the same in every clip. */
+  voice: string;
+  /** True when the host is on screen; false for an off-screen voiceover. */
+  onScreen: boolean;
+  /** How the line is said in this clip (the director's manner), or empty. */
+  manner?: string;
+  /** True when the host is <Subject 1>, from a picture of their face. */
+  subject?: boolean;
+};
+
+/**
+ * The spoken part of a clip, written the way MiniMax H3 (which Pika H3 Flex is
+ * built on) expects speech: the speaker and their voice outside the tag, one
+ * stable speaker ID, and only the language and the exact words inside <d>. Each
+ * clip is generated on its own, so the voice is described in full every time.
+ * An off-screen line uses the exact phrase "says in an off-screen voiceover"
+ * and says that the people on screen keep their lips closed, or they mouth it.
+ */
+export function spokenLine(s: Speech): string {
+  const voice = s.voice.trim().replace(/[.,;:\s]+$/, "");
+  const manner = (s.manner ?? "").trim().replace(/^says\s+/i, "").replace(/[.,;:\s]+$/, "");
+  const words = `<d>[English] ${fitLine(s.line)}</d>`;
+  if (!s.onScreen) {
+    const who = voice ? `The narrator, ${voice} (S1),` : "The narrator (S1)";
+    return `${who} says in an off-screen voiceover${manner ? `, ${manner}` : ""}: ${words} while anyone on screen keeps their lips completely closed.`;
+  }
+  const host = s.subject ? "<Subject 1> (S1), the host" : "The host";
+  const who = s.subject ? `${host}${voice ? `, ${voice},` : ""}` : voice ? `${host}, ${voice} (S1),` : `${host} (S1)`;
+  return `${who} says${manner ? ` ${manner}` : ""}: ${words}`;
+}
+
+/** Assemble Pika's prompt format from the director's fields and the plan's spoken line and voice. */
+export function assemblePrompt(shot: Shot, speech: Speech, clip: ClipFormat): string {
+  const spoken = spokenLine({ ...speech, manner: shot.manner, subject: clip.kind === "ref2va" && Boolean(clip.host) && speech.onScreen });
   const music = shot.music?.trim() || "N/A";
   if (clip.kind === "t2va") {
     return `integrated_multimodal_description:\n[Shot 1] ${shot.shot.trim()} ${spoken} No on-screen text.\n\noverall_soundscape:\n${shot.soundscape.trim()}\n\nnon_diegetic_music:\n${music}`;

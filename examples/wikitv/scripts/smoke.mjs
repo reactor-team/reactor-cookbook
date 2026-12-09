@@ -69,6 +69,7 @@ if (plan) {
         show: plan.show,
         format: plan.format,
         bible: plan.bible,
+        voice: plan.voice,
         chapter,
         number: 1,
         total: plan.chapters.length,
@@ -79,6 +80,9 @@ if (plan) {
     const data = await res.json();
     expect(res.ok && typeof data.prompt === "string", data.error ?? `status ${res.status}`);
     expect(data.prompt.includes("<d>[English]"), "the prompt has no spoken line");
+    expect(typeof plan.voice === "string" && plan.voice.length > 0, "the plan has no voice");
+    expect(data.prompt.includes(plan.voice.trim().replace(/[.,;:\s]+$/, "")), "the prompt does not repeat the plan's voice");
+    if (!chapter.host) expect(data.prompt.includes("says in an off-screen voiceover"), "an off-screen line is not marked as a voiceover");
   });
 }
 

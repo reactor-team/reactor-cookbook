@@ -129,6 +129,8 @@ const DirectorBody = z.object({
   show: z.string().max(300),
   format: z.string().max(300),
   bible: z.string().max(4000),
+  /** The plan's voice. Optional, so an open page from before it existed still works. */
+  voice: z.string().max(400).optional(),
   chapter: ChapterSchema,
   number: z.number().int().positive(),
   total: z.number().int().positive(),
@@ -158,7 +160,7 @@ export async function director(req: Request, env: Env): Promise<Response> {
       maxOutputTokens: 4000,
     }));
     if (!output?.shot) return json({ error: "The director returned no shot." }, 502);
-    return json({ prompt: assemblePrompt(output, parsed.data.chapter.line, parsed.data.clip) });
+    return json({ prompt: assemblePrompt(output, { line: parsed.data.chapter.line, voice: parsed.data.voice ?? "", onScreen: parsed.data.chapter.host }, parsed.data.clip) });
   } catch (error) {
     console.error("director failed", error);
     return json({ error: "Director failed." }, 502);
