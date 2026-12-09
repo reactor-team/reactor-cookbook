@@ -292,7 +292,7 @@ export function App({ page }: { page: PageData }) {
         stage === "idle" &&
         createPortal(
           <button type="button" className="wtv-title-watch" onClick={start} title="Watch this article as a TV episode (W)">
-            <span className="wtv-title-watch-icon" aria-hidden="true">▶</span> Watch
+            ▶ Watch
           </button>,
           titleSlot,
         )}
