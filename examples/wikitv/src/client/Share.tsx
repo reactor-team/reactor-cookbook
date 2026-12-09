@@ -34,7 +34,7 @@ export function watchUrl(page: { slug: string; lang: string }, vibe: string): st
 }
 
 /** The post's words. `text` leads into the link, which each network adds; `line` is the same without that lead-in, for a title. */
-const POST = { line: "You can now watch Wikipedia as a video", text: "You can now watch Wikipedia as a video, check it out:" };
+const POST = { line: "You can now watch Wikipedia as if it was a TV show", text: "You can now watch Wikipedia as if it was a TV show, check it out:" };
 
 const mimeOf = (extension: ShareInfo["extension"]) => (extension === "mp4" ? "video/mp4" : "video/webm");
 
