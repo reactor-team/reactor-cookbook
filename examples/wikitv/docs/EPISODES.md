@@ -163,6 +163,14 @@ most, because every clip is speech from start to finish:
 - The video model doesn't know "the show's theme": each clip names the
   bible's instruments again, so the bible describes the theme as two or three
   instruments, their parts and a tempo.
+- Pika H3 Flex drops `non_diegetic_music` almost entirely while someone
+  speaks, whatever that field says. Test clips with the same seed measured the
+  quiet moments between words at about -65 dB with no music, -66 dB with a
+  score in `non_diegetic_music` only, and -39 dB for the same score with no
+  speech. So `musicBed()` says the score again inside the shot, just before
+  the spoken line ("Throughout the shot, background music plays
+  continuously…"), which kept it audible under an off-screen narration. It
+  helped much less for a host speaking on camera.
 
 The director also sees the last few prompts (`EPISODE.recentPrompts`), so a
 continuing scene stays consistent. If the director fails, `fallbackPrompt()` in

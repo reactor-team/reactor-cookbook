@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PikaH3FlexMainVideoView, usePikaH3Flex, usePikaH3FlexMessage, usePikaH3FlexTrack } from "@reactor-models/pika-h3-flex";
-import { VIBES, spokenLine, type ClipFormat, type MusicCue, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
+import { VIBES, musicBed, spokenLine, type ClipFormat, type MusicCue, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
 import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy, ReactorBadge } from "./PoweredBy";
 import { crtOff, crtOn, flip, highlightSection } from "./transitions";
@@ -804,7 +804,7 @@ function describeSent(params: Record<string, unknown>): string {
 function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat): string {
   const line = spokenLine({ line: c.line, voice: p.voice ?? "", onScreen: c.host, subject: format.kind === "ref2va" && Boolean(format.host) && c.host });
   if (format.kind === "t2va") {
-    return `integrated_multimodal_description:\n[Shot 1] ${c.beat} ${p.bible} ${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
+    return `integrated_multimodal_description:\n[Shot 1] ${c.beat} ${p.bible} ${musicBed(fallbackMusic(c))}${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
   }
   const article = format.pictures > (format.host ? 1 : 0) ? (format.host ? 2 : 1) : 0;
   const subjects = [
@@ -814,5 +814,5 @@ function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat): string 
   ]
     .filter(Boolean)
     .join("\n");
-  return `subject_definitions:\n${subjects}\n\nsummary:\n${format.tail ? "[video continuation]" : "[reference generation]"} ${c.title}.\n\nretention_analysis:\n${format.host ? "<Subject 1>: fully_preserved - the same host as in every other clip.\n" : ""}${article ? `<Subject ${article}>: fully_preserved - retain the defined appearance.\n` : ""}${format.tail ? `<Video ${format.tail}>: continue its final moment.` : ""}\n\ndetailed_description:\n[Shot 1] ${c.beat} ${p.bible} ${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
+  return `subject_definitions:\n${subjects}\n\nsummary:\n${format.tail ? "[video continuation]" : "[reference generation]"} ${c.title}.\n\nretention_analysis:\n${format.host ? "<Subject 1>: fully_preserved - the same host as in every other clip.\n" : ""}${article ? `<Subject ${article}>: fully_preserved - retain the defined appearance.\n` : ""}${format.tail ? `<Video ${format.tail}>: continue its final moment.` : ""}\n\ndetailed_description:\n[Shot 1] ${c.beat} ${p.bible} ${musicBed(fallbackMusic(c))}${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
 }

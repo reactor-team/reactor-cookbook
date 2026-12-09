@@ -348,12 +348,26 @@ export function spokenLine(s: Speech): string {
   return `${who} says${manner ? ` ${manner}` : ""}: ${words}`;
 }
 
+/**
+ * The score, said again in the shot's timeline just before the spoken line.
+ * Pika H3 Flex drops non_diegetic_music almost entirely while someone speaks,
+ * whatever that field says; in test clips the same seed with this sentence in
+ * the description kept the music audible between and beneath the words of an
+ * off-screen narration. It helps a host speaking on camera much less.
+ */
+export function musicBed(music: string): string {
+  const score = music.trim().replace(/[.\s]+$/, "");
+  if (!score || score === "N/A") return "";
+  return `Throughout the shot, background music plays continuously, heard clearly between and beneath the words: ${score.charAt(0).toLowerCase()}${score.slice(1)}. `;
+}
+
 /** Assemble Pika's prompt format from the director's fields and the plan's spoken line and voice. */
 export function assemblePrompt(shot: Shot, speech: Speech, clip: ClipFormat): string {
   const spoken = spokenLine({ ...speech, manner: shot.manner, subject: clip.kind === "ref2va" && Boolean(clip.host) && speech.onScreen });
   const music = shot.music?.trim() || "N/A";
+  const action = `${shot.shot.trim()} ${musicBed(music)}${spoken}`;
   if (clip.kind === "t2va") {
-    return `integrated_multimodal_description:\n[Shot 1] ${shot.shot.trim()} ${spoken} No on-screen text.\n\noverall_soundscape:\n${shot.soundscape.trim()}\n\nnon_diegetic_music:\n${music}`;
+    return `integrated_multimodal_description:\n[Shot 1] ${action} No on-screen text.\n\noverall_soundscape:\n${shot.soundscape.trim()}\n\nnon_diegetic_music:\n${music}`;
   }
   const defs: string[] = [];
   const keep: string[] = [];
@@ -374,7 +388,7 @@ export function assemblePrompt(shot: Shot, speech: Speech, clip: ClipFormat): st
     keep.push(`<Video ${clip.tail}>: continue its final moment: the scene, lighting, motion, camera and sound carry across the boundary.`);
   }
   const tag = clip.tail ? "[video continuation]" : "[reference generation]";
-  return `subject_definitions:\n${defs.join("\n")}\n\nsummary:\n${tag} ${shot.summary.trim()}\n\nretention_analysis:\n${keep.join("\n")}\n\ndetailed_description:\n[Shot 1] ${shot.shot.trim()} ${spoken} No on-screen text.\n\noverall_soundscape:\n${shot.soundscape.trim()}\n\nnon_diegetic_music:\n${music}`;
+  return `subject_definitions:\n${defs.join("\n")}\n\nsummary:\n${tag} ${shot.summary.trim()}\n\nretention_analysis:\n${keep.join("\n")}\n\ndetailed_description:\n[Shot 1] ${action} No on-screen text.\n\noverall_soundscape:\n${shot.soundscape.trim()}\n\nnon_diegetic_music:\n${music}`;
 }
 
 /** A chapter as the planner API returns it: the plan's fields plus what the client needs to film and follow it. */
