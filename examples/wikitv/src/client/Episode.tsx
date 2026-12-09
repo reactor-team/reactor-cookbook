@@ -383,6 +383,23 @@ export function Episode(props: {
     return new File([blob], `${name}.${rec.extension}`, { type: blob.type });
   }
 
+  /** What the server needs to host the recording as a link that plays it. */
+  async function episodeUpload() {
+    const file = await episodeFile();
+    const rec = recorder.current;
+    if (!file || !rec) return null;
+    return {
+      file,
+      show: planRef.current?.show ?? page.title,
+      title: page.title,
+      slug: page.slug,
+      lang: page.lang,
+      vibe,
+      ...rec.size,
+      poster: rec.poster(),
+    };
+  }
+
   async function download() {
     if (!recorder.current || saving) return;
     setSaving(true);
@@ -741,6 +758,7 @@ export function Episode(props: {
         <SharePanel
           info={{ show: plan.show, title: page.title, url: watchUrl(page, vibe), extension: recorder.current.extension }}
           file={episodeFile}
+          upload={episodeUpload}
           onDownload={download}
           onClose={() => setSharing(false)}
         />

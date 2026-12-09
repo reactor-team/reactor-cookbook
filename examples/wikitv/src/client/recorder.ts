@@ -17,6 +17,9 @@
 
 const TYPES = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
 
+/** How far into the episode the picture for a shared link is taken: past the opening fade. */
+const POSTER_AFTER_MS = 6000;
+
 const PAPER = "#f7f2e8";
 const SCREEN = "#0c0e0d";
 const INK = "#171412";
@@ -55,6 +58,8 @@ export class EpisodeRecorder {
   private running = true;
   private reader: ReadableStreamDefaultReader<VideoFrame> | null = null;
   private source: MediaStreamTrack | null = null;
+  private posterData: string | null = null;
+  private posterTimer = 0;
 
   private constructor(
     private readonly video: FrameVideo,
@@ -74,6 +79,35 @@ export class EpisodeRecorder {
     this.recorder.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
     this.recorder.start(1000);
     this.follow();
+    // A frame from early in the episode, for the picture a shared link shows.
+    this.posterTimer = window.setTimeout(() => (this.posterData = this.snapshot()), POSTER_AFTER_MS);
+  }
+
+  /** The picture size, which the file keeps for its whole length. */
+  get size(): { width: number; height: number } {
+    return { width: this.canvas.width, height: this.canvas.height };
+  }
+
+  /** A still from the episode as a JPEG data: URL: the early frame if there was one, else the latest. */
+  poster(): string | null {
+    return this.posterData ?? this.snapshot();
+  }
+
+  /** The frame on the canvas now, at most 1280 px wide. Null if the browser won't make one. */
+  private snapshot(): string | null {
+    const { width, height } = this.canvas;
+    if (!width) return null;
+    const scale = Math.min(1, 1280 / width);
+    const still = document.createElement("canvas");
+    still.width = Math.round(width * scale);
+    still.height = Math.round(height * scale);
+    still.getContext("2d")!.drawImage(this.canvas, 0, 0, still.width, still.height);
+    try {
+      const url = still.toDataURL("image/jpeg", 0.82);
+      return url.startsWith("data:image/jpeg") ? url : null;
+    } catch {
+      return null;
+    }
   }
 
   /** Read the video's current track, or fall back to frame callbacks. */
@@ -124,6 +158,7 @@ export class EpisodeRecorder {
 
   private stopDrawing() {
     this.running = false;
+    clearTimeout(this.posterTimer);
     void this.reader?.cancel().catch(() => {});
     this.source?.stop();
     if (this.video.cancelVideoFrameCallback) this.video.cancelVideoFrameCallback(this.frame);
