@@ -22,8 +22,6 @@ export type ShareInfo = {
   url: string;
   /** "mp4" or "webm": decides whether the device can share the file. */
   extension: "mp4" | "webm";
-  /** A serious topic: the episode was played straight, so the post is too. */
-  serious: boolean;
 };
 
 /** The link that opens this article on WikiTV and starts an episode. */
@@ -35,12 +33,8 @@ export function watchUrl(page: { slug: string; lang: string }, vibe: string): st
   return url.toString();
 }
 
-/** The post's words: what it says, then the ask that leads into the link. */
-function caption(info: ShareInfo): { line: string; ask: string } {
-  return info.serious
-    ? { line: `“${info.show}”: a documentary on Wikipedia's ${info.title} article, filmed live by AI on ${APP.name}.`, ask: "Watch one yourself:" }
-    : { line: `I turned Wikipedia's ${info.title} article into a TV show: “${info.show}”. Filmed live by AI on ${APP.name}.`, ask: "Try it yourself:" };
-}
+/** The post's words. `text` leads into the link, which each network adds; `line` is the same without that lead-in, for a title. */
+const POST = { line: "You can now watch Wikipedia as a video", text: "You can now watch Wikipedia as a video, check it out:" };
 
 const mimeOf = (extension: ShareInfo["extension"]) => (extension === "mp4" ? "video/mp4" : "video/webm");
 
@@ -86,8 +80,7 @@ export function SharePanel(props: {
   const [saved, setSaved] = useState<"no" | "saving" | "yes" | "failed">("no");
   const first = useRef<HTMLElement | null>(null);
   const [native] = useState(() => canShareFile(info.extension));
-  const { line, ask } = caption(info);
-  const post: Post = { line, text: `${line} ${ask}` };
+  const post: Post = POST;
 
   useEffect(() => {
     first.current?.focus({ preventScroll: true });

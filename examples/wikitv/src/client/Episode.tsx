@@ -741,7 +741,7 @@ export function Episode(props: {
       </div>
       {sharing && canSave && recorder.current && plan && (
         <SharePanel
-          info={{ show: plan.show, title: page.title, url: watchUrl(page, vibe), extension: recorder.current.extension, serious }}
+          info={{ show: plan.show, title: page.title, url: watchUrl(page, vibe), extension: recorder.current.extension }}
           file={episodeFile}
           onDownload={download}
           onClose={() => setSharing(false)}
