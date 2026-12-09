@@ -4,24 +4,28 @@ import { MODEL_NAME } from "@reactor-models/pika-h3-flex/core";
 import { UA, digest, digestBudget, episodeLength, fetchArticle } from "./article";
 import { llmCall, visionCall } from "./llm";
 import {
+  assemblePrompt,
   ChapterSchema,
-  fitLine,
+  checkScript,
   DIRECTOR_SYSTEM,
+  directorMessage,
+  facePrompt,
   FaceSchema,
   FILMABLE_KINDS,
+  fitLine,
+  isVibe,
+  looksSerious,
   PICTURE_CHECK_PROMPT,
   PictureCheckSchema,
+  planMessage,
   PlanSchema,
+  planSystem,
+  SCRIPT_SYSTEM,
+  scriptMessage,
+  ScriptSchema,
   SENSITIVITY_SYSTEM,
   SensitivitySchema,
   ShotSchema,
-  assemblePrompt,
-  directorMessage,
-  facePrompt,
-  isVibe,
-  looksSerious,
-  planMessage,
-  planSystem,
   type PlanResponse,
 } from "../shared/show";
 
@@ -166,6 +170,52 @@ export async function director(req: Request, env: Env): Promise<Response> {
   } catch (error) {
     console.error("director failed", error);
     return json({ error: "Director failed." }, 502);
+  }
+}
+
+const ScriptBody = z.object({
+  title: z.string().max(300),
+  serious: z.boolean(),
+  vibe: z.string().max(40).optional().transform((v) => (isVibe(v) ? v : undefined)),
+  show: z.string().max(300),
+  format: z.string().max(300),
+  voice: z.string().max(400).optional(),
+  story: z.string().max(2000).optional(),
+  chapters: z
+    .array(z.object({ title: z.string().max(200), beat: z.string().max(1500), line: z.string().max(600), dark: z.boolean(), host: z.boolean(), fact: z.string().max(600).optional() }))
+    .min(3)
+    .max(40),
+});
+
+/**
+ * The script editor: reads the plan's whole voiceover against its shots, sets
+ * the running order and rewrites every line after the first so the episode
+ * plays as one script. Answers { order, lines }, or an error, and the client
+ * then keeps the plan as it was.
+ */
+export async function script(req: Request, env: Env): Promise<Response> {
+  const raw = (await req.json().catch(() => null)) as { model?: unknown } | null;
+  // Local dev only: try another model per request ({"model": "google/…"}).
+  if (import.meta.env.DEV && typeof raw?.model === "string") env = { ...env, SCRIPT_MODEL: raw.model as Env["SCRIPT_MODEL"] };
+  const parsed = ScriptBody.safeParse(raw);
+  if (!parsed.success) return json({ error: "Bad script request." }, 400);
+  const started = Date.now();
+  try {
+    const trace: { model?: string } = {};
+    const { output } = await llmCall(env, env.SCRIPT_MODEL || env.PLAN_MODEL, (model) => generateText({
+      model,
+      system: SCRIPT_SYSTEM,
+      prompt: scriptMessage(parsed.data),
+      output: Output.object({ schema: ScriptSchema }),
+      // About 100 tokens a chapter, plus room for the fallback model, which reasons before it answers.
+      maxOutputTokens: 2000 + parsed.data.chapters.length * 150,
+    }), trace);
+    const edit = checkScript(output, parsed.data.chapters.map((c) => c.line));
+    if (!edit) return json({ error: "The script came back out of order." }, 502);
+    return json({ ...edit, model: trace.model, ms: Date.now() - started });
+  } catch (error) {
+    console.error("script failed", error);
+    return json({ error: "Script editor failed." }, 502);
   }
 }
 

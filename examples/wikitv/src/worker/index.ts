@@ -1,4 +1,4 @@
-import { director, face, image, plan, token } from "./api";
+import { director, face, image, plan, script, token } from "./api";
 import { proxyWiki } from "./wiki";
 
 export default {
@@ -20,6 +20,7 @@ export default {
     if (pathname === "/api/token") return token(req, env);
     if (pathname === "/api/plan" && req.method === "POST") return plan(req, env);
     if (pathname === "/api/director" && req.method === "POST") return director(req, env);
+    if (pathname === "/api/script" && req.method === "POST") return script(req, env);
     if (pathname === "/api/image") return image(url);
     if (pathname === "/api/face" && req.method === "POST") return face(req, env);
     if (pathname.startsWith("/w/")) {

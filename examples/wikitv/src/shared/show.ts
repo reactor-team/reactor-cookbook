@@ -397,6 +397,116 @@ export function assemblePrompt(shot: Shot, speech: Speech, clip: ClipFormat): st
   return `subject_definitions:\n${defs.join("\n")}\n\nsummary:\n${tag} ${shot.summary.trim()}\n\nretention_analysis:\n${keep.join("\n")}\n\ndetailed_description:\n[Shot 1] ${action} No on-screen text.\n\noverall_soundscape:\n${shot.soundscape.trim()}\n\nnon_diegetic_music:\n${music}`;
 }
 
+// The script editor. The planner writes the facts, the shots and a first
+// voiceover in one go, and a small model writing all of that at once strings
+// facts together in the article's order with links that aren't true ("Which
+// brings us to...", "Long before that..."). So once the plan is ready, a second
+// call reads the whole voiceover against the shots, the way a head writer
+// reads a script aloud, sets the running order and rewrites every line after
+// the first so each one follows from the last. Chapter 1 is already being
+// filmed by then, so its line stays as it is.
+
+export const ScriptSchema = z.object({
+  order: z.array(z.number().int()).describe("The running order: every chapter number exactly once, in the order the episode airs them, chapter 1 first and the closing chapter last."),
+  voiceover: z
+    .string()
+    .describe("The whole voiceover in that order, as ONE continuous piece read aloud by the presenter from start to finish. Before each chapter's passage, put its marker [N] with the chapter's number, e.g. '[1] ... [3] ... [2] ...'. Each passage is one or two full sentences, 22-32 words, and runs on from the passage before it. Chapter 1's passage is its line, copied exactly."),
+});
+export type Script = z.infer<typeof ScriptSchema>;
+
+export const SCRIPT_SYSTEM = `You are the head writer of WikiTV, a TV channel that turns a Wikipedia article into a short episode. The showrunner has planned an episode: chapters of about 12 seconds, each with one fact to teach, a shot (what we see) and a first draft of the voiceover line. Read the voiceover aloud from start to finish with the shots in front of you, as a presenter would before recording it. The first draft was written one fact at a time and read like a list, so you get each chapter's fact and shot instead. Set the running order, then write the voiceover again from chapter 2 on, from scratch, as ONE continuous piece told by one presenter, from each chapter's fact and shot: write it the way you would say it, in one go, not line by line.
+
+1. Running order first. Decide the order a presenter would tell these chapters in: what the subject is; where it came from, in time order; how it works or how it is made; how it spread and what it became; where it stands today. Keep chapters on the same thread together, as three to five segments a viewer can feel (say: where it came from, how it works, how it lives, what people made of it). Time only moves forward within a segment, unless a line says why it goes back. Chapter 1 stays first. Any chapter can close the episode: pick the one that makes the best ending (often the one that answers what chapter 1 set up), not a leftover fact.
+
+2. Every join is true. Before writing a passage, know how it follows the one before it: the next moment in time ("Nine centuries later..."), the next place ("Across the Atlantic..."), a consequence ("Because of that..."), a contrast ("But..."), or a callback that picks up a person, place, object or word from the line before. When the episode moves to a new thread (from history to how it is made, say), don't force a link: turn the corner the way a presenter does, with a short question or signpost the passage then answers ("So what actually goes on one?"). If neither works, the order is wrong: change it. Never use a link the facts don't support, and never a filler link: "Which means", "Which brings us to", "Then", "Everything changed", "But wait, there's more", "Little did they know".
+
+3. Write to picture. Each line talks about what we see in its chapter's shot, so the words and the picture land together.
+
+4. Every line lands. It finishes its own thought in full sentences. No teaser fragments or trailing hooks ("Which led directly to the streets of Naples.", "And how it cooks is pure theater."), no verdicts tacked on the end ("a global food revolution", "truly unique"). A presenter may set up the next chapter two or three times an episode, only as a full clause promising something the next line delivers: "..., and to see why, you have to go to Naples."
+
+5. Keep the facts, in your own words. Each line teaches its chapter's fact, with its names, numbers and dates exactly, but said the way a person says it aloud, never in the fact's written wording ("the bottom of the pizza is called the crust" is how a list reads, not a presenter). Add nothing that isn't in the chapter's fact, its draft line or its shot. When a fact is short, add a concrete detail from the chapter, never padding or hype.
+
+6. Keep the host. The presenter is the character the host line describes, all the way through, not only in chapter 1: in a funny show, about every other passage has a touch of them (a turn of phrase, an aside, a pet word), always on top of a line that explains. A dark chapter is plain and calm. In a serious episode every line is plain and calm.
+
+7. Sound like one person talking. Vary how lines open: never two in a row the same way, and never restart with the subject's name after chapter 1. Use "it", "they", "there" and callbacks the way people do when they tell a story.
+
+8. Open and close. Chapter 1 is already on air: copy its line exactly, and make chapter 2 follow from it. The closing chapter rounds the episode off: it comes back to what chapter 1 set up and answers it, and ends with the host's sign-off.
+
+9. Write it to be heard. Short clauses, the important word at the end, numbers said simply ("fifty kilos", "under a gram"). Never technical terms the viewer can't picture unless the line says what they are.
+
+Each line is one or two full sentences, 22-32 words, so it fills 12 seconds of speech. Only the spoken words: no stage directions, nothing in brackets, no quotes inside, no exclamation marks unless the host's delivery calls for them.
+
+A join that doesn't work, from a real episode about pizza:
+"That very word first appeared in a chilling document demanding a tenant give the bishop of Gaeta twelve pizzas annually. Which led directly to the streets of Naples."
+"Then, the dark secret of Naples emerged, where Raffaele Esposito is credited with creating the modern version at the end of the nineteenth century. And how it cooks is pure theater."
+(A teaser fragment, a filler "Then", a made-up "dark secret", nine centuries skipped without a word, and a tail about cooking that the next shot doesn't show.)
+The same two chapters, written as one presenter:
+"The word itself first turns up in 997, in a Latin lease from Gaeta, up the coast from Naples, where a tenant owed the bishop twelve pizzas a year."
+"Nine centuries later, in Naples itself, a pizza maker named Raffaele Esposito is credited with making the modern version, with tomato and mozzarella, at the end of the 1800s."
+
+Reply with the order and the voiceover only.`;
+
+/** What the script editor reads about one chapter. */
+export type ScriptChapter = Pick<Chapter, "title" | "beat" | "line" | "dark" | "host"> & { fact?: string };
+
+export function scriptMessage(r: { title: string; serious: boolean; vibe?: Vibe; show: string; format: string; voice?: string; story?: string; chapters: ScriptChapter[] }): string {
+  const chapters = r.chapters
+    .map((c, i) => [
+      `Chapter ${i + 1}${i === 0 ? " (already on air: keep its line exactly)" : i === r.chapters.length - 1 ? " (planned as the close)" : ""}: "${c.title}"${c.dark ? " (dark: play it plain)" : ""}`,
+      c.fact ? `Fact: ${c.fact}` : "",
+      `Shot: ${c.beat}${c.host ? " The host is on screen." : " The host speaks off-screen."}`,
+      i === 0 || !c.fact ? `${i === 0 ? "Line (on air, keep exactly)" : "Draft, for its facts only"}: ${c.line}` : "",
+    ].filter(Boolean).join("\n"))
+    .join("\n\n");
+  return `Article: ${r.title}
+Show: "${r.show}" (${r.format})${r.serious ? "\nThis is a SERIOUS topic: a sober, respectful documentary, every line plain and calm, no jokes." : r.vibe && r.vibe !== "auto" ? `\nShow style: ${VIBES[r.vibe].hint}` : ""}
+Host: ${r.voice?.trim() || "the show's narrator"}
+${r.story ? `Story: ${r.story}\n` : ""}
+${chapters}`;
+}
+
+/** The editor's script after checking: the airing order (plan indexes) and the line for each, in that order. */
+export type ScriptEdit = { order: number[]; lines: string[] };
+
+/**
+ * Check the editor's script against the plan, or return null to keep the plan
+ * as it is. The order must name every chapter once, chapter 1 first. Chapter 1 keeps its line (it is already being filmed), and a
+ * line that came back too short or too long keeps its draft.
+ */
+export function checkScript(script: Script | undefined, lines: string[]): ScriptEdit | null {
+  const n = lines.length;
+  const order = (script?.order ?? []).map((c) => c - 1);
+  if (order.length !== n || new Set(order).size !== n || order.some((i) => !(i >= 0 && i < n)) || order[0] !== 0) return null;
+  // Split the voiceover at its [N] markers: each passage is the line of chapter N.
+  const passages = new Map<number, string>();
+  for (const m of (script?.voiceover ?? "").matchAll(/\[(\d+)\]\s*([^[]*)/g)) passages.set(Number(m[1]) - 1, m[2].trim());
+  const words = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  return {
+    order,
+    lines: order.map((i) => {
+      const line = fitLine(passages.get(i) ?? "");
+      return i === 0 || words(line) < 15 || words(line) > MAX_LINE_WORDS ? lines[i] : line;
+    }),
+  };
+}
+
+/**
+ * The plan's chapters in the script's order, with its lines. A chapter that was
+ * to continue the shot before it starts a new scene if a different chapter now
+ * comes before it. The close keeps the planned close's music (the theme), and
+ * the planned close, if it moved, plays on under the narration instead.
+ */
+export function applyScript<C extends Pick<Chapter, "line" | "cut" | "music">>(chapters: C[], edit: ScriptEdit): C[] {
+  const last = chapters.length - 1;
+  const out = edit.order.map((i, k) => ({ ...chapters[i], line: edit.lines[k], cut: chapters[i].cut || (k > 0 && edit.order[k - 1] !== i - 1) }));
+  if (edit.order[last] !== last) {
+    out[last] = { ...out[last], music: chapters[last].music ?? "theme" };
+    const moved = edit.order.indexOf(last);
+    if (out[moved].music === "theme") out[moved] = { ...out[moved], music: "under" };
+  }
+  return out;
+}
+
 /** A chapter as the planner API returns it: the plan's fields plus what the client needs to film and follow it. */
 export type PlannedChapter = Chapter & { heading: string | null; pictureSrc: string | null; pictureCaption: string | null };
 export type PlanResponse = {

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PikaH3FlexMainVideoView, usePikaH3Flex, usePikaH3FlexMessage, usePikaH3FlexTrack } from "@reactor-models/pika-h3-flex";
-import { VIBES, musicBed, spokenLine, type ClipFormat, type MusicCue, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
+import { VIBES, applyScript, musicBed, spokenLine, type ScriptEdit, type ClipFormat, type MusicCue, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
 import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy, ReactorBadge } from "./PoweredBy";
 import { crtOff, crtOn, flip, highlightSection } from "./transitions";
@@ -14,6 +14,8 @@ import { APP, EPISODE } from "../shared/config";
 // Pacing lives in src/shared/config.ts (EPISODE).
 const CLIPS_AHEAD = EPISODE.clipsAhead;
 const CLIP_SECONDS = EPISODE.clipSeconds;
+/** How long chapter 2 waits for the script editor before keeping the planner's script. */
+const SCRIPT_WAIT_MS = 12000;
 const RECENT_PROMPTS = EPISODE.recentPrompts;
 
 type Plan = PlanResponse["plan"];
@@ -94,6 +96,8 @@ export function Episode(props: {
   const recent = useRef<string[]>([]);
   const prepared = useRef<Prepared | null>(null);
   const preparing = useRef(false);
+  /** The script editor's pass over the plan; chapter 2 on waits for it (see editScript). */
+  const scripted = useRef<Promise<ScriptEdit | null> | null>(null);
   const uploads = useRef(new Map<string, FileRef>());
   // The host's face, caught from their first clips and sent with their later ones (see host.ts).
   const hostCatcher = useRef<HostCatcher | null>(null);
@@ -141,6 +145,7 @@ export function Episode(props: {
         step("Pitching the episode");
         const p = await planning;
         planRef.current = p;
+        scripted.current = editScript(p);
         hostCatcher.current = new HostCatcher(p.bible.slice(0, 1500), (crop) => void keepHost(crop));
         setPlan(p);
         setStates(p.chapters.map(() => "waiting"));
@@ -271,9 +276,60 @@ export function Episode(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, model.status, enqueuing, ahead.length, tick, plan]);
 
+  /**
+   * Ask the script editor to read the whole voiceover against the shots and
+   * rewrite it as one script, while chapter 1 builds. Chapter 1 is already being
+   * filmed, so it keeps its place and line. Gives up after SCRIPT_WAIT_MS and
+   * keeps the planner's script, so a slow editor never holds the episode up.
+   */
+  async function editScript(p: Plan): Promise<ScriptEdit | null> {
+    const t0 = performance.now();
+    const request = fetch("/api/script", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: page.title,
+        serious: seriousRef.current,
+        vibe,
+        show: p.show,
+        format: p.format,
+        voice: p.voice,
+        story: p.story,
+        chapters: p.chapters.map((c, i) => ({ title: c.title, beat: c.beat, line: c.line, dark: c.dark, host: c.host, fact: p.facts?.[i] })),
+      }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as Partial<ScriptEdit> & { error?: string };
+        if (!res.ok || !data.order || !data.lines) throw new Error(data.error ?? String(res.status));
+        say(`script edited (${((performance.now() - t0) / 1000).toFixed(1)}s): order ${data.order.map((i) => i + 1).join(" ")}`);
+        return { order: data.order, lines: data.lines };
+      })
+      .catch((e: unknown) => {
+        say(`script editor: ${e instanceof Error ? e.message : e}; keeping the plan's script`);
+        return null;
+      });
+    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), SCRIPT_WAIT_MS));
+    return Promise.race([request, late]);
+  }
+
+  /** Before chapter 2 is scripted, put the editor's running order and lines into the plan, once. */
+  async function takeEditedScript() {
+    const pending = scripted.current;
+    if (!pending) return;
+    scripted.current = null;
+    const edit = await pending;
+    const p = planRef.current;
+    if (!edit || !p || edit.order.length !== p.chapters.length) return;
+    const next = { ...p, chapters: applyScript(p.chapters, edit) };
+    planRef.current = next;
+    setPlan(next);
+    setStates((all) => edit.order.map((i) => all[i] ?? "waiting"));
+  }
+
   async function prepare(index: number) {
-    const p = planRef.current!;
     preparing.current = true;
+    if (index > 0) await takeEditedScript();
+    const p = planRef.current!;
     const chapter = p.chapters[index];
     setState(index, "writing");
     // A chapter that continues the same shot carries the last clip's tail; a cut starts fresh.

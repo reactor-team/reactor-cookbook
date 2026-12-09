@@ -5,12 +5,13 @@ step knows about Wikipedia. Replace it, and the same steps make a show out of
 news, recipes, product docs, or anything else with text and pictures.
 
 ```
-article ─► summary ─► serious? ─► plan ─► for each chapter: shot type ─► director ─► prompt ─► film ─► play
-article.ts            api.ts      api.ts                    Episode.tsx  api.ts      show.ts   Episode.tsx
+article ─► summary ─► serious? ─► plan ─► script edit ─► for each chapter: shot type ─► director ─► prompt ─► film ─► play
+article.ts            api.ts      api.ts   api.ts                         Episode.tsx  api.ts      show.ts   Episode.tsx
 ```
 
-Two quick language-model calls prepare the episode: the **planner** (once) and
-the **director** (once per chapter). Pika H3 Flex, a real-time video model on
+Three quick language-model calls prepare the episode: the **planner** (once),
+the **script editor** (once, while chapter 1 is filmed) and the **director**
+(once per chapter). Pika H3 Flex, a real-time video model on
 Reactor, films it. The language-model calls are small and fast on purpose,
 because most of them run while the viewer is already watching.
 
@@ -100,6 +101,45 @@ logos are dropped. The checks run in parallel with planning, so they add no
 time: a picture that isn't checked when the plan is ready is skipped. A
 portrait is the worst case: the video model copies the face, and a dictator's
 photo in a history chapter can turn the host into the dictator.
+
+## 3b. The script editor
+
+The planner writes the facts, the shots and a first voiceover in one call, and
+a small model doing all that at once strings the facts together in the article's
+order, with links that aren't true ("Which brings us to...", "Long before
+that...") and teaser fragments to fill the word count ("Which led directly to
+the streets of Naples."). Read one after another, the lines sound like a list.
+
+So once the plan is ready, the client sends it to `/api/script`: `SCRIPT_SYSTEM`,
+`scriptMessage()` and `ScriptSchema` in `src/shared/show.ts`. The editor works
+like a head writer reading the script aloud with the shots in front of them:
+
+- It gets each chapter's fact and shot, not its draft line: with the drafts in
+  front of it, Flash-Lite copied them almost word for word.
+- It sets the running order as a few segments (where it came from, how it
+  works, how it lives, what people made of it), with time moving forward, and
+  picks the chapter that makes the best close.
+- It writes the voiceover again as one continuous piece, with a `[N]` marker
+  before each chapter's passage, rather than one line at a time, so every
+  passage follows from the one before for a true reason: the next moment, the
+  next place, a consequence, a contrast, a callback, or a presenter's question
+  when the episode turns to a new thread.
+
+`checkScript()` splits the voiceover at its markers and keeps a chapter's draft
+if its passage came back too short or too long; it rejects an order that misses
+a chapter. `applyScript()` in `Episode.tsx`'s `takeEditedScript()` reorders the
+chapters and puts in the new lines: a chapter that was to continue the shot
+before it starts a new scene if another chapter now comes first, and the theme
+music follows whichever chapter closes.
+
+Chapter 1 is being filmed while the editor works, so it keeps its place and its
+line. Chapter 2 waits for the edit, which takes 2-4 s on Gemini 3.5 Flash-Lite,
+well inside the time chapter 1 takes to film and play; after `SCRIPT_WAIT_MS`
+(12 s), or on any error, the episode keeps the planner's script.
+
+The facts still come from the planner: the editor is told to keep each
+chapter's names, numbers and dates and add none. The director never rewrites a
+line.
 
 ## 4. The shot type
 
@@ -230,6 +270,7 @@ Measured on the deployed app:
 | Step | Gemini via Cloudflare AI Gateway | Workers AI fallback (gpt-oss-20b) |
 | --- | --- | --- |
 | Seriousness check and plan (Gemini 3.5 Flash-Lite) | 7-16 s, up to 25 s for a long article (measured locally) | 17-39 s |
+| Script editor (Gemini 3.5 Flash-Lite) | 2-4 s, while chapter 1 films | 14-38 s (then the plan's script is kept) |
 | Director, each chapter (Gemini 2.5 Flash Lite) | about 1.5 s | about 3 s, sometimes much longer |
 | Filming a 10 s clip | 7-8 s | 7-8 s |
 | First picture after Watch | 11-14 s when the planner was 2.5 Flash Lite; not yet re-measured | 30-60 s |
@@ -241,8 +282,8 @@ yet; filming should still take less than a clip plays. With longer clips or a sl
 
 ## The language model
 
-`src/worker/llm.ts` chooses the model from `PLAN_MODEL` and `DIRECTOR_MODEL` in
-`wrangler.jsonc`:
+`src/worker/llm.ts` chooses the model from `PLAN_MODEL`, `SCRIPT_MODEL` and
+`DIRECTOR_MODEL` in `wrangler.jsonc`:
 
 - an id that starts with `@cf/` runs on Workers AI;
 - a `google/…` id runs on Gemini through Cloudflare AI Gateway, paid with the
@@ -250,13 +291,16 @@ yet; filming should still take less than a clip plays. With longer clips or a sl
 
 Every call goes through `llmCall()`. If the gateway fails, it tries again on
 Workers AI, and once more if the answer can't be read. While `npm run dev` runs,
-send `"model"` in the body of `/api/plan` or `/api/director` to try a model on
-one request.
+send `"model"` in the body of `/api/plan`, `/api/script` or `/api/director` to
+try a model on one request.
 
 The planner runs on Gemini 3.5 Flash-Lite and the director on Gemini 2.5 Flash
 Lite. In tests on the same prompt, 2.5 Flash Lite planned faster but wrote vaguer
 lines with more filler; 3.5 Flash-Lite put more facts in each line. The director
-only fills in shot fields, so it keeps the faster model.
+only fills in shot fields, so it keeps the faster model. The script editor runs
+on 3.5 Flash-Lite too: Gemini 3.5 Flash thinks for thousands of tokens first,
+runs out of output before the script is finished, and is too slow for the time
+chapter 1 gives it.
 
 ## Ideas for copies
 

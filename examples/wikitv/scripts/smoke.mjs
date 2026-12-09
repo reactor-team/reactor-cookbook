@@ -86,5 +86,28 @@ if (plan) {
   });
 }
 
+if (plan) {
+  await check("script editor (/api/script)", async () => {
+    const res = await fetch(`${base}/api/script`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        title: "Octopus",
+        serious: false,
+        vibe: "documentary",
+        show: plan.show,
+        format: plan.format,
+        voice: plan.voice,
+        story: plan.story,
+        chapters: plan.chapters.map((c, i) => ({ title: c.title, beat: c.beat, line: c.line, dark: c.dark, host: c.host, fact: plan.facts?.[i] })),
+      }),
+    });
+    const data = await res.json();
+    expect(res.ok && Array.isArray(data.order) && data.order.length === plan.chapters.length, data.error ?? `status ${res.status}`);
+    expect(data.order[0] === 0 && data.lines[0] === plan.chapters[0].line, "chapter 1 moved or changed");
+    return `${(data.ms / 1000).toFixed(1)}s on ${data.model}`;
+  });
+}
+
 console.log(failed ? `\n${failed} check(s) failed against ${base}` : `\nAll checks passed against ${base}`);
 process.exit(failed ? 1 : 0);
