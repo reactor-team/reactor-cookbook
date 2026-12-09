@@ -668,7 +668,7 @@ export function Episode(props: {
                 <div className="wtv-end-card">
                   <div className="wtv-end-kicker">That&apos;s all, folks</div>
                   <div className="wtv-end-title">{plan?.show}</div>
-                  <p>You just watched <b>{page.title}</b>. Your teacher will never know.</p>
+                  <p>An episode about <b>{page.title}</b>, from its Wikipedia article.</p>
                   <div className="wtv-end-actions">
                     <button type="button" className="wtv-btn wtv-btn-primary" onClick={() => void close()}>← Back to the article</button>
                     {canSave && (
