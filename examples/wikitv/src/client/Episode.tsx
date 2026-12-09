@@ -5,8 +5,9 @@ import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy, ReactorBadge } from "./PoweredBy";
 import { crtOff, crtOn, flip, highlightSection } from "./transitions";
 import { HostCatcher, type HostCrop } from "./host";
+import { EpisodeRecorder } from "./recorder";
 
-import { EPISODE } from "../shared/config";
+import { APP, EPISODE } from "../shared/config";
 
 // Pacing lives in src/shared/config.ts (EPISODE).
 const CLIPS_AHEAD = EPISODE.clipsAhead;
@@ -50,6 +51,8 @@ export function Episode(props: {
   const model = usePikaH3Flex();
   const audioTrack = usePikaH3FlexTrack("main_audio");
   const audio = useRef<HTMLAudioElement>(props.audio);
+  const audioRef = useRef<MediaStreamTrack | null>(null);
+  audioRef.current = audioTrack ?? null;
 
   const [phase, setPhase] = useState<"tuning" | "live" | "ended" | "error">("tuning");
   const [steps, setSteps] = useState<{ text: string; done: boolean }[]>([{ text: `Reading ${page.title}`, done: false }]);
@@ -69,6 +72,10 @@ export function Episode(props: {
   const [enqueuing, setEnqueuing] = useState(false);
   const [tick, setTick] = useState(0);
   const [readyCount, setReadyCount] = useState(0);
+  // The episode as a file, recorded while it plays (see recorder.ts).
+  const recorder = useRef<EpisodeRecorder | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [saving, setSaving] = useState(false);
   const readyRef = useRef(0);
 
   const planRef = useRef<Plan | null>(null);
@@ -146,6 +153,8 @@ export function Episode(props: {
     window.addEventListener("pagehide", leave);
     return () => {
       hostCatcher.current?.stop();
+      unmounted.current = true;
+      recorder.current?.dispose();
       window.removeEventListener("pagehide", leave);
       void latest.current.model.disconnect();
     };
@@ -195,6 +204,7 @@ export function Episode(props: {
       setAhead((a) => a.filter((id) => id !== m.clip.clip_id));
       setWaitingForReel(false);
       setSteps((st) => st.map((x) => ({ ...x, done: true })));
+      record();
       if (i !== undefined) {
         const video = pictureEl.current?.querySelector("video");
         if (planRef.current?.chapters[i]?.host && video) hostCatcher.current?.watch(video);
@@ -218,6 +228,7 @@ export function Episode(props: {
         setTimeout(() => void latest.current.model.disconnect(), 1500);
       } else if (readyRef.current === 0) {
         setWaitingForReel(true);
+        recorder.current?.pause();
       }
     } else if (m.type === "clip_failed") {
       const i = chapterOf.current.get(m.clip.clip_id);
@@ -327,6 +338,47 @@ export function Episode(props: {
       say("host    face caught but upload failed");
     }
   }
+
+  /** Record from the first clip on; carry on after a wait for a late reel. */
+  const startingRecorder = useRef(false);
+  const unmounted = useRef(false);
+  function record() {
+    if (recorder.current) return recorder.current.resume();
+    const video = pictureEl.current?.querySelector("video");
+    if (!video || !EpisodeRecorder.supported() || startingRecorder.current) return;
+    startingRecorder.current = true;
+    EpisodeRecorder.start(video, audioRef.current)
+      .then((rec) => {
+        if (unmounted.current) return rec.dispose();
+        recorder.current = rec;
+        setRecording(true);
+        say(`saving  recording the episode as ${rec.extension}`);
+      })
+      .catch((e) => say(`saving  unavailable: ${e instanceof Error ? e.message : e}`));
+  }
+
+  async function download() {
+    const rec = recorder.current;
+    if (!rec || saving) return;
+    setSaving(true);
+    try {
+      const file = await rec.file();
+      if (!file) return;
+      const name = `${APP.name} - ${planRef.current?.show ?? page.title}`.replace(/[\\/:*?"<>|]+/g, "");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(file);
+      a.download = `${name}.${rec.extension}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  // The episode ended or lost the signal: close the file so it can be downloaded.
+  useEffect(() => {
+    if (phase === "ended" || phase === "error") void recorder.current?.finish();
+  }, [phase]);
 
   async function send(next: Prepared) {
     setEnqueuing(true);
@@ -471,6 +523,7 @@ export function Episode(props: {
   const chapter: PlannedChapter | null = onAir !== null && plan ? plan.chapters[onAir] : null;
   const total = plan?.chapters.length ?? 0;
   const airedCount = states.filter((s) => s === "aired").length;
+  const canSave = recording && (phase === "ended" || phase === "error");
   const showTuning = phase === "tuning" || (phase === "live" && onAir === null && !waitingForReel);
 
   return (
@@ -585,6 +638,9 @@ export function Episode(props: {
                   <p>You just watched <b>{page.title}</b>. Your teacher will never know.</p>
                   <div className="wtv-end-actions">
                     <button type="button" className="wtv-btn wtv-btn-primary" onClick={() => void close()}>← Back to the article</button>
+                    {canSave && (
+                      <button type="button" className="wtv-btn" onClick={() => void download()} disabled={saving}>⬇ Download</button>
+                    )}
                     <a className="wtv-btn" href={`/wiki/Special:Random?watch=1&vibe=${vibe}`}>🎲 Random article</a>
                   </div>
                   <div className="wtv-end-credit">
@@ -603,6 +659,9 @@ export function Episode(props: {
                   <p>{error ?? "Something went wrong."}</p>
                   <div className="wtv-end-actions">
                     <button type="button" className="wtv-btn wtv-btn-primary" onClick={() => void close()}>← Back to the article</button>
+                    {canSave && (
+                      <button type="button" className="wtv-btn" onClick={() => void download()} disabled={saving}>⬇ Download what aired</button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -624,6 +683,16 @@ export function Episode(props: {
               {soundBlocked || muted ? "🔇" : "🔊"}
             </button>
             <button type="button" className={`wtv-chip wtv-chip-cc${captions ? " on" : ""}`} onClick={() => setCaptions((c) => !c)} title="Captions">CC</button>
+            <button
+              type="button"
+              className="wtv-chip wtv-chip-save"
+              onClick={() => void download()}
+              disabled={!canSave || saving}
+              title={canSave ? "Download the episode" : "Download the episode (ready when it ends)"}
+              aria-label="Download the episode"
+            >
+              ⬇
+            </button>
             <button type="button" className="wtv-chip wtv-chip-skip" disabled={phase !== "live" || readyCount === 0} onClick={() => void model.stop()} title="Skip to the next chapter">⏭</button>
             <button
               type="button"

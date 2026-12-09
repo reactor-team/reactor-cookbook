@@ -28,6 +28,9 @@ and the later chapters are filmed while the earlier ones play.
   air.
 - **Turn it off.** The TV switches off like an old CRT, and the page comes back
   at the section you were watching.
+- **Download it.** When the episode ends, ⬇ saves it as a video file with a
+  small WikiTV mark in the corner. The browser records it while it plays, so
+  it is ready at once; nothing is uploaded.
 - **Show styles.** Nature documentary, breaking news, 3am infomercial, kids' TV,
   movie trailer or history reenactment. Serious topics (wars, disasters, victims,
   illness) always get a respectful documentary, whatever style you pick.
@@ -185,6 +188,7 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/client/App.tsx` | The bar and the Watch flow. |
 | `src/client/Episode.tsx` | The episode: the clip queue, the TV and the guide. |
 | `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
+| `src/client/recorder.ts` | Records the episode with the WikiTV mark on it, for Download. |
 | `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |
 | `src/client/Intro.tsx` | The welcome shown on a first visit. |
 | `src/client/Remix.tsx` | The Remix button and panel. |

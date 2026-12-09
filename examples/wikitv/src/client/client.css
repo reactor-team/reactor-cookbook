@@ -200,6 +200,8 @@ ul.wtv-steps li { margin: 0; }
 .wtv-tv.wtv-mode-pip .wtv-knobs, .wtv-tv.wtv-mode-pip .wtv-tv-brand { display: none; }
 .wtv-tv.wtv-mode-pip .wtv-tv-controls { padding: 6px 2px 2px; justify-content: flex-end; }
 .wtv-tv.wtv-mode-pip .wtv-tv-buttons { gap: 4px; }
+/* Downloading is a big-screen action; the corner TV keeps only what it needs. */
+.wtv-tv.wtv-mode-pip .wtv-chip-save { display: none; }
 
 /* ---- motion ---- */
 @keyframes wtv-sweep { from { transform: translateY(0); } to { transform: translateY(calc(100dvh - var(--wtv-bar-h) + 140px)); } }
