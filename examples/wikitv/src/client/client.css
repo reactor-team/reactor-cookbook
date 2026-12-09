@@ -237,15 +237,15 @@ ul.wtv-steps li { margin: 0; }
 
 /* About 11 frames a second: each pose is held for 2.5% of 3.6 s (90 ms). */
 @keyframes wtv-jiggle {
-  0% { rotate: -2.5deg; translate: -1px 0; }
-  2.5% { rotate: 2deg; translate: 1px -1px; }
-  5% { rotate: -1.5deg; translate: 0 0; }
-  7.5% { rotate: 1deg; translate: 1px 0; }
+  0% { rotate: -1.2deg; translate: -.5px 0; }
+  2.5% { rotate: 1deg; translate: .5px -.5px; }
+  5% { rotate: -.7deg; translate: 0 0; }
+  7.5% { rotate: .5deg; translate: .5px 0; }
   10%, 100% { rotate: 0deg; translate: 0 0; }
 }
-@keyframes wtv-beckon { 0% { box-shadow: 0 0 0 0 rgba(232,71,44,.55); } 30%, 100% { box-shadow: 0 0 0 10px rgba(232,71,44,0); } }
-@keyframes wtv-led { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
-@keyframes wtv-antenna { 0% { transform: rotate(-8deg); } 2% { transform: rotate(6deg); } 4% { transform: rotate(-3deg); } 6%, 100% { transform: none; } }
+@keyframes wtv-beckon { 0% { box-shadow: 0 0 0 0 rgba(232,71,44,.4); } 30%, 100% { box-shadow: 0 0 0 7px rgba(232,71,44,0); } }
+@keyframes wtv-led { 0%, 100% { opacity: 1; } 50% { opacity: .5; } }
+@keyframes wtv-antenna { 0% { transform: rotate(-4deg); } 2% { transform: rotate(3deg); } 4% { transform: rotate(-1.5deg); } 6%, 100% { transform: none; } }
 
 /* The title chip and the header logo live in the page, not in #wtv-root, so they are named here. */
 @media (prefers-reduced-motion: reduce) {
