@@ -383,17 +383,19 @@ export function Episode(props: {
     return new File([blob], `${name}.${rec.extension}`, { type: blob.type });
   }
 
-  async function download() {
-    if (!recorder.current || saving) return;
+  /** Save the recording to the device. True if the browser was handed a file. */
+  async function download(): Promise<boolean> {
+    if (!recorder.current || saving) return false;
     setSaving(true);
     try {
       const file = await episodeFile();
-      if (!file) return;
+      if (!file) return false;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(file);
       a.download = file.name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+      return true;
     } finally {
       setSaving(false);
     }
@@ -739,7 +741,7 @@ export function Episode(props: {
       </div>
       {sharing && canSave && recorder.current && plan && (
         <SharePanel
-          info={{ show: plan.show, title: page.title, url: watchUrl(page, vibe), extension: recorder.current.extension }}
+          info={{ show: plan.show, title: page.title, url: watchUrl(page, vibe), extension: recorder.current.extension, serious }}
           file={episodeFile}
           onDownload={download}
           onClose={() => setSharing(false)}
