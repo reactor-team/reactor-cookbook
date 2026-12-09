@@ -96,7 +96,9 @@ export async function plan(req: Request, env: Env): Promise<Response> {
         pictureCaption: pic ? (pic.caption || pic.file).slice(0, 400) : null,
       };
     });
-    const response: PlanResponse = { plan: { ...output, chapters }, serious, model: trace.model ?? env.PLAN_MODEL, ms: Date.now() - started };
+    // A voice under five words ("host") says nothing about it: leave it out rather than repeat it in every clip.
+    const voice = (output.voice ?? "").trim().split(/\s+/).length >= 5 ? output.voice.trim() : "";
+    const response: PlanResponse = { plan: { ...output, voice, chapters }, serious, model: trace.model ?? env.PLAN_MODEL, ms: Date.now() - started };
     return json(response);
   } catch (error) {
     console.error("plan failed", error);
