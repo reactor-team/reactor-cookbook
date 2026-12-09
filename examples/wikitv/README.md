@@ -154,8 +154,8 @@ When you press Watch:
 
 1. **Plan** (`/api/plan`). The Worker fetches the article's text and pictures.
    A quick check decides if the topic is serious. Then the planner returns the
-   episode: a show name, a host who stays the same in every chapter, and 6 to 9
-   chapters, each with what we see, the line the host says, and an article
+   episode: a show name, a host who stays the same in every chapter, and 6 to 20
+   chapters, more for a longer article, each with what we see, the line the host says, and an article
    picture to use, if any.
 2. **Direct** (`/api/director`). For each chapter, the director describes the
    shot: who is on screen, the action, the camera, the sounds, the music. The

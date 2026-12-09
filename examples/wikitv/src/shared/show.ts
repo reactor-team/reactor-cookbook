@@ -34,7 +34,7 @@ export const PlanSchema = z.object({
   show: z.string().describe("The made-up name of this episode's TV show, 2-6 words, specific to the topic (funny unless the topic is serious). Never just 'WikiTV'."),
   format: z.string().describe("The TV format in a few words, e.g. 'nature documentary', 'breaking news'."),
   bible: z.string().describe("The fixed look and sound of the episode, reused in every clip: the host or narrator (name, exact appearance and wardrobe, or 'off-screen narrator'), their voice (accent, pitch, manner), the set or locations, the visual style, lighting and palette, and the theme music. 60-130 words."),
-  chapters: z.array(ChapterSchema).describe("The episode in order, 6-9 chapters: a cold open, the article's most interesting sections, and a sign-off."),
+  chapters: z.array(ChapterSchema).describe("The episode in order, as many chapters as the request asks for: a cold open, the article's sections that explain it best, and a sign-off."),
 });
 
 export type Chapter = z.infer<typeof ChapterSchema>;
@@ -67,9 +67,10 @@ export function looksSerious(text: string): boolean {
 
 const PLAN_INTRO = `You are the showrunner of WikiTV, a TV channel that turns any Wikipedia article into a short episode, generated live while the viewer watches. A video model turns each chapter you write into one ~10 second clip with sound (picture, ambience, music and spoken lines), and the clips play back to back.
 
-Plan ONE episode of 6-9 chapters (about 1-1.5 minutes):
+Plan ONE episode, with as many chapters as the request asks for (each chapter is about 10 seconds):
 - Chapter 1 is a cold open: say plainly what the subject is, and give the one fact that makes it worth a minute (section 0).
 - Then the parts of the article that explain the subject best, in the article's order: what it is, how it works or how it came about, and the specifics that make it interesting. Skip dry or unfilmable sections.
+- A long article gets a long episode: cover more of its sections, in order, rather than stretching one section over several chapters or padding with filler.
 
 The episode's job is to EXPLAIN. Someone who knew nothing about the subject should finish it understanding what it is and how it works or why it happened, and remembering a few specifics.
 - Every line teaches one concrete thing from its section: a mechanism, a cause and its effect, a number, a name, a date, or a comparison that gives a sense of scale. Never invent facts.
@@ -107,13 +108,17 @@ export function planSystem(serious: boolean): string {
   return [PLAN_INTRO, serious ? PLAN_SERIOUS : PLAN_FUNNY, PLAN_RULES].join("\n");
 }
 
-export function planMessage(input: { title: string; description: string; digest: string; pictures: string; vibe: Vibe; serious: boolean }): string {
+export function planMessage(input: { title: string; description: string; digest: string; pictures: string; vibe: Vibe; serious: boolean; length: { min: number; max: number } }): string {
   const style = input.serious
     ? "A sober, respectful documentary (the requested style is overridden because the topic is serious)."
     : VIBES[input.vibe].hint;
+  const { min, max } = input.length;
+  const minutes = (n: number) => (n / 6).toFixed(1).replace(/\.0$/, "");
   return `Article: ${input.title}${input.description ? ` (${input.description})` : ""}
 
 Show style: ${style}
+
+Length: ${min === max ? max : `${min} to ${max}`} chapters (about ${min === max ? minutes(max) : `${minutes(min)} to ${minutes(max)}`} minutes). This article has enough material for that.
 
 Article pictures:
 ${input.pictures || "(none)"}

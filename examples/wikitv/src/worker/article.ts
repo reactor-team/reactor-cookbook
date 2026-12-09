@@ -14,7 +14,7 @@ export type Article = {
   pictures: Picture[];
 };
 
-import { APP } from "../shared/config";
+import { APP, EPISODE } from "../shared/config";
 
 // Wikimedia asks every client to identify itself: set APP.userAgent in src/shared/config.ts.
 export const UA = APP.userAgent;
@@ -102,6 +102,25 @@ function tidy(s: string): string {
 function biggerThumb(src: string): string {
   const abs = src.startsWith("//") ? `https:${src}` : src;
   return abs.replace(/\/(\d+)px-([^/?]+)(\?.*)?$/, (_all, _w, name) => `/960px-${name}`);
+}
+
+/** A section with enough text to explain something, not just a heading or a line. */
+const REAL_SECTION = 400;
+
+/**
+ * How many chapters an article can fill: about one per two sections with real
+ * text, between EPISODE.minChapters and EPISODE.maxChapters. The planner gets a
+ * range ending at that number, so a thin article isn't padded.
+ */
+export function episodeLength(a: Article): { min: number; max: number } {
+  const real = a.sections.filter((s) => s.index > 0 && s.text.length >= REAL_SECTION).length;
+  const max = Math.min(EPISODE.maxChapters, Math.max(EPISODE.minChapters, Math.round(4 + real / 2)));
+  return { min: Math.max(EPISODE.minChapters, max - 3), max };
+}
+
+/** How much of the article the planner reads for an episode of `chapters`: more chapters need more material. */
+export function digestBudget(chapters: number): number {
+  return Math.min(24000, Math.max(9000, 1800 + chapters * 1100));
 }
 
 /** The words of an article worth sending to the planner: lead plus a slice of each section. */

@@ -55,7 +55,7 @@ The planner is one call with a fixed answer format (a schema): `planSystem()`,
 | `show` | A made-up name for this episode's show. |
 | `format` | The kind of show, for example "nature documentary". |
 | `bible` | The look and sound that stay the same all episode: the host's name, looks, clothes and voice, the set, the style, the music. The video model remembers nothing between clips, so every clip repeats it. |
-| `chapters` | 6 to 9 chapters, in order. |
+| `chapters` | The chapters, in order. |
 
 Each chapter (`ChapterSchema`):
 
@@ -69,6 +69,15 @@ Each chapter (`ChapterSchema`):
 | `picture` | An article picture to use, or `null`. Never a picture of a person. |
 | `host` | `true` if the host is on screen in this chapter (the first, and about a third of the rest); `false` if we only hear them over the subject. |
 | `cut` | `true` starts a new scene; `false` continues the previous one. |
+
+The episode's length follows the article. `episodeLength()` in
+`src/worker/article.ts` allows about one chapter per two sections with real
+text (400 characters or more), between `EPISODE.minChapters` and
+`EPISODE.maxChapters` (6 and 20). The planner is asked for a range ending at
+that number, reads more of a longer article (`digestBudget()`, 9,000 to 24,000
+characters), and a plan that runs over is cut before its sign-off. A stub
+makes a one-minute episode; a long article, about three. Planning a long
+episode takes a few seconds more (about 9 s for 20 chapters on Gemini).
 
 The show style reaches the planner as one sentence, `VIBES[vibe].hint`. The style
 shapes the host and the staging, never the content: every episode's job is to
@@ -206,5 +215,6 @@ one request.
   `PLAN_INTRO`, `PLAN_FUNNY` and `PLAN_RULES` in `src/shared/show.ts`.
 - **Your own pictures.** Any public image URL can be a reference picture. Allow
   its host in `image()` in `src/worker/api.ts`.
-- **Longer episodes.** Allow more chapters in `PlanSchema` and the planner's
-  instructions, and queue more clips ahead.
+- **Longer episodes.** Raise `EPISODE.maxChapters` in `src/shared/config.ts`.
+  The planner reads more of the article as the length grows, up to 24,000
+  characters; raise that in `digestBudget()` too for very long episodes.

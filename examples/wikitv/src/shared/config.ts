@@ -26,6 +26,14 @@ export const VIDEO_MODEL = "reactor/pika-h3-flex";
 
 /** Pacing of an episode. See docs/EPISODES.md for how these interact. */
 export const EPISODE = {
+  /**
+   * Fewest and most chapters in an episode. Each chapter is one clip of
+   * `clipSeconds`. A short article gets the fewest; a long one about one
+   * chapter per two sections with real text, up to the most (see
+   * `episodeLength()` in src/worker/article.ts).
+   */
+  minChapters: 6,
+  maxChapters: 20,
   /** Clips kept queued (being built or built) ahead of the one on air. */
   clipsAhead: 2,
   /** Seconds per chapter. Pika H3 Flex accepts whole seconds from 5 to 15. */

@@ -1,7 +1,7 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { MODEL_NAME } from "@reactor-models/pika-h3-flex/core";
-import { UA, digest, fetchArticle } from "./article";
+import { UA, digest, digestBudget, episodeLength, fetchArticle } from "./article";
 import { llmCall, visionCall } from "./llm";
 import {
   ChapterSchema,
@@ -47,6 +47,11 @@ export async function token(req: Request, env: Env): Promise<Response> {
   return json({ jwt });
 }
 
+/** At most `max` chapters. Over that, drop the ones just before the sign-off, keeping the cold open and the sign-off. */
+function fitLength<T>(chapters: T[], max: number): T[] {
+  return chapters.length <= max ? chapters : [...chapters.slice(0, max - 1), chapters[chapters.length - 1]];
+}
+
 /** The planner: one quick language-model call that turns the article into an episode plan. */
 export async function plan(req: Request, env: Env): Promise<Response> {
   const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; model?: unknown } | null;
@@ -57,6 +62,7 @@ export async function plan(req: Request, env: Env): Promise<Response> {
   const article = await fetchArticle(body.slug, typeof body.lang === "string" ? body.lang : "en");
   if (!article) return json({ error: "That article wandered off." }, 404);
 
+  const length = episodeLength(article);
   const pictures = article.pictures
     .map((p) => `[picture ${p.index}] section ${p.section}${p.lead ? " (lead image)" : ""}: ${p.caption || p.file}`)
     .join("\n");
@@ -69,15 +75,16 @@ export async function plan(req: Request, env: Env): Promise<Response> {
     const { output } = await llmCall(env, env.PLAN_MODEL, (model) => generateText({
       model,
       system: planSystem(serious),
-      prompt: planMessage({ title: article.title, description: article.description, digest: digest(article), pictures, vibe, serious }),
+      prompt: planMessage({ title: article.title, description: article.description, digest: digest(article, digestBudget(length.max)), pictures, vibe, serious, length }),
       output: Output.object({ schema: PlanSchema }),
-      maxOutputTokens: 4000,
+      // About 250 tokens a chapter, plus the bible.
+      maxOutputTokens: 1500 + length.max * 350,
     }), trace);
     if (!output?.chapters?.length) return json({ error: "The showrunner came back empty-handed." }, 502);
     // Never send the video model a picture of a person (it would copy their face), or one it can't film from.
     const rejected = await unusablePictures(checks, output.chapters.map((c) => (c.picture !== null ? article.pictures[c.picture]?.src : undefined)));
     const headings = new Map(article.sections.map((s) => [s.index, s.heading]));
-    const chapters = output.chapters.slice(0, 10).map((c) => {
+    const chapters = fitLength(output.chapters, length.max).map((c) => {
       const found = c.picture !== null ? article.pictures[c.picture] : undefined;
       const pic = found && !rejected.has(found.src) ? found : undefined;
       return {
