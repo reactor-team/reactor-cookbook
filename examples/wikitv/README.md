@@ -134,6 +134,12 @@ your code still deploy on accounts that don't own the domain. To send visitors
 from the workers.dev address to your domain, run
 `npx wrangler secret put CANONICAL_HOST` and enter the domain.
 
+To see how people use your copy, add a PostHog project's key:
+`npx wrangler secret put POSTHOG_KEY` and enter the `phc_…` key (for PostHog's
+EU cloud, also set `POSTHOG_HOST` to `https://eu.i.posthog.com`). Without a key
+the app loads no analytics code and sends nothing. `src/client/analytics.ts`
+lists the events it sends.
+
 Before you share your copy, set `APP.userAgent` in `src/shared/config.ts` to
 name your site (Wikimedia asks every client to identify itself), and
 `APP.sourceUrl` to your code, so the Remix button points to it.
@@ -150,6 +156,8 @@ name your site (Wikimedia asks every client to identify itself), and
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
 | `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |
 | `CANONICAL_HOST` | optional secret | Your own domain. Page visits on any other host (workers.dev, `www.`) are redirected there. |
+| `POSTHOG_KEY` | optional secret | A PostHog project key (`phc_…`). Turns on usage analytics: pageviews and episode events, sent through `/ingest` on your domain. Off without it. |
+| `POSTHOG_HOST` | optional secret | PostHog's ingestion host. Default `https://us.i.posthog.com`; `https://eu.i.posthog.com` for the EU cloud. |
 
 Locally, secrets come from `.dev.vars`. Once deployed, they are Worker secrets.
 
@@ -196,6 +204,7 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/worker/api.ts` | The token, plan, director, picture and face routes. |
 | `src/worker/article.ts` | Fetches an article's text and pictures for the planner. |
 | `src/worker/llm.ts` | Chooses the language model. |
+| `src/worker/analytics.ts` | Optional PostHog analytics: the browser's settings and the `/ingest` proxy. |
 | `src/client/App.tsx` | The bar and the Watch flow. |
 | `src/client/Episode.tsx` | The episode: the clip queue, the TV and the guide. |
 | `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
@@ -205,6 +214,7 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |
 | `src/client/Intro.tsx` | The welcome shown on a first visit. |
 | `src/client/Remix.tsx` | The Remix button and panel. |
+| `src/client/analytics.ts` | Loads PostHog when the Worker has a key, and the list of events. |
 | `src/client/client.css` | All the app's styles, prefixed `wtv-` so they don't clash with Wikipedia's. |
 | `tonight.html`, `src/landing/` | A small page of suggested episodes, at `/tonight`. |
 | `docs/EPISODES.md` | How an episode is prepared, step by step. |

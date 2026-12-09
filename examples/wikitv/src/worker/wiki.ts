@@ -4,7 +4,7 @@
 // Wikipedia's scripts and logos are removed, and the WikiTV script is added.
 
 import { UA, cleanLang } from "./article";
-import { isVibe, type PageData } from "../shared/show";
+import { isVibe, type Analytics, type PageData } from "../shared/show";
 import { reactorUrl } from "../shared/config";
 
 /** Query parameters that belong to us, not to Wikipedia. */
@@ -23,7 +23,7 @@ function chooseView(req: Request, url: URL): { mobile: boolean; remember: string
   return { mobile: PHONE_UA.test(req.headers.get("user-agent") ?? ""), remember: null };
 }
 
-export async function proxyWiki(req: Request, url: URL, dev: boolean): Promise<Response> {
+export async function proxyWiki(req: Request, url: URL, dev: boolean, analytics: Analytics | null): Promise<Response> {
   const lang = cleanLang(url.searchParams.get("lang"));
   const host = `https://${lang}.wikipedia.org`;
   const upstreamUrl = new URL(url.pathname, host);
@@ -73,7 +73,7 @@ export async function proxyWiki(req: Request, url: URL, dev: boolean): Promise<R
         el.setAttribute("class", `${cls} wtv-proxied`);
         el.prepend(`<div id="wtv-bar-placeholder"></div><div id="wtv-page">`, { html: true });
         el.onEndTag((end) => {
-          const data: PageData = pageData(url, lang, page);
+          const data: PageData = pageData(url, lang, page, analytics);
           end.before(
             `</div><div id="wtv-root"></div><script type="application/json" id="wtv-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>`,
             { html: true },
@@ -138,7 +138,12 @@ export async function proxyWiki(req: Request, url: URL, dev: boolean): Promise<R
   return new Response(rewritten.body, { status: upstream.status, headers });
 }
 
-function pageData(url: URL, lang: string, page: { canonical: string; ns0: boolean; mainPage: boolean; mobile: boolean; disambig: boolean }): PageData {
+function pageData(
+  url: URL,
+  lang: string,
+  page: { canonical: string; ns0: boolean; mainPage: boolean; mobile: boolean; disambig: boolean },
+  analytics: Analytics | null,
+): PageData {
   // Use the canonical title so redirects (Emu_war → Great_Emu_War) plan the real article.
   const fromCanonical = page.canonical.match(/\/wiki\/(.+)$/)?.[1];
   const raw = fromCanonical ?? url.pathname.replace(/^\/wiki\//, "");
@@ -158,6 +163,7 @@ function pageData(url: URL, lang: string, page: { canonical: string; ns0: boolea
     mobile: page.mobile,
     mainPage: page.mainPage,
     vibe: isVibe(vibe) ? vibe : "auto",
+    analytics,
   };
 }
 

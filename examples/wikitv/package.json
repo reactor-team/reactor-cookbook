@@ -18,6 +18,7 @@
     "@fontsource/vt323": "^5.3.1",
     "@reactor-models/pika-h3-flex": "3.1.0",
     "ai": "^7.1.1",
+    "posthog-js": "^1.458.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "workers-ai-provider": "^4.0.1",
@@ -48,7 +49,7 @@
   "cloudflare": {
     "bindings": {
       "REACTOR_API_KEY": {
-        "description": "Your Reactor API key (rk_\u2026). Make one at https://reactor.inc under API Keys. It stays in the Worker and is exchanged for short-lived session tokens."
+        "description": "Your Reactor API key (rk_…). Make one at https://reactor.inc under API Keys. It stays in the Worker and is exchanged for short-lived session tokens."
       },
       "AI": {
         "description": "Workers AI and AI Gateway. The planner calls Gemini Flash Lite through AI Gateway: load AI Gateway credits or store a Google AI Studio key for fast planning; otherwise it falls back to Workers AI."

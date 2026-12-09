@@ -88,6 +88,7 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | Where the episode can be shared, or the post text | `src/client/Share.tsx` (`NETWORKS`, `caption()`) |
 | The look of the bar, TV and guide | `src/client/client.css` (all classes start with `wtv-`) |
 | Which Wikipedia parts are kept or replaced | the `HTMLRewriter` handlers in `src/worker/wiki.ts` |
+| Usage analytics (PostHog): turn on, add events, or remove | `POSTHOG_KEY` secret; `track()` and the event list in `src/client/analytics.ts`; the `/ingest` proxy in `src/worker/analytics.ts` |
 
 Read `docs/EPISODES.md` before changing the planner, the director or the
 episode loop: it explains the data at every step and why it is shaped that way.
@@ -104,4 +105,5 @@ Keep these when you change the app. Each one has a reason.
 - **Serious topics are decided first.** `isSerious()` runs before planning, and a serious topic gets planner instructions with no comedy in them. Don't merge this into one prompt: small models ignore "be funny, except when…".
 - **Respect Wikipedia.** `src/worker/wiki.ts` keeps `/wiki/` links in the app, sends everything else to wikipedia.org, and keeps Wikimedia's logos off the page. The text is CC BY-SA: keep the attribution in the footer and in the README.
 - **Keep the credits.** Keep the "powered by Reactor" credit (`src/client/PoweredBy.tsx` and the footer in `src/worker/wiki.ts`) and the Remix panel (`src/client/Remix.tsx`) unless the user asks you to remove them. Add the user's names to `APP.credits` in `src/shared/config.ts` if they want; keep the original ones. Keep `NOTICE`.
+- **Analytics are the owner's, and off by default.** PostHog loads only when the Worker has a `POSTHOG_KEY` secret. Never put a key in a tracked file: a copy of the code would send its visitors' events to someone else's project. Send events with `track()`, list each one at the top of `src/client/analytics.ts`, and never put an API key, a session token or anything a visitor typed in an event.
 - **Check before you finish.** Run `npm run check` and `npm run smoke`.

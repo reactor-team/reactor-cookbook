@@ -7,6 +7,7 @@ import { crtOff, crtOn, flip, highlightSection } from "./transitions";
 import { HostCatcher, type HostCrop } from "./host";
 import { EpisodeRecorder } from "./recorder";
 import { SharePanel, watchUrl } from "./Share";
+import { track } from "./analytics";
 import { untilStill } from "./signoff";
 
 import { APP, EPISODE } from "../shared/config";
@@ -105,6 +106,10 @@ export function Episode(props: {
   const [hostThumb, setHostThumb] = useState<string | null>(null);
   const lastClip = useRef<string | null>(null);
   const started = useRef(false);
+  // For analytics: when Watch was pressed, and when the first picture came up.
+  const watchedAt = useRef(performance.now());
+  const pictureAt = useRef<number | null>(null);
+  const secondsSince = (t: number | null) => (t === null ? 0 : Math.round((performance.now() - t) / 100) / 10);
   const lastScroll = useRef<number | null>(null);
   const tvRef = useRef<HTMLDivElement>(null);
   const screenEl = useRef<HTMLDivElement | null>(null);
@@ -158,6 +163,7 @@ export function Episode(props: {
         const message = e instanceof Error ? e.message : String(e);
         setError(message);
         setPhase("error");
+        track("episode_failed", { message, stage: "starting" });
         latest.current.props.onFail(message);
       }
     })();
@@ -191,7 +197,9 @@ export function Episode(props: {
   phaseRef.current = phase;
   useEffect(() => {
     if (model.status === "disconnected" && phaseRef.current === "live") {
-      setError(latest.current.model.lastError?.message ?? "We lost the signal.");
+      const message = latest.current.model.lastError?.message ?? "We lost the signal.";
+      track("episode_failed", { message, stage: "live", seconds: secondsSince(pictureAt.current) });
+      setError(message);
       setPhase("error");
     }
   }, [model.status]);
@@ -217,6 +225,10 @@ export function Episode(props: {
       setWaitingForReel(false);
       setSteps((st) => st.map((x) => ({ ...x, done: true })));
       record();
+      if (pictureAt.current === null) {
+        pictureAt.current = performance.now();
+        track("episode_on_air", { seconds_to_picture: secondsSince(watchedAt.current), chapters: planRef.current?.chapters.length, serious: seriousRef.current });
+      }
       if (i !== undefined) {
         const video = pictureEl.current?.querySelector("video");
         if (planRef.current?.chapters[i]?.host && video) hostCatcher.current?.watch(video);
@@ -409,6 +421,7 @@ export function Episode(props: {
     await untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current);
     if (unmounted.current) return;
     say(`that's all, folks (played out ${((performance.now() - t0) / 1000).toFixed(1)}s after the last clip was sent)`);
+    track("episode_ended", { chapters: planRef.current?.chapters.length, seconds: secondsSince(pictureAt.current) });
     setOnAir(null);
     setPhase("ended");
     latest.current.props.onAir(null);
@@ -453,6 +466,7 @@ export function Episode(props: {
       a.href = URL.createObjectURL(file);
       a.download = file.name;
       a.click();
+      track("episode_downloaded");
       setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
       return true;
     } finally {
@@ -612,6 +626,7 @@ export function Episode(props: {
 
   async function close() {
     if (mode === "closing" || mode === "reading") return;
+    track("episode_closed", { chapters_aired: states.filter((s) => s === "aired" || s === "onair").length, chapters: plan?.chapters.length, seconds: secondsSince(pictureAt.current), ended: phase === "ended" });
     if (pictureEl.current) await crtOff(pictureEl.current);
     props.onClose(lastScroll.current);
   }

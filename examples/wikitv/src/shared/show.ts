@@ -518,7 +518,10 @@ export type PlanResponse = {
 };
 
 /** What the Worker tells the injected client about the page it is on. */
-export type PageData = { slug: string; title: string; lang: string; watchable: boolean; autoWatch: boolean; vibe: Vibe; mobile: boolean; mainPage: boolean };
+export type PageData = { slug: string; title: string; lang: string; watchable: boolean; autoWatch: boolean; vibe: Vibe; mobile: boolean; mainPage: boolean; analytics: Analytics | null };
+
+/** Where the browser sends usage analytics (PostHog), when the Worker has a key. See src/worker/analytics.ts. */
+export type Analytics = { key: string; apiHost: string; uiHost: string };
 
 // Keeping the host the same: the video model redraws the host from the bible's
 // words in every clip, so their face drifts. While the host is on screen, the

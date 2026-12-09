@@ -7,9 +7,9 @@
   "assets": {
     "binding": "ASSETS",
     "not_found_handling": "none",
-    // The root (→ Wikipedia's Main Page), Wikipedia pages and search, and our API go through the Worker;
+    // The root (→ Wikipedia's Main Page), Wikipedia pages and search, our API and the analytics proxy go through the Worker;
     // everything else (landing page, client bundle) is served as static assets.
-    "run_worker_first": ["/", "/wiki/*", "/w/*", "/api/*"]
+    "run_worker_first": ["/", "/wiki/*", "/w/*", "/api/*", "/ingest/*"]
   },
   // Workers AI, for "@cf/…" models (see src/worker/llm.ts). Local dev calls it
   // remotely, on the account you are logged in to with `wrangler login`.
@@ -29,5 +29,6 @@
   },
   "observability": { "enabled": true }
   // Secret (npx wrangler secret put <NAME>): REACTOR_API_KEY.
+  // Optional: POSTHOG_KEY (and POSTHOG_HOST) for usage analytics; see .dev.vars.example.
   // Locally they come from .dev.vars.
 }

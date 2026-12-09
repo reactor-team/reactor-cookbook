@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { APP } from "../shared/config";
+import { track } from "./analytics";
 
 // Sharing an episode. The video only exists in this browser (see recorder.ts),
 // and a post can't carry a file from a web link, so there are two ways out:
@@ -102,6 +103,7 @@ export function SharePanel(props: {
       const file = await props.file();
       if (!file) return setNote("The recording isn't available.");
       await navigator.share({ files: [file], text: `${post.text} ${info.url}` });
+      track("episode_shared", { method: "share_sheet" });
       onClose();
     } catch (e) {
       // Closing the share sheet is not a failure.
@@ -121,6 +123,7 @@ export function SharePanel(props: {
   async function copyLink() {
     try {
       await navigator.clipboard.writeText(info.url);
+      track("episode_shared", { method: "copy_link" });
       setCopied(true);
       setTimeout(() => setCopied(false), 2500);
     } catch {
@@ -151,7 +154,7 @@ export function SharePanel(props: {
         <div className="wtv-share-label">Post about it</div>
         <div className="wtv-share-grid">
           {NETWORKS.map((n, i) => (
-            <a key={n.name} ref={!native && i === 0 ? (el) => void (first.current = el) : undefined} className="wtv-btn" href={n.href(post, info.url)} target="_blank" rel="noopener noreferrer" onClick={() => void save()}>
+            <a key={n.name} ref={!native && i === 0 ? (el) => void (first.current = el) : undefined} className="wtv-btn" href={n.href(post, info.url)} target="_blank" rel="noopener noreferrer" onClick={() => { track("episode_shared", { method: n.name }); void save(); }}>
               {n.name}
             </a>
           ))}

@@ -1,6 +1,7 @@
 import { createRoot } from "react-dom/client";
 import type { PageData } from "../shared/show";
 import { App } from "./App";
+import { startAnalytics } from "./analytics";
 import css from "./client.css?inline";
 import font from "@fontsource/vt323/index.css?inline";
 
@@ -19,4 +20,5 @@ if (import.meta.hot) {
 
 const data = JSON.parse(document.getElementById("wtv-data")?.textContent ?? "null") as PageData | null;
 const root = document.getElementById("wtv-root");
+if (data) startAnalytics(data);
 if (data && root) createRoot(root).render(<App page={data} />);

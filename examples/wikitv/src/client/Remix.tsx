@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { APP, agentPrompt, deployUrl, reactorUrl } from "../shared/config";
+import { track } from "./analytics";
 
 const OPEN_EVENT = "wtv-remix";
 
@@ -31,7 +32,10 @@ export function RemixPanel() {
   const first = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    const show = () => setOpen(true);
+    const show = () => {
+      setOpen(true);
+      track("remix_opened");
+    };
     window.addEventListener(OPEN_EVENT, show);
     return () => window.removeEventListener(OPEN_EVENT, show);
   }, []);
@@ -49,6 +53,7 @@ export function RemixPanel() {
   if (!open) return null;
 
   async function copyPrompt() {
+    track("remix_action", { action: "copy_prompt" });
     const text = agentPrompt(location.origin);
     try {
       await navigator.clipboard.writeText(text);
@@ -85,14 +90,14 @@ export function RemixPanel() {
             aria-label="Prompt for your coding agent"
           />
         )}
-        <a className="wtv-remix-action" href={deployUrl()} target="_blank" rel="noopener">
+        <a className="wtv-remix-action" href={deployUrl()} target="_blank" rel="noopener" onClick={() => track("remix_action", { action: "deploy" })}>
           <span className="wtv-remix-icon" aria-hidden="true">☁️</span>
           <span>
             <b>Deploy to Cloudflare</b>
             <small>One click: copies the code into your GitHub and deploys it. You need a Reactor API key.</small>
           </span>
         </a>
-        <a className="wtv-remix-action" href={APP.sourceUrl} target="_blank" rel="noopener">
+        <a className="wtv-remix-action" href={APP.sourceUrl} target="_blank" rel="noopener" onClick={() => track("remix_action", { action: "view_code" })}>
           <span className="wtv-remix-icon" aria-hidden="true">⌥</span>
           <span>
             <b>View the code on GitHub</b>
@@ -101,7 +106,7 @@ export function RemixPanel() {
         </a>
         <p className="wtv-remix-fine">
           Real-time video by{" "}
-          <a href={reactorUrl("remix")} target="_blank" rel="noopener">Reactor</a>. Get an API key there to run your own.
+          <a href={reactorUrl("remix")} target="_blank" rel="noopener" onClick={() => track("reactor_clicked", { placement: "remix" })}>Reactor</a>. Get an API key there to run your own.
         </p>
         <p className="wtv-remix-fine wtv-remix-credits">
           Made by{" "}

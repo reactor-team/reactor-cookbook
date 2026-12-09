@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PikaH3FlexProvider } from "@reactor-models/pika-h3-flex";
 import { VIBES, type PageData, type Vibe } from "../shared/show";
+import { track } from "./analytics";
 import { Episode, type Mode, type OnAir } from "./Episode";
 import { Intro, introSeen, markIntroSeen } from "./Intro";
 import { PoweredBy } from "./PoweredBy";
@@ -9,6 +10,8 @@ import { RemixButton, RemixPanel } from "./Remix";
 import { freezePage, pageIntoScreen, pageOutOfScreen, startReading, unfreezePage } from "./transitions";
 
 type Stage = "idle" | Mode;
+/** What started an episode, for analytics. */
+type Source = "button" | "title" | "key" | "intro" | "link";
 
 // One audio element for the whole page. Mobile Safari only lets an element make
 // sound if it was started inside a user gesture, and the episode's audio track
@@ -78,9 +81,10 @@ export function App({ page }: { page: PageData }) {
     if (a) setFeatured({ path: new URL(a.href).pathname, title: a.textContent?.trim() || "today's featured article" });
   }, [page.mainPage]);
 
-  function watchFeatured() {
+  function watchFeatured(source: Source) {
     if (!featured) return;
     closeIntro();
+    track("featured_watched", { source, vibe });
     const q = new URLSearchParams({ watch: "1" });
     if (vibe !== "auto") q.set("vibe", vibe);
     if (page.lang !== "en") q.set("lang", page.lang);
@@ -108,7 +112,7 @@ export function App({ page }: { page: PageData }) {
     const url = new URL(location.href);
     url.searchParams.delete("watch");
     history.replaceState(null, "", url);
-    const t = setTimeout(() => start(), 700);
+    const t = setTimeout(() => start("link"), 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -118,7 +122,7 @@ export function App({ page }: { page: PageData }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (t.closest("input, textarea, select, [contenteditable]") || e.metaKey || e.ctrlKey || e.altKey) return;
-      if ((e.key === "w" || e.key === "W") && stage === "idle") (featured ? watchFeatured() : start());
+      if ((e.key === "w" || e.key === "W") && stage === "idle") (featured ? watchFeatured("key") : start("key"));
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -131,8 +135,9 @@ export function App({ page }: { page: PageData }) {
     return () => clearInterval(id);
   }, [stage, page.title]);
 
-  function start() {
+  function start(source: Source) {
     if (!page.watchable || stage !== "idle") return;
+    track("episode_started", { source, vibe });
     unlockAudio();
     closeIntro();
     setToast(null);
@@ -167,6 +172,7 @@ export function App({ page }: { page: PageData }) {
   }
 
   function onMode(next: "theater" | "pip", scrollTo: number | null) {
+    track("read_along_toggled", { mode: next === "pip" ? "read_along" : "theater" });
     if (next === "pip") unfreezePage(scrollTo ?? undefined);
     else freezePage();
     setStage(next);
@@ -186,6 +192,7 @@ export function App({ page }: { page: PageData }) {
 
   function changeVibe(v: Vibe) {
     setVibe(v);
+    track("vibe_changed", { vibe: v });
     const url = new URL(location.href);
     if (v === "auto") url.searchParams.delete("vibe");
     else url.searchParams.set("vibe", v);
@@ -258,13 +265,13 @@ export function App({ page }: { page: PageData }) {
             </label>
           )}
           {stage === "idle" && featured ? (
-            <button id="wtv-watch-btn" type="button" className="wtv-watch" onClick={watchFeatured} title={`Watch today's featured article: ${featured.title} (W)`}>
+            <button id="wtv-watch-btn" type="button" className="wtv-watch" onClick={() => watchFeatured("button")} title={`Watch today's featured article: ${featured.title} (W)`}>
               <span className="wtv-watch-icon">▶</span>
               <span className="wtv-long">Watch today&apos;s featured article</span>
               <span className="wtv-short">Watch</span>
             </button>
           ) : stage === "idle" ? (
-            <button id="wtv-watch-btn" type="button" className="wtv-watch" onClick={start} disabled={!page.watchable} title={page.watchable ? "Watch this article (W)" : "Open an article to watch it"}>
+            <button id="wtv-watch-btn" type="button" className="wtv-watch" onClick={() => start("button")} disabled={!page.watchable} title={page.watchable ? "Watch this article (W)" : "Open an article to watch it"}>
               <span className="wtv-watch-icon">▶</span>
               <span className="wtv-long">{page.watchable ? "Watch this article" : "Pick an article"}</span>
               <span className="wtv-short">{page.watchable ? "Watch" : "—"}</span>
@@ -288,7 +295,7 @@ export function App({ page }: { page: PageData }) {
                 ? { label: `Watch “${page.title}”`, title: page.title }
                 : null
           }
-          onWatch={() => (featured ? watchFeatured() : start())}
+          onWatch={() => (featured ? watchFeatured("intro") : start("intro"))}
           onClose={closeIntro}
         />
       )}
@@ -296,7 +303,7 @@ export function App({ page }: { page: PageData }) {
       {titleSlot &&
         stage === "idle" &&
         createPortal(
-          <button type="button" className="wtv-title-watch" onClick={start} title="Watch this article as a TV episode (W)">
+          <button type="button" className="wtv-title-watch" onClick={() => start("title")} title="Watch this article as a TV episode (W)">
             ▶ Watch
           </button>,
           titleSlot,

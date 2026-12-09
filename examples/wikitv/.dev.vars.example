@@ -18,3 +18,10 @@ REACTOR_API_KEY=rk_your_api_key_here
 # any other host, such as the workers.dev address or www., are redirected there.
 # CANONICAL_HOST=
 
+# Optional: usage analytics with PostHog. Your project's public key (phc_…). Without it the
+# app loads no analytics code and sends nothing. Events go through /ingest on your own
+# domain to PostHog; src/client/analytics.ts lists them.
+# POSTHOG_KEY=
+# Optional: PostHog's ingestion host. Default https://us.i.posthog.com (EU: https://eu.i.posthog.com).
+# POSTHOG_HOST=
+
