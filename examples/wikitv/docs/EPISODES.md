@@ -64,13 +64,19 @@ Each chapter (`ChapterSchema`):
 | `section` | The article section it covers (0 is the introduction). |
 | `dark` | `true` for a war, a dictatorship, a disaster, deaths and the like. Those chapters get a plain title and no jokes, even in a funny episode. |
 | `title` | The chapter title shown on screen. |
-| `beat` | What we see: one action that fits in one clip. |
-| `line` | What the host says: one true fact from that section. It is spoken as written and shown as captions. |
+| `beat` | What we see: the thing the line explains, as one action that fits in one clip. |
+| `line` | What the host says: one true fact from that section, explained (what, how, why, how much) with a wry twist. It is spoken as written and shown as captions. `fitLine()` shortens a line over 26 words at a clause end, since the Workers AI fallback often writes 30 or more. |
 | `picture` | An article picture to use, or `null`. Never a picture of a person. |
-| `host` | `true` if the host is on screen in this chapter; `false` if we only hear them. |
+| `host` | `true` if the host is on screen in this chapter (the first, and about a third of the rest); `false` if we only hear them over the subject. |
 | `cut` | `true` starts a new scene; `false` continues the previous one. |
 
-The show style reaches the planner as one sentence, `VIBES[vibe].hint`.
+The show style reaches the planner as one sentence, `VIBES[vibe].hint`. The style
+shapes the host and the staging, never the content: every episode's job is to
+explain the subject. The planner is told to teach one concrete thing per line
+(a mechanism, a cause, a number, a comparison), to avoid hype words and filler,
+and to keep the irreverence in how a fact is put, with three example lines.
+Small models follow examples and the schema's field descriptions more closely
+than rules, so the most important instructions are in both places.
 
 While the planner works, `checkPictures()` in `src/worker/api.ts` shows every
 article picture to Gemini Flash Lite and asks what kind of picture it is

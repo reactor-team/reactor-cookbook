@@ -8,13 +8,13 @@ import { z } from "zod";
 // from DreamVerse Harness (MIT, see NOTICE).
 
 export const VIBES = {
-  auto: { label: "Surprise me", emoji: "🎲", hint: "Pick whatever format suits the article best and give it a comic twist." },
-  documentary: { label: "Nature doc", emoji: "🦎", hint: "A hushed, reverent nature documentary, a velvet-voiced British narrator marvelling at everything, even mundane topics." },
-  news: { label: "Breaking news", emoji: "📺", hint: "A 24-hour news channel treating the topic as breaking news: an over-serious anchor at a glossy desk, live reporters on the scene, dramatic stings." },
-  infomercial: { label: "3am infomercial", emoji: "📞", hint: "A late-night infomercial: a wildly enthusiastic host selling the topic as if it were a product, studio audience gasps, 'but wait, there's more!'." },
-  kids: { label: "Kids' TV", emoji: "🧸", hint: "A cheerful children's educational show: a bright puppet-filled set, a friendly host, a puppet sidekick who asks silly questions." },
-  trailer: { label: "Movie trailer", emoji: "🎬", hint: "An epic blockbuster movie trailer: a gravel-voiced trailer narrator ('In a world...'), sweeping shots, booming score, slow pushes." },
-  history: { label: "History reenactment", emoji: "🏛️", hint: "A low-budget history-channel docudrama: earnest costumed reenactments, a serious presenter in a tweed jacket walking towards camera." },
+  auto: { label: "Surprise me", emoji: "🎲", hint: "Pick whatever TV format suits the article best, with a dry, irreverent edge." },
+  documentary: { label: "Nature doc", emoji: "🦎", hint: "A hushed nature documentary: a velvet-voiced British narrator observing the subject up close, with dry understatement, even for mundane topics." },
+  news: { label: "Breaking news", emoji: "📺", hint: "A 24-hour news channel covering the topic as breaking news: a crisp, straight-faced anchor at a glossy desk and reporters on the scene, explaining what happened and why it matters." },
+  infomercial: { label: "3am infomercial", emoji: "📞", hint: "A late-night infomercial: an eager host demonstrating how the topic works as if it were a product, in front of a studio audience. The pitch is all specifics (how it works, what it does, real numbers from the article), never hype." },
+  kids: { label: "Kids' TV", emoji: "🧸", hint: "A children's educational show: a bright puppet-filled set, a friendly host who explains things simply and clearly, and a puppet sidekick whose questions set up each explanation." },
+  trailer: { label: "Movie trailer", emoji: "🎬", hint: "A blockbuster movie trailer: a gravel-voiced narrator, sweeping shots and a booming score. Each line is one concrete event of the real story, in order (who did what, when, and what happened next), in short trailer cadence, never vague grandeur." },
+  history: { label: "History reenactment", emoji: "🏛️", hint: "A history-channel docudrama: earnest costumed reenactments and a serious presenter in a tweed jacket who explains what happened and why." },
 } as const;
 export type Vibe = keyof typeof VIBES;
 export const isVibe = (v: unknown): v is Vibe => typeof v === "string" && v in VIBES;
@@ -23,8 +23,8 @@ export const ChapterSchema = z.object({
   section: z.number().int().min(0).describe("The [section N] number of the article this chapter explains; 0 for the introduction."),
   dark: z.boolean().describe("True if this chapter covers a war, a dictator or dictatorship, colonial rule, slavery, persecution, a massacre, a disaster, a disease, deaths or victims. Dark chapters are told straight: no jokes, puns or alliteration in their title or line."),
   title: z.string().describe("Short on-screen chapter title, 2-5 words. Can be a pun, unless dark is true: then a plain factual title such as \"Fascist Rule\" or \"World War II\"."),
-  beat: z.string().describe("What we SEE in this ~10 second clip: one clear visual action, who or what is on screen, where. 1-2 sentences, present tense."),
-  line: z.string().describe("The one thing the host or narrator SAYS in this clip: a real fact from that section, said in the show's voice, funny where possible (never when dark is true). 12-24 words, plain English, no quotes inside."),
+  beat: z.string().describe("What we SEE in this ~10 second clip: the thing the line explains, shown so the picture helps it make sense (the object at work, the place, the process, the event reenacted). One clear visual action, who or what is on screen, where. 1-2 sentences, present tense."),
+  line: z.string().describe("The one thing the host or narrator SAYS in this clip. It explains one concrete, true fact from that section (what, how, why or how much) in plain conversational English, and puts it with a wry twist: a sharp comparison, an understatement or a cheeky aside of a few words (no twist when dark is true). No hype words (amazing, incredible, remarkable, epic...), no exclamation marks. 15-24 words, so it fits 10 seconds of speech. No quotes inside."),
   picture: z.number().int().nullable().describe("The [picture N] number from the article to use as the visual reference for this chapter, or null. Only photos that clearly show a place, an object, an animal or an artwork; never a picture of a person (a photo, painting or statue of a real human), and never diagrams, maps, charts or logos."),
   cut: z.boolean().describe("True when this chapter starts with a hard cut to a new scene; false when it continues the previous shot."),
   host: z.boolean().describe("True when the host is seen on screen in this clip; false when only their voice is heard over other footage."),
@@ -68,30 +68,37 @@ export function looksSerious(text: string): boolean {
 const PLAN_INTRO = `You are the showrunner of WikiTV, a TV channel that turns any Wikipedia article into a short episode, generated live while the viewer watches. A video model turns each chapter you write into one ~10 second clip with sound (picture, ambience, music and spoken lines), and the clips play back to back.
 
 Plan ONE episode of 6-9 chapters (about 1-1.5 minutes):
-- Chapter 1 is a cold open: hook the viewer and say what the article is about (section 0).
-- Then the most interesting, visual parts of the article, in the article's order. Skip dry or unfilmable sections. Prefer surprising facts.`;
+- Chapter 1 is a cold open: say plainly what the subject is, and give the one fact that makes it worth a minute (section 0).
+- Then the parts of the article that explain the subject best, in the article's order: what it is, how it works or how it came about, and the specifics that make it interesting. Skip dry or unfilmable sections.
 
-const PLAN_FUNNY = `- The last chapter is a sign-off that lands a joke and wraps up the topic.
+The episode's job is to EXPLAIN. Someone who knew nothing about the subject should finish it understanding what it is and how it works or why it happened, and remembering a few specifics.
+- Every line teaches one concrete thing from its section: a mechanism, a cause and its effect, a number, a name, a date, or a comparison that gives a sense of scale. Never invent facts.
+- Explain, don't praise. "Two-thirds of its neurons are in its arms, so each arm can taste and grab on its own" teaches something; "its arms are truly remarkable" doesn't.
+- No hype or filler: no empty superlatives (amazing, incredible, remarkable, astonishing, magnificent, wondrous, legendary, dazzling, mind-blowing, epic, truly, fascinating, captivating, marvel, "a testament to"), no lines that only say something is impressive, weird or big, no rhetorical questions, no "welcome to", "folks", "behold" or "and so". Avoid exclamation marks: let the fact carry the line.
+- Each chapter builds on the last, so the episode adds up to an explanation rather than a list of trivia.`;
 
-The episode must teach real facts from the article. Every chapter's line states a true fact from its section in plain words (numbers, names, dates are good). Never invent facts.
+const PLAN_FUNNY = `- The last chapter is a sign-off whose line still teaches: it sums up the most important thing about the subject in one specific sentence (never just "that's all", "back after the break" or a slogan), with a light joke.
 
-Make it funny and charming: committed deadpan, absurd but affectionate staging, visual gags, a host who takes the format very seriously. Keep it kind; no mockery of real people.
+The tone is irreverent: dry, a little cheeky, confident, like a clever friend explaining something over a drink. Keep that up through the episode: most lines put their fact with a wry twist, such as a sharp comparison, an understatement, or a cheeky aside of a few words. The twist rides on the fact and never replaces it; one per line is plenty. Lines in this spirit, on other topics:
+- "Honey never really spoils: it's too sugary and acidic for bacteria, so jars from Egyptian tombs were still edible. Bring your own toast."
+- "The Eiffel Tower grows about fifteen centimetres every summer as its iron expands, so it's technically taller on holiday."
+- "Venice stands on millions of wooden piles in lagoon mud, where no oxygen means no rot. The city is held up by underwater forests." The show style shapes the host and the staging, not the content: an infomercial host still explains how the thing works. Keep it kind; no mockery of real people.
 
 When a chapter covers something dark (a war, a dictatorship, colonial rule, slavery, persecution, a massacre, a disaster, deaths, victims, illness), play that chapter straight: a plain, factual title (no puns, alliteration or words like "fiasco"), no jokes, a calm line.`;
 
-const PLAN_SERIOUS = `- The last chapter is a quiet, respectful close that reflects on why the subject matters.
+const PLAN_SERIOUS = `- The last chapter is a quiet, respectful close that says, specifically, why the subject matters.
 
 This is a SERIOUS topic. Make a sober, respectful documentary. No jokes, puns, gags, wordplay, silly costumes, disguises, fake accents, wacky props, exclamation marks or upbeat music. Chapter titles are plain and dignified. The narrator is calm and measured, usually off-screen. Show places, objects, documents, landscapes and quiet reenactments; never depict violence, suffering or death explicitly. Music, if any, is restrained.
 
-The episode must teach real facts from the article. Every chapter's line states a true fact from its section in plain, careful words. Never invent facts.`;
+Every chapter's line states and explains a true fact from its section in plain, careful words.`;
 
 const PLAN_RULES = `Rules:
 - One chapter is one clear visual action that fits in 10 seconds. Never cram two events into one.
-- Keep one recurring host or narrator with a fixed look and voice (in the bible). The host can appear on screen in some chapters and be heard over footage in others.
-- Visuals must be filmable as live action or high-quality animation: show the subject itself, the places, the people (as generic actors, never as photorealistic depictions of real living people), reenactments, objects. No on-screen text, signs or props with writing, captions, charts, diagrams or maps.
+- Keep one recurring host or narrator with a fixed look and voice (in the bible). Show the subject more than the host: the host is on screen in a few chapters, and in the others we see what they are explaining while they speak over it.
+- Visuals must be filmable as live action or high-quality animation: show the subject itself, the places, the people (as generic actors, never as photorealistic depictions of real living people), reenactments, objects. No on-screen text, signs or props with writing, captions, charts, diagrams, maps, graphics or screens. Explain with real things: in a studio format, the subject is on the set as a real object, model or puppet.
 - Use the article's pictures (listed with [picture N], their section and caption) as references where a photo clearly shows a place, an object, an animal or an artwork in a chapter. Reuse the best photo of the subject for several chapters if it helps keep the subject consistent. Not every chapter needs one.
 - Never pick a picture of a person (a photo, painting or statue of a real human). The video model would copy that person's face, for example onto the host. Real people in the story are played by generic actors.
-- Mark host true for the chapters where the host is seen on screen. Show the host in the first chapter, so viewers meet them.
+- Mark host true for the chapters where the host is seen on screen: the first chapter, so viewers meet them, and at most about a third of the rest. In the other chapters the host is only heard, and the picture shows what they explain.
 - cut is true for the first chapter and whenever the scene changes; false when a chapter continues the same shot as the one before it. Use cuts freely: most chapters start a new scene.
 
 Reply with the plan only.`;
@@ -115,6 +122,28 @@ Article text:
 ${input.digest}`;
 }
 
+/** The most words a host can say clearly in one ~10 second clip. */
+export const MAX_LINE_WORDS = 26;
+
+/**
+ * Keep a spoken line short enough for one clip. The planner is asked for 15-24
+ * words, but the Workers AI fallback model often writes 30 or 40: too long to
+ * say in 10 seconds. Cut where a clause really ends (a full stop, a semicolon
+ * or colon, or before ", and" / ", while" / ", which"...), keeping at least 10
+ * words. With no such place, leave the line alone: long beats garbled.
+ */
+export function fitLine(line: string): string {
+  const text = line.trim();
+  const count = (t: string) => t.split(/\s+/).filter(Boolean).length;
+  if (count(text) <= MAX_LINE_WORDS) return text;
+  const ends = [/[.!?](?=\s)/g, /[;:\u2013\u2014](?=\s)/g, /,(?=\s+(?:and|but|while|whereas|so|which|because|though)\s)/g];
+  for (const pattern of ends) {
+    const fits = [...text.matchAll(pattern)].map((m) => text.slice(0, m.index).trim()).filter((t) => count(t) >= 10 && count(t) <= MAX_LINE_WORDS);
+    if (fits.length) return `${fits.at(-1)}.`;
+  }
+  return text;
+}
+
 /** Which Pika prompt format a clip uses, and the labels it may name. */
 export type ClipFormat =
   | { kind: "t2va" }
@@ -124,8 +153,8 @@ export type ClipFormat =
 export const ShotSchema = z.object({
   subject: z.string().describe("Only when the request gives a reference picture: what the picture shows and exactly what to keep, e.g. 'the emu, retaining its shaggy grey-brown plumage, long neck and red eyes'. Empty string otherwise."),
   summary: z.string().describe("One sentence summarising the clip."),
-  shot: z.string().describe("The full visual description of the single 10-second shot, present tense, 3-5 sentences: who and what is on screen with the host's exact look from the bible, the setting, lighting, the one action, and exactly one named camera move. Do NOT include any spoken words."),
-  delivery: z.string().describe("Who speaks the line and how, without the words, e.g. 'Bob says to camera in a chipper, sunburnt Australian voice' or 'The narrator says off-screen in a hushed, velvety British voice'."),
+  shot: z.string().describe("The full visual description of the single 10-second shot, present tense, 3-5 sentences: who and what is on screen with the host's exact look from the bible, the setting, lighting, the one action, and exactly one named camera move. Real things only: no diagrams, maps, graphics, screens, labels or text. Do NOT include any spoken words."),
+  delivery: z.string().describe("Who speaks the line and how, without the words, clear and at a natural pace, e.g. 'Bob says to camera in a chipper, sunburnt Australian voice' or 'The narrator says off-screen in a hushed, velvety British voice'."),
   soundscape: z.string().describe("Ambience and physical sounds of the clip, one sentence."),
   music: z.string().describe("The bible's theme music, described the same way each time, quieter under speech. 'N/A' only if the bible has none."),
 });
@@ -137,9 +166,13 @@ Rules:
 - One clip is ONE continuous shot of ONE clear action at normal real-time speed. Describe it concretely and visually: subjects, setting, light, palette, motion, and exactly one camera move (slow push in, pan left, crane up, orbit, handheld follow, locked off).
 - The model remembers nothing between clips. Restate the host's exact look, wardrobe and the set word for word from the bible every time they are on screen, and keep the same visual style.
 - When the clip continues the previous clip, start from where it ended (pose, motion, camera) and keep the same place and light.
+- The picture helps explain the line: put what the line talks about on screen, large and clear (the object, the place, the process at work, the event reenacted). Film the subject itself, never on a TV, monitor, poster or picture inside the shot. Any humour is in the host's manner and small touches, never slapstick, silly props or costumes that pull attention from the subject.
+- When the host is on screen, show them with the real subject: on location, or beside the object itself. On a set (a news desk, a kids' studio), bring the subject in as a real object or model, never as a backdrop, graphic or inset picture.
+- When the host is heard but not seen, keep them out of the shot entirely: the subject fills the frame and the host speaks off-screen.
 - When the request gives a reference picture, it is a real photo from the article. Put that subject (animal, object, building, landscape) clearly on screen in the shot, looking exactly like the photo.
+- Explain with real things: live action, close-ups, demonstrations, reenactments or naturalistic animation of the subject itself. Never diagrams, maps, charts, arrows, labels, news tickers or chyrons, and never a TV, monitor or screen showing the subject.
 - No on-screen text, signs with words, captions, titles, logos or watermarks. No morphing. People are generic actors, never a real person's likeness.
-- Do not write the spoken line; the app adds it. Describe only how it is delivered.`;
+- Do not write the spoken line; the app adds it. Describe only how it is delivered: clearly and at a natural pace, so every word is understood.`;
 
 export function directorMessage(r: {
   serious?: boolean;
@@ -168,8 +201,9 @@ Latest clips, oldest first:
 ${history}
 
 Chapter ${r.number} of ${r.total}: "${r.chapter.title}". ${how}
+Host: ${r.chapter.host ? "on screen in this clip." : "heard only, not seen. The subject fills the frame and the host speaks off-screen."}
 What we see: ${r.chapter.beat}
-Line that will be spoken (for timing and mood only): ${r.chapter.line}
+Line that will be spoken (show what it talks about; do not repeat its words on screen): ${r.chapter.line}
 ${pictureLines(r.clip, r.picture)}${r.nextBeat ? `\n\nNext chapter, for context only (do not show it): ${r.nextBeat}` : ""}`;
 }
 

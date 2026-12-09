@@ -5,6 +5,7 @@ import { UA, digest, fetchArticle } from "./article";
 import { llmCall, visionCall } from "./llm";
 import {
   ChapterSchema,
+  fitLine,
   DIRECTOR_SYSTEM,
   FaceSchema,
   FILMABLE_KINDS,
@@ -81,6 +82,7 @@ export async function plan(req: Request, env: Env): Promise<Response> {
       const pic = found && !rejected.has(found.src) ? found : undefined;
       return {
         ...c,
+        line: fitLine(c.line),
         picture: pic ? c.picture : null,
         heading: c.section > 0 ? (headings.get(c.section) ?? null) : null,
         pictureSrc: pic?.src ?? null,
