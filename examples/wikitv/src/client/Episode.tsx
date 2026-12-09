@@ -673,9 +673,10 @@ export function Episode(props: {
           <div className="wtv-scanlines" aria-hidden="true" />
         </div>
         <div className="wtv-tv-controls">
-          <div className="wtv-knobs" aria-hidden="true">
-            <span className="wtv-knob" style={{ transform: `rotate(${(onAir ?? 0) * 40}deg)` }} />
-            <span className="wtv-knob wtv-small" />
+          {/* Not controls: a power light that's lit while on air, and a speaker grille. */}
+          <div className="wtv-tv-left" aria-hidden="true">
+            <span className={`wtv-power${phase === "live" ? " on" : ""}`} />
+            <span className="wtv-speaker" />
           </div>
           <div className="wtv-tv-brand"><ReactorBadge /></div>
           <div className="wtv-tv-buttons">

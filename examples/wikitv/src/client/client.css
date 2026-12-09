@@ -133,22 +133,41 @@ ol.wtv-chapters { list-style: none; margin: 0; padding: 0; display: flex; flex-d
 
 /* ---- the TV ---- */
 /* The TV is exactly as wide as its slot: the bezel is inside that width (border-box), so it never spills into the guide or off screen. */
+/* The cabinet is molded plastic, lit from above: a bright top lip, a darker
+   underside, a fine grain, and a shadow that sets it down on the backdrop. */
 .wtv-tv {
   position: fixed; z-index: 50; box-sizing: border-box; padding: 14px 14px 8px; border-radius: 26px; opacity: 0; pointer-events: none;
-  background: linear-gradient(160deg, #3b352f, #1c1916 55%, #2a2520);
-  box-shadow: 0 2px 0 #000, 0 30px 60px -20px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,255,255,.12);
+  background:
+    linear-gradient(180deg, rgba(255,255,255,.08), rgba(255,255,255,0) 22%, rgba(0,0,0,0) 70%, rgba(0,0,0,.22)),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.014) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #47413a, #221e1b 55%, #2f2a25);
+  box-shadow:
+    0 2px 0 #000, 0 14px 24px -12px rgba(0,0,0,.7), 0 44px 80px -26px rgba(0,0,0,.85),
+    inset 0 1px 0 rgba(255,255,255,.2), inset 0 -2px 0 rgba(0,0,0,.45),
+    inset 1px 0 0 rgba(255,255,255,.05), inset -1px 0 0 rgba(0,0,0,.3);
   transition: opacity .35s ease; color: var(--wtv-paper); font: 14px var(--wtv-sans);
 }
 .wtv-tv.wtv-mode-opening { opacity: 1; animation: wtv-bezel-in .9s var(--wtv-ease) .1s both; }
 .wtv-tv.wtv-mode-theater, .wtv-tv.wtv-mode-pip { opacity: 1; pointer-events: auto; }
 .wtv-tv.wtv-mode-pip { padding: 8px 8px 4px; border-radius: 18px; box-shadow: 0 24px 48px -16px rgba(0,0,0,.6), 0 0 0 1px rgba(0,0,0,.4); }
 .wtv-tv.wtv-mode-closing { opacity: 0; transition-delay: .3s; }
-.wtv-screen { position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--wtv-screen); box-shadow: inset 0 0 0 3px #0a0908; }
+/* The tube sits in a well: a dark rim, then a thin lit edge where the well meets the cabinet. */
+.wtv-screen {
+  position: relative; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden; background: var(--wtv-screen);
+  box-shadow: inset 0 0 0 3px #0a0908, 0 0 0 2px #0d0b0a, 0 0 0 3px rgba(255,255,255,.07), 0 -3px 8px 2px rgba(0,0,0,.45);
+}
 .wtv-tv.wtv-mode-pip .wtv-screen { border-radius: 10px; }
 .wtv-picture { position: absolute; inset: 0; transform-origin: 50% 50%; }
 .wtv-video { position: absolute; inset: 0; width: 100%; height: 100%; }
 .wtv-video video { width: 100%; height: 100%; object-fit: cover; }
 .wtv-scanlines { position: absolute; inset: 0; pointer-events: none; z-index: 5; background: repeating-linear-gradient(to bottom, rgba(0,0,0,.09) 0 1px, transparent 1px 3px); box-shadow: inset 0 0 90px rgba(0,0,0,.45); border-radius: inherit; }
+/* Curved glass: a soft reflection across the top left, and the edges falling away. */
+.wtv-scanlines::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background:
+    linear-gradient(160deg, rgba(255,255,255,.11) 0%, rgba(255,255,255,.04) 26%, rgba(255,255,255,0) 40%),
+    radial-gradient(130% 120% at 50% 45%, rgba(0,0,0,0) 62%, rgba(0,0,0,.28) 100%);
+}
 .wtv-static { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
 
 .wtv-osd-bug, .wtv-osd-show, .wtv-osd-wait, .wtv-bottom { position: absolute; z-index: 3; font-family: var(--wtv-tv); color: #fff; }
@@ -190,14 +209,22 @@ ul.wtv-steps li { margin: 0; }
 .wtv-tv.wtv-mode-pip .wtv-end-card p, .wtv-tv.wtv-mode-pip .wtv-end-kicker { display: none; }
 .wtv-unmute { position: absolute; z-index: 6; right: 14px; top: 46px; animation: wtv-wiggle 1.6s ease-in-out infinite; }
 
-.wtv-tv-controls { display: flex; align-items: center; gap: 12px; padding: 9px 4px 2px; }
-.wtv-knobs { display: flex; gap: 8px; }
-.wtv-knob { width: 24px; height: 24px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #8a8176, #2a2521 70%); position: relative; transition: transform .6s cubic-bezier(.3,1.6,.5,1); box-shadow: 0 1px 2px #000; display: inline-block; }
-.wtv-knob::after { content: ""; position: absolute; left: 50%; top: 3px; width: 2px; height: 7px; background: #f3ecdf; transform: translateX(-50%); border-radius: 2px; }
-.wtv-knob.wtv-small { width: 16px; height: 16px; margin-top: 4px; }
-.wtv-tv-brand { font: italic 700 14px var(--wtv-serif); letter-spacing: .24em; color: #b8ab96; flex: 1; text-align: center; }
+.wtv-tv-controls { display: flex; align-items: center; gap: 12px; padding: 9px 4px 2px; margin-top: 4px; position: relative; }
+/* A groove pressed into the plastic between the screen and the controls. */
+.wtv-tv-controls::before { content: ""; position: absolute; left: 6px; right: 6px; top: 0; height: 2px; border-radius: 1px; background: linear-gradient(rgba(0,0,0,.5) 50%, rgba(255,255,255,.07) 50%); }
+.wtv-tv-left { display: flex; align-items: center; gap: 10px; padding-left: 2px; }
+.wtv-power { width: 7px; height: 7px; border-radius: 50%; flex: none; background: radial-gradient(circle at 40% 35%, #5a2a20, #2a1410); box-shadow: inset 0 1px 1px rgba(0,0,0,.7), 0 1px 0 rgba(255,255,255,.08); transition: background .4s, box-shadow .4s; }
+.wtv-power.on { background: radial-gradient(circle at 40% 35%, #ffc2b2, #e8472c 60%, #a8301c); box-shadow: 0 0 6px 1px rgba(232,71,44,.75), 0 1px 0 rgba(255,255,255,.08); }
+.wtv-speaker {
+  width: 58px; height: 22px; border-radius: 6px; flex: none;
+  background: radial-gradient(circle, #0a0908 1.3px, transparent 1.8px) 1px 1px / 6px 6px, linear-gradient(#2a2622, #1e1b18);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.75), inset 0 -1px 0 rgba(255,255,255,.04), 0 1px 0 rgba(255,255,255,.06);
+}
+.wtv-tv-brand { flex: 1; display: flex; justify-content: center; min-width: 0; }
 .wtv-tv-buttons { display: flex; gap: 6px; }
-.wtv-tv.wtv-mode-pip .wtv-knobs, .wtv-tv.wtv-mode-pip .wtv-tv-brand { display: none; }
+.wtv-tv.wtv-mode-pip .wtv-tv-left, .wtv-tv.wtv-mode-pip .wtv-tv-brand { display: none; }
+.wtv-tv.wtv-mode-pip .wtv-tv-controls { margin-top: 2px; }
+.wtv-tv.wtv-mode-pip .wtv-tv-controls::before { display: none; }
 .wtv-tv.wtv-mode-pip .wtv-tv-controls { padding: 6px 2px 2px; justify-content: flex-end; }
 .wtv-tv.wtv-mode-pip .wtv-tv-buttons { gap: 4px; }
 /* Downloading is a big-screen action; the corner TV keeps only what it needs. */
@@ -297,8 +324,10 @@ ul.wtv-steps li { margin: 0; }
   .wtv-tv { padding: 6px 6px 4px; border-radius: 16px; }
   .wtv-screen { border-radius: 10px; }
   .wtv-tv-controls { padding: 6px 2px 2px; gap: 6px; }
-  .wtv-tv-brand, .wtv-knobs { display: none; }
+  .wtv-tv-brand, .wtv-tv-left { display: none; }
   .wtv-tv-buttons { flex: 1; justify-content: space-between; }
+  /* Six keys don't fit a phone; Download stays on the end card. */
+  .wtv-tv .wtv-chip-save { display: none; }
   .wtv-osd-bug { font-size: 16px; top: 8px; left: 10px; }
   .wtv-osd-show { display: none; }
   .wtv-bottom { left: 8px; right: 8px; bottom: 6px; gap: 6px; }
@@ -344,7 +373,7 @@ ul.wtv-steps li { margin: 0; }
   .wtv-tv-slot { width: min(100%, calc((100dvh - var(--wtv-bar-h) - 10px - 50px) * 16 / 9)); margin-bottom: 44px; }
   .wtv-tv { padding: 5px 5px 3px; border-radius: 14px; }
   .wtv-tv-controls { padding: 4px 2px 0; }
-  .wtv-tv-brand, .wtv-knobs { display: none; }
+  .wtv-tv-brand, .wtv-tv-left { display: none; }
   .wtv-bar-word { display: none; }
 }
 
@@ -437,9 +466,16 @@ a.wtv-powered:hover { color: #fff; text-decoration: none; }
 .wtv-powered-label { opacity: .85; }
 .wtv-powered-bar { padding-left: 14px; margin-left: 2px; border-left: 1px solid #3d3832; height: 24px; flex: none; }
 
-.wtv-tv-badge, .wtv-tv-badge:visited { color: #8f8577; display: inline-flex; padding: 4px 6px; border-radius: 4px; transition: color .15s; }
-.wtv-tv-badge:hover { color: #e9e2d4; }
-.wtv-tv-badge .wtv-r-word { width: 74px; height: 11px; }
+/* The TV's nameplate: brushed aluminium, the wordmark stamped into it. */
+.wtv-tv-badge, .wtv-tv-badge:visited {
+  color: #34302b; display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 4px; transition: color .15s, filter .15s;
+  background:
+    repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 1px, rgba(0,0,0,.03) 1px 2px),
+    linear-gradient(#cfc8bc, #a49d91 55%, #8e877c);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.25), 0 1px 2px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.35);
+}
+.wtv-tv-badge:hover { color: #000; filter: brightness(1.06); }
+.wtv-tv-badge .wtv-r-word { width: 74px; height: 11px; filter: drop-shadow(0 1px 0 rgba(255,255,255,.45)); }
 
 .wtv-guide-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px; color: #8f877b; border-top: 1px solid #3d3832; padding-top: 12px; }
 .wtv-guide-credit a.wtv-powered { color: #e9e2d4; }
@@ -530,8 +566,15 @@ button.wtv-fork { background: none; border: 0; padding: 0; margin: 0; cursor: po
 .wtv-vibe select option { background: var(--wtv-ink); color: var(--wtv-paper); }
 .wtv-intro-later { color: var(--wtv-paper); border-color: #5a5249; }
 /* TV chips: the remote's buttons. */
-.wtv-chip { background: #24211e; border-color: #3a3631; color: #e9e2d4; }
-.wtv-chip.on { background: var(--wtv-marker); border-color: var(--wtv-marker); color: var(--wtv-ink); }
+.wtv-chip {
+  background: linear-gradient(#3b3631, #26221e); border-color: #110f0d; color: #e9e2d4; text-shadow: 0 -1px 0 rgba(0,0,0,.6);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 -1px 0 rgba(0,0,0,.3), 0 1px 0 rgba(255,255,255,.05), 0 2px 3px rgba(0,0,0,.5);
+}
+/* Lit from inside, like a backlit key. */
+.wtv-chip.on {
+  background: linear-gradient(#ffeb9c, #f2cb3a); border-color: #7a5f0c; color: var(--wtv-ink); text-shadow: 0 1px 0 rgba(255,255,255,.4);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.65), inset 0 -1px 0 rgba(0,0,0,.12), 0 0 10px rgba(255,224,102,.4), 0 2px 3px rgba(0,0,0,.5);
+}
 .wtv-unmute { background: var(--wtv-marker); color: var(--wtv-ink); font-weight: 700; }
 
 /* The style picker is a native select dressed as a button. */
@@ -545,7 +588,12 @@ button.wtv-fork { background: none; border: 0; padding: 0; margin: 0; cursor: po
 .wtv-watch:hover:not(:disabled), .wtv-btn-primary:hover, .wtv-unmute:hover { filter: brightness(1.08); }
 .wtv-off:hover:not(:disabled), .wtv-btn:not(.wtv-btn-primary):hover { border-color: #7a7064; }
 .wtv-help:hover, .wtv-remix-btn:hover, .wtv-vibe select:hover, .wtv-vibe:hover .wtv-vibe-emoji { color: var(--wtv-paper); border-color: #6f665a; }
-.wtv-chip:hover:not(:disabled):not(.on) { border-color: #5a5249; background: #2c2824; }
+.wtv-chip:hover:not(:disabled):not(.on) { background: linear-gradient(#47413b, #2c2824); }
+/* Pressed: the key sinks in and loses its top light. */
+.wtv-chip:active:not(:disabled) {
+  background: linear-gradient(#1f1c19, #2a2622); box-shadow: inset 0 2px 4px rgba(0,0,0,.65), 0 1px 0 rgba(255,255,255,.05);
+}
+.wtv-chip.on:active { background: linear-gradient(#e9c53a, #ffe68a); box-shadow: inset 0 2px 3px rgba(0,0,0,.25), 0 0 8px rgba(255,224,102,.35); }
 .wtv-watch:active:not(:disabled), .wtv-off:active:not(:disabled), .wtv-btn:active, .wtv-remix-btn:active, .wtv-help:active,
 .wtv-chip:active:not(:disabled), .wtv-unmute:active, .wtv-title-watch:active { transform: translateY(1px); filter: brightness(.95); }
 .wtv-watch:disabled { background: var(--wtv-line); border-color: var(--wtv-line); color: #8f877b; box-shadow: none; cursor: default; }
