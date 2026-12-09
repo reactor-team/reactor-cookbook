@@ -32,12 +32,12 @@ export const EPISODE = {
    * chapter per two sections with real text, up to the most (see
    * `episodeLength()` in src/worker/article.ts).
    */
-  minChapters: 6,
-  maxChapters: 20,
+  minChapters: 9,
+  maxChapters: 30,
   /** Clips kept queued (being built or built) ahead of the one on air. */
   clipsAhead: 2,
-  /** Seconds per chapter. Pika H3 Flex accepts whole seconds from 5 to 15. */
-  clipSeconds: 10,
+  /** Seconds per chapter. Pika H3 Flex accepts whole seconds from 5 to 15. The planner's prompt (src/shared/show.ts) asks for lines that fit this length: change both together. */
+  clipSeconds: 12,
   /** How many of the latest prompts the director sees, for continuity. */
   recentPrompts: 3,
 } as const;

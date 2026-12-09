@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Prompts and answer formats for the two language-model steps: the planner
 // turns an article into a short TV episode, and the director describes each
-// chapter as one ~10 s Pika H3 Flex clip. docs/EPISODES.md explains both.
+// chapter as one ~12 s Pika H3 Flex clip. docs/EPISODES.md explains both.
 // Pika's prompt formats follow github.com/Pika-Labs/Pika-H3-Flex
 // docs/prompt-guidance.md, and the speech rules MiniMax H3's own prompt guides
 // (huggingface.co/MiniMaxAI/MiniMax-H3, docs/), which Pika H3 Flex is built on; the continuity rules for the director are adapted
@@ -33,8 +33,8 @@ export const ChapterSchema = z.object({
   section: z.number().int().min(0).describe("The [section N] number of the article this chapter explains; 0 for the introduction."),
   dark: z.boolean().describe("True if this chapter covers a war, a dictator or dictatorship, colonial rule, slavery, persecution, a massacre, a disaster, a disease, deaths or victims. Dark chapters are told straight: no jokes, puns or alliteration in their title or line."),
   title: z.string().describe("Short on-screen chapter title, 2-5 words. Can be a pun, unless dark is true: then a plain factual title such as \"Fascist Rule\" or \"World War II\"."),
-  beat: z.string().describe("What we SEE in this ~10 second clip: the thing the line explains, shown so the picture helps it make sense (the object at work, the place, the process, the event reenacted). One clear visual action, who or what is on screen, where. 1-2 sentences, present tense."),
-  line: z.string().describe("What the host or narrator SAYS in this clip: this chapter's passage of the narration, copied word for word, never a standalone quote. It picks up where the previous chapter's line left off (what happened next, why, what that meant), tells one concrete, true fact from that section (what, how, why or how much) in plain conversational English, and ends by rounding off this scene: a closing clause that lands the thought, often a consequence or a small hint of what comes next. Wit lives in the telling, a wry word or aside now and then, never a punchline on every line (none when dark is true). No hype words (amazing, incredible, remarkable, epic...), no exclamation marks. 15-24 words, so it fits 10 seconds of speech. No quotes inside."),
+  beat: z.string().describe("What we SEE in this ~12 second clip: the thing the line explains, shown so the picture helps it make sense (the object at work, the place, the process, the event reenacted). One clear visual action, who or what is on screen, where. 1-2 sentences, present tense."),
+  line: z.string().describe("What the host or narrator SAYS in this clip: this chapter's passage of the narration, copied word for word, never a standalone quote. It picks up where the previous chapter's line left off (what happened next, why, what that meant), tells one concrete, true fact from that section (what, how, why or how much) in plain conversational English, and ends by rounding off this scene: a closing clause that lands the thought, often a consequence or a small hint of what comes next. Wit lives in the telling, a wry word or aside now and then, never a punchline on every line (none when dark is true). No hype words (amazing, incredible, remarkable, epic...), no exclamation marks. one or two full sentences, 25-32 words, so it fills 12 seconds of unhurried speech; never a short fragment. No quotes inside."),
   picture: z.number().int().nullable().describe("The [picture N] number from the article to use as the visual reference for this chapter, or null. Only photos that clearly show a place, an object, an animal or an artwork; never a picture of a person (a photo, painting or statue of a real human), and never diagrams, maps, charts or logos."),
   cut: z.boolean().describe("True when this chapter starts with a hard cut to a new scene; false when it continues the previous shot."),
   host: z.boolean().describe("True when the host is seen on screen in this clip; false when only their voice is heard over other footage."),
@@ -46,7 +46,7 @@ export const PlanSchema = z.object({
   bible: z.string().describe("The fixed look and sound of the episode, reused in every clip: the host or narrator (name, exact appearance and wardrobe, or 'off-screen narrator'), their voice (accent, pitch, manner), the set or locations, the visual style, lighting and palette, and the theme music. 60-130 words."),
   voice: z.string().describe("The host's or narrator's voice as one phrase, the same voice the bible describes, reused word for word in every clip so it never changes. Write it for this show's host and style, in this order: 'a [man or woman] in [their age] with a [pitch], [timbre], [pace] voice and a [strength] [accent] accent'. Pick each part to suit the host; don't default to a deep British narrator. In a funny show the accent is strong (thick, heavy or broad, never light or slight) and the voice theatrical; in a serious one, plain and calm. 10-25 words, no name, no quotes."),
   story: z.string().describe("Written before the chapters: the episode's through-line in two or three sentences, as the narrator would tell it: the hook it opens with, the chain of events or causes that carries it from chapter to chapter, and how the ending rounds it off by answering the hook."),
-  narration: z.string().describe("Written before the chapters: the episode's whole voiceover, as ONE paragraph of flowing storytelling, the way the narrator reads it aloud from start to finish. It has one passage per chapter, in chapter order, each 15-24 words, and every passage runs on from the one before it. Each chapter's line is then its passage, copied word for word."),
+  narration: z.string().describe("Written before the chapters: the episode's whole voiceover, as ONE paragraph of flowing storytelling, the way the narrator reads it aloud from start to finish. It has one passage per chapter, in chapter order, each 25-32 words (one or two full sentences), and every passage runs on from the one before it. Each chapter's line is then its passage, copied word for word."),
   chapters: z.array(ChapterSchema).describe("The episode in order, as many chapters as the request asks for: a cold open, the article's sections that explain it best, and a closing chapter that rounds the story off."),
 });
 
@@ -78,9 +78,9 @@ export function looksSerious(text: string): boolean {
   return hits.length >= 2 || /\b(holocaust|genocide|concentration camp|massacre|war crimes?)\b/i.test(text);
 }
 
-const PLAN_INTRO = `You are the showrunner of WikiTV, a TV channel that turns any Wikipedia article into a short episode, generated live while the viewer watches. A video model turns each chapter you write into one ~10 second clip with sound (picture, ambience, music and spoken lines), and the clips play back to back.
+const PLAN_INTRO = `You are the showrunner of WikiTV, a TV channel that turns any Wikipedia article into a short episode, generated live while the viewer watches. A video model turns each chapter you write into one ~12 second clip with sound (picture, ambience, music and spoken lines), and the clips play back to back.
 
-Plan ONE episode, with as many chapters as the request asks for (each chapter is about 10 seconds):
+Plan ONE episode, with as many chapters as the request asks for (each chapter is about 12 seconds):
 - Chapter 1 is a cold open: say plainly what the subject is, and give the one fact that makes it worth a minute (section 0), as a hook: a surprise, a puzzle or a stake that the rest of the episode pays off.
 - Then the parts of the article that explain the subject best, usually in the article's order, but reordered where the story flows better (life before death, cause before effect): what it is, how it works or how it came about, and the specifics that make it interesting. Skip dry or unfilmable sections.
 - A long article gets a long episode: cover more of its sections, in order, rather than stretching one section over several chapters or padding with filler.
@@ -98,23 +98,23 @@ NARRATE it. The lines, read one after another, are ONE story told aloud by one s
 - A line is not a catchy one-liner that could stand on a poster. Don't open a line by restating the subject's name as if starting over ("The octopus is...", "Pizza is...") after the first chapter.
 - The narrator talks to the viewer like a storyteller: a little anticipation, a callback to an earlier chapter now and then, never a list read aloud.
 
-A story told across five chapters, on another topic (each line is one ~10 second clip):
-1. "Honey is nectar that bees spend their whole lives concentrating, and the result keeps so well that a sealed jar can outlast its owner."
-2. "It begins with a single forager, who visits up to a hundred flowers a trip and carries the nectar home in a second stomach."
-3. "Back at the hive, she passes it mouth to mouth to the house bees, and with every pass their enzymes split a little more of the sugar."
-4. "Then the whole colony fans it with their wings until barely a fifth is water, and in that thick syrup no bacteria can survive."
-5. "And that is why honey sealed in Egyptian tombs was still good to eat: a preservative built one flower at a time, by bees who never taste the finished jar."`;
+A story told across five chapters, on another topic (each line is one ~12 second clip):
+1. "Honey is nectar that bees spend their whole lives concentrating. The result keeps so well that a sealed jar can outlast its owner, and the reason starts with one small bee."
+2. "She is a forager, and she visits up to a hundred flowers on a single trip, sipping their nectar into a second stomach that she carries all the way home."
+3. "Back at the hive, she passes it mouth to mouth to the younger house bees, and with every pass their enzymes split a little more of its sugar into simpler sugars."
+4. "Then the whole colony gets to work fanning it with their wings, hour after hour, until barely a fifth of it is water, and in a syrup that thick, no bacteria can survive."
+5. "And that is why honey sealed in Egyptian tombs was still good to eat three thousand years later: a preservative built one flower at a time, by bees who never taste the finished jar."`;
 
 const PLAN_FUNNY = `- The last chapter rounds the whole episode off, in the host's character: it brings the story back to the cold open's hook and answers it, says in one specific clause what it all adds up to, and closes with a warm goodbye in the host's own style (a few words, the character's signature sign-off). Never a bare "that's all", "back after the break" or a slogan with nothing in it.
 
 The tone is irreverent: dry, a little cheeky, confident, like a clever friend telling the story over a drink. The humour lives inside the storytelling: a wry word, an understatement or a cheeky aside of a few words in some lines, woven into the sentence, never a punchline tacked on the end of every line. The show style shapes the host, the staging and the voice, not the content: an infomercial host still tells how the thing came to be and how it works. Keep it kind; no mockery of real people.
 
 The same honey story, told by a cheeky host:
-1. "So, honey: bee spit, basically, and so stubbornly unspoilable that a sealed jar will probably outlive you."
-2. "It all starts with one forager, who hits up to a hundred flowers a trip and hauls the nectar home in a spare stomach."
-3. "Back at the hive she passes it mouth to mouth down the line, which is as glamorous as it sounds, and the enzymes split the sugar."
-4. "Then everyone fans it with their wings until it's barely a fifth water, thick enough that bacteria simply give up and die."
-5. "Which is how honey from Egyptian tombs was still edible, three thousand years on. Next time you spread it on toast, thank a bee. Goodnight, everybody."
+1. "So, honey. It is, let's be honest, bee spit, and it is so stubbornly unspoilable that a sealed jar will probably outlive you. Here's how they pull it off."
+2. "It all starts with one forager, who hits up to a hundred flowers on a single trip and hauls the nectar home in a spare stomach, like a tiny flying lunchbox."
+3. "Back at the hive, she passes it mouth to mouth down the line, which is exactly as glamorous as it sounds, and every pass adds enzymes that split the sugar."
+4. "Then the whole colony fans it with their wings until it's barely a fifth water, and in a syrup that thick, bacteria simply give up and die of thirst."
+5. "Which is how honey from Egyptian tombs was still edible three thousand years on. So next time you spread it on toast, spare a thought for the bees. Goodnight, everybody."
 
 Commit to the show style and play it big: the host is a slightly cheesy, larger-than-life TV character with a strong, unmistakable accent and a few signature mannerisms, and performs every line in character. A line may carry a few words of the character's slang or catchphrase, on top of the fact, never instead of it. The host is always an original character: never name, play or imitate a real person, in the show name, the bible or the lines.
 
@@ -127,7 +127,7 @@ This is a SERIOUS topic. Make a sober, respectful documentary. No jokes, puns, g
 Every chapter's line tells and explains a true fact from its section in plain, careful words, as the next part of one continuous narration.`;
 
 const PLAN_RULES = `Rules:
-- One chapter is one clear visual action that fits in 10 seconds. Never cram two events into one.
+- One chapter is one clear visual action that fits in 12 seconds. Never cram two events into one.
 - Keep one recurring host or narrator with a fixed look and voice (in the bible, and the voice again in voice). Show the subject more than the host: the host is on screen in a few chapters, and in the others we see what they are explaining while they speak over it.
 - Visuals must be filmable as live action or high-quality animation: show the subject itself, the places, the people (as generic actors, never as photorealistic depictions of real living people), reenactments, objects. No on-screen text, signs or props with writing, captions, charts, diagrams, maps, graphics or screens. Explain with real things: in a studio format, the subject is on the set as a real object, model or puppet.
 - Use the article's pictures (listed with [picture N], their section and caption) as references where a photo clearly shows a place, an object, an animal or an artwork in a chapter. Reuse the best photo of the subject for several chapters if it helps keep the subject consistent. Not every chapter needs one.
@@ -146,12 +146,14 @@ export function planMessage(input: { title: string; description: string; digest:
     ? "A sober, respectful documentary (the requested style is overridden because the topic is serious)."
     : VIBES[input.vibe].hint;
   const { min, max } = input.length;
-  const minutes = (n: number) => (n / 6).toFixed(1).replace(/\.0$/, "");
+  const minutes = (n: number) => (n / 5).toFixed(1).replace(/\.0$/, "");
   return `Article: ${input.title}${input.description ? ` (${input.description})` : ""}
 
 Show style: ${style}
 
 Length: ${min === max ? max : `${min} to ${max}`} chapters (about ${min === max ? minutes(max) : `${minutes(min)} to ${minutes(max)}`} minutes). This article has enough material for that.
+
+Line length: every line is 25-32 words, one or two full sentences, because each clip is 12 seconds of speech. A line under 22 words leaves the clip half silent, so give it the next step of the story too.
 
 Article pictures:
 ${input.pictures || "(none)"}
@@ -160,13 +162,13 @@ Article text:
 ${input.digest}`;
 }
 
-/** The most words a host can say clearly in one ~10 second clip. */
-export const MAX_LINE_WORDS = 26;
+/** The most words a host can say clearly in one ~12 second clip. */
+export const MAX_LINE_WORDS = 34;
 
 /**
- * Keep a spoken line short enough for one clip. The planner is asked for 15-24
+ * Keep a spoken line short enough for one clip. The planner is asked for 25-32
  * words, but the Workers AI fallback model often writes 30 or 40: too long to
- * say in 10 seconds. Cut where a clause really ends (a full stop, a semicolon
+ * say in 12 seconds. Cut where a clause really ends (a full stop, a semicolon
  * or colon, or before ", and" / ", while" / ", which"...), keeping at least 10
  * words. With no such place, leave the line alone: long beats garbled.
  */
@@ -198,14 +200,14 @@ export type ClipFormat =
 export const ShotSchema = z.object({
   subject: z.string().describe("Only when the request gives a reference picture: what the picture shows and exactly what to keep, e.g. 'the emu, retaining its shaggy grey-brown plumage, long neck and red eyes'. Empty string otherwise."),
   summary: z.string().describe("One sentence summarising the clip."),
-  shot: z.string().describe("The full visual description of the single 10-second shot, present tense, 3-5 sentences: who and what is on screen with the host's exact look from the bible, the setting, lighting, the one action, and exactly one named camera move. Real things only: no diagrams, maps, graphics, screens, labels or text. Do NOT include any spoken words."),
+  shot: z.string().describe("The full visual description of the single 12-second shot, present tense, 3-5 sentences: who and what is on screen with the host's exact look from the bible, the setting, lighting, the one action, and exactly one named camera move. Real things only: no diagrams, maps, graphics, screens, labels or text. Do NOT include any spoken words."),
   manner: z.string().describe("How the line is said in this clip, as a few words that follow 'says', without the words and without describing the voice itself (the app adds the voice): e.g. 'to camera, deadpan' or 'quietly, with dry amusement'. When the host is heard but not seen, no camera direction: e.g. 'softly, with gentle wonder'. In a funny episode, perform it in character and a little over the top (a dramatic pause, a wink, a flex, a breathless rush), unless the chapter is dark or the topic serious. Always clear, so every word is understood."),
   soundscape: z.string().describe("Ambience and physical sounds of the clip, one sentence."),
   music: z.string().describe("The bible's theme music, described the same way each time, quieter under speech. 'N/A' only if the bible has none."),
 });
 export type Shot = z.infer<typeof ShotSchema>;
 
-export const DIRECTOR_SYSTEM = `You direct WikiTV, a live TV channel that explains a Wikipedia article as a short episode. A video model (Pika H3 Flex) turns each shot you describe into a ~10 second clip with picture and sound. You describe the next clip only, as structured fields; the app assembles the model's prompt.
+export const DIRECTOR_SYSTEM = `You direct WikiTV, a live TV channel that explains a Wikipedia article as a short episode. A video model (Pika H3 Flex) turns each shot you describe into a ~12 second clip with picture and sound. You describe the next clip only, as structured fields; the app assembles the model's prompt.
 
 Rules:
 - One clip is ONE continuous shot of ONE clear action at normal real-time speed. Describe it concretely and visually: subjects, setting, light, palette, motion, and exactly one camera move (slow push in, pan left, crane up, orbit, handheld follow, locked off).

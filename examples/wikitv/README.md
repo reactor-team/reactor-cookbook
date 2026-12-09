@@ -172,7 +172,7 @@ When you press Watch:
    word for word, so the facts can't drift.
 3. **Film** (`src/client/Episode.tsx`). The browser opens a session on
    `reactor/pika-h3-flex` with a token from `/api/token` and queues each chapter
-   as a 10-second clip, two ahead of the one playing. A new scene starts a fresh
+   as a 12-second clip, two ahead of the one playing. A new scene starts a fresh
    clip, with the article picture as a reference. A continuing scene extends the
    previous clip, so motion and sound carry across. The model streams picture
    and sound over WebRTC and plays the clips back to back.

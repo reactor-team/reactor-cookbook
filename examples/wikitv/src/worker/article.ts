@@ -108,14 +108,14 @@ function biggerThumb(src: string): string {
 const REAL_SECTION = 400;
 
 /**
- * How many chapters an article can fill: about one per two sections with real
+ * How many chapters an article can fill: about three per four sections with real
  * text, between EPISODE.minChapters and EPISODE.maxChapters. The planner gets a
  * range ending at that number, so a thin article isn't padded.
  */
 export function episodeLength(a: Article): { min: number; max: number } {
   const real = a.sections.filter((s) => s.index > 0 && s.text.length >= REAL_SECTION).length;
-  const max = Math.min(EPISODE.maxChapters, Math.max(EPISODE.minChapters, Math.round(4 + real / 2)));
-  return { min: Math.max(EPISODE.minChapters, max - 3), max };
+  const max = Math.min(EPISODE.maxChapters, Math.max(EPISODE.minChapters, Math.round(6 + real * 0.75)));
+  return { min: Math.max(EPISODE.minChapters, max - 4), max };
 }
 
 /** How much of the article the planner reads for an episode of `chapters`: more chapters need more material. */

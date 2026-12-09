@@ -68,18 +68,18 @@ Each chapter (`ChapterSchema`):
 | `dark` | `true` for a war, a dictatorship, a disaster, deaths and the like. Those chapters get a plain title and no jokes, even in a funny episode. |
 | `title` | The chapter title shown on screen. |
 | `beat` | What we see: the thing the line explains, as one action that fits in one clip. |
-| `line` | What the host says: this chapter's passage of the narration. It picks up from the previous line, tells one true fact from that section, and ends by rounding off its scene (what the fact meant or led to). The last chapter rounds off the episode: it answers the cold open and ends on the host's own goodbye. It is spoken as written and shown as captions. `fitLine()` shortens a line over 26 words at a clause end, since the Workers AI fallback often writes 30 or more, and makes sure it ends with `.`, `?` or `!`. |
+| `line` | What the host says: this chapter's passage of the narration. It picks up from the previous line, tells one true fact from that section, and ends by rounding off its scene (what the fact meant or led to). The last chapter rounds off the episode: it answers the cold open and ends on the host's own goodbye. It is spoken as written and shown as captions. `fitLine()` shortens a line over 34 words at a clause end, since the Workers AI fallback often writes 30 or more, and makes sure it ends with `.`, `?` or `!`. |
 | `picture` | An article picture to use, or `null`. Never a picture of a person. |
 | `host` | `true` if the host is on screen in this chapter (the first, and about a third of the rest); `false` if we only hear them over the subject. |
 | `cut` | `true` starts a new scene; `false` continues the previous one. |
 
 The episode's length follows the article. `episodeLength()` in
-`src/worker/article.ts` allows about one chapter per two sections with real
+`src/worker/article.ts` allows about three chapters per four sections with real
 text (400 characters or more), between `EPISODE.minChapters` and
-`EPISODE.maxChapters` (6 and 20). The planner is asked for a range ending at
+`EPISODE.maxChapters` (9 and 30). The planner is asked for a range ending at
 that number, reads more of a longer article (`digestBudget()`, 9,000 to 24,000
 characters), and a plan that runs over is cut before its sign-off. A stub
-makes a one-minute episode; a long article, about three. Planning a long
+makes a two-minute episode (nine 12-second clips); a long article, up to six. Planning a long
 episode takes a few seconds more (about 9 s for 20 chapters on Gemini).
 
 The show style reaches the planner as one sentence, `VIBES[vibe].hint`. The style
@@ -207,7 +207,8 @@ Measured on the deployed app:
 | First picture after Watch | 11-14 s | 30-60 s |
 
 A 10-second clip takes 7 to 8 seconds to film, so keeping two clips ahead is
-enough for smooth playback. With longer clips or a slower model, raise
+enough for smooth playback. Clips are now 12 seconds, which hasn't been timed
+yet; filming should still take less than a clip plays. With longer clips or a slower model, raise
 `EPISODE.clipsAhead`.
 
 ## The language model
