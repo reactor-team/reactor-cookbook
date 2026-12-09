@@ -515,7 +515,7 @@ export function Episode(props: {
           ) : (
             <p className="wtv-guide-empty">The showrunner is reading the article…</p>
           )}
-          {plan && <p className="wtv-bible"><b>The bible:</b> {plan.bible}</p>}
+          {plan && <p className="wtv-bible"><b>The script:</b> {plan.bible}</p>}
           <div className="wtv-guide-credit">
             <span>Filmed live with Pika H3 Flex on</span>
             <PoweredBy placement="guide" label={null} />
