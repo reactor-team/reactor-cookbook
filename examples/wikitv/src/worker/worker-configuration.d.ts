@@ -5,7 +5,7 @@ interface __BaseEnv_Env {
 	TOKEN_LIMIT: RateLimit;
 	AI: Ai;
 	ASSETS: Fetcher;
-	PLAN_MODEL: "google/gemini-2.5-flash-lite";
+	PLAN_MODEL: "google/gemini-3.5-flash-lite";
 	DIRECTOR_MODEL: "google/gemini-2.5-flash-lite";
 	VISION_MODEL: "google/gemini-3.5-flash";
 	REACTOR_API_KEY: string;

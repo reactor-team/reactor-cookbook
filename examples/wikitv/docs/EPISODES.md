@@ -200,12 +200,12 @@ snow and show the end card, and the session disconnects after that.
 
 Measured on the deployed app:
 
-| Step | Gemini 2.5 Flash Lite, via Cloudflare AI Gateway | Workers AI fallback (gpt-oss-20b) |
+| Step | Gemini via Cloudflare AI Gateway | Workers AI fallback (gpt-oss-20b) |
 | --- | --- | --- |
-| Seriousness check and plan | 3-9 s | 17-39 s |
-| Director, each chapter | about 1.5 s | about 3 s, sometimes much longer |
+| Seriousness check and plan (Gemini 3.5 Flash-Lite) | 7-16 s, up to 25 s for a long article (measured locally) | 17-39 s |
+| Director, each chapter (Gemini 2.5 Flash Lite) | about 1.5 s | about 3 s, sometimes much longer |
 | Filming a 10 s clip | 7-8 s | 7-8 s |
-| First picture after Watch | 11-14 s | 30-60 s |
+| First picture after Watch | 11-14 s when the planner was 2.5 Flash Lite; not yet re-measured | 30-60 s |
 
 A 10-second clip takes 7 to 8 seconds to film, so keeping two clips ahead is
 enough for smooth playback. Clips are now 12 seconds, which hasn't been timed
@@ -225,6 +225,11 @@ Every call goes through `llmCall()`. If the gateway fails, it tries again on
 Workers AI, and once more if the answer can't be read. While `npm run dev` runs,
 send `"model"` in the body of `/api/plan` or `/api/director` to try a model on
 one request.
+
+The planner runs on Gemini 3.5 Flash-Lite and the director on Gemini 2.5 Flash
+Lite. In tests on the same prompt, 2.5 Flash Lite planned faster but wrote vaguer
+lines with more filler; 3.5 Flash-Lite put more facts in each line. The director
+only fills in shot fields, so it keeps the faster model.
 
 ## Ideas for copies
 
