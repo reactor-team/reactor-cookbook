@@ -700,7 +700,8 @@ export function Episode(props: {
           }}
         >
           <div className="wtv-picture" ref={pictureEl}>
-            <PikaH3FlexMainVideoView className="wtv-video" muted />
+            {/* The view sets object-fit inline (contain), which letterboxes a frame that isn't quite 16:9. */}
+            <PikaH3FlexMainVideoView className="wtv-video" muted videoObjectFit="cover" />
             {phase === "live" && chapter && (
               <>
                 <div className="wtv-osd-bug">
@@ -788,12 +789,13 @@ export function Episode(props: {
           <div className="wtv-scanlines" aria-hidden="true" />
         </div>
         <div className="wtv-tv-controls">
-          {/* Not controls: a power light that's lit while on air, and a speaker grille. */}
-          <div className="wtv-tv-left" aria-hidden="true">
-            <span className={`wtv-power${phase === "live" ? " on" : ""}`} />
-            <span className="wtv-speaker" />
+          {/* A power light that's lit while on air and a speaker grille (neither is a control),
+              then the maker's nameplate, which links to Reactor. */}
+          <div className="wtv-tv-left">
+            <span className={`wtv-power${phase === "live" ? " on" : ""}`} aria-hidden="true" />
+            <span className="wtv-speaker" aria-hidden="true" />
+            <ReactorBadge />
           </div>
-          <div className="wtv-tv-brand"><ReactorBadge /></div>
           <div className="wtv-tv-buttons">
             <button type="button" className="wtv-chip" onClick={toggleSound} disabled={phase !== "live"} title="Sound">
               {soundBlocked || muted ? "🔇" : "🔊"}

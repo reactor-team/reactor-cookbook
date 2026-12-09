@@ -298,9 +298,8 @@ ul.wtv-steps li { margin: 0; }
   background: radial-gradient(circle, #0a0908 1.3px, transparent 1.8px) 1px 1px / 6px 6px, linear-gradient(#2a2622, #1e1b18);
   box-shadow: inset 0 1px 2px rgba(0,0,0,.75), inset 0 -1px 0 rgba(255,255,255,.04), 0 1px 0 rgba(255,255,255,.06);
 }
-.wtv-tv-brand { flex: 1; display: flex; justify-content: center; min-width: 0; }
-.wtv-tv-buttons { display: flex; gap: 6px; }
-.wtv-tv.wtv-mode-pip .wtv-tv-left, .wtv-tv.wtv-mode-pip .wtv-tv-brand { display: none; }
+.wtv-tv-buttons { display: flex; gap: 6px; margin-left: auto; }
+.wtv-tv.wtv-mode-pip .wtv-tv-left { display: none; }
 .wtv-tv.wtv-mode-pip .wtv-tv-controls { margin-top: 2px; }
 .wtv-tv.wtv-mode-pip .wtv-tv-controls::before { display: none; }
 .wtv-tv.wtv-mode-pip .wtv-tv-controls { padding: 6px 2px 2px; justify-content: flex-end; }
@@ -406,7 +405,7 @@ ul.wtv-steps li { margin: 0; }
   .wtv-tv { padding: 6px 6px 4px; border-radius: 16px; }
   .wtv-screen { border-radius: 10px; }
   .wtv-tv-controls { padding: 6px 2px 2px; gap: 6px; }
-  .wtv-tv-brand, .wtv-tv-left { display: none; }
+  .wtv-tv-left { display: none; }
   .wtv-tv-buttons { flex: 1; justify-content: space-between; }
   /* Six keys don't fit a phone; Download stays on the end card. */
   .wtv-tv .wtv-chip-save { display: none; }
@@ -456,7 +455,7 @@ ul.wtv-steps li { margin: 0; }
   .wtv-tv-slot { width: min(100%, calc((100dvh - var(--wtv-bar-h) - 10px - 50px) * 16 / 9)); margin-bottom: 44px; }
   .wtv-tv { padding: 5px 5px 3px; border-radius: 14px; }
   .wtv-tv-controls { padding: 4px 2px 0; }
-  .wtv-tv-brand, .wtv-tv-left { display: none; }
+  .wtv-tv-left { display: none; }
   .wtv-bar-word { display: none; }
 }
 
@@ -550,16 +549,23 @@ a.wtv-powered:hover { color: #fff; text-decoration: none; }
 /* A groove cut into the panel: a dark line with a lit edge beside it. */
 .wtv-powered-bar { padding-left: 14px; margin-left: 2px; border-left: 1px solid rgba(0,0,0,.75); box-shadow: inset 1px 0 0 rgba(255,255,255,.07); height: 24px; flex: none; }
 
-/* The TV's nameplate: brushed aluminium, the wordmark stamped into it. */
+/* The TV's nameplate: brushed aluminium, the wordmark stamped into it. It is as tall as the
+   keys beside it, carries a stamped ↗, and lifts and sinks like they do, so it reads as a link. */
 .wtv-tv-badge, .wtv-tv-badge:visited {
-  color: #34302b; display: inline-flex; align-items: center; padding: 4px 9px; border-radius: 4px; transition: color .15s, filter .15s;
+  box-sizing: border-box; height: var(--wtv-h-sm); flex: none; gap: 7px; margin-left: 4px; cursor: pointer; text-decoration: none;
+  color: #34302b; display: inline-flex; align-items: center; padding: 0 10px 0 11px; border-radius: 6px;
+  transition: color .15s, filter .15s, transform .12s, box-shadow .12s;
   background:
     repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 1px, rgba(0,0,0,.03) 1px 2px),
     linear-gradient(#cfc8bc, #a49d91 55%, #8e877c);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.25), 0 1px 2px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.35);
 }
-.wtv-tv-badge:hover { color: #000; filter: brightness(1.06); }
+.wtv-tv-badge:hover { color: #000; filter: brightness(1.08); transform: translateY(-1px); text-decoration: none; }
+.wtv-tv-badge:active { transform: translateY(1px); filter: brightness(.96); box-shadow: inset 0 1px 2px rgba(0,0,0,.3), 0 0 0 1px rgba(0,0,0,.35); }
+.wtv-tv-badge:focus-visible { outline: 2px solid var(--wtv-marker); outline-offset: 2px; }
 .wtv-tv-badge .wtv-r-word { width: 74px; height: 11px; filter: drop-shadow(0 1px 0 rgba(255,255,255,.45)); }
+.wtv-tv-badge-go { font: 700 12px/1 var(--wtv-sans); text-shadow: 0 1px 0 rgba(255,255,255,.45); opacity: .7; transition: opacity .15s; }
+.wtv-tv-badge:hover .wtv-tv-badge-go { opacity: 1; }
 
 .wtv-guide-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px; color: #8f877b; border-top: 1px solid rgba(0,0,0,.55); box-shadow: inset 0 1px 0 rgba(255,255,255,.055); padding-top: 12px; }
 .wtv-fork, a.wtv-fork, a.wtv-fork:visited { color: var(--wtv-marker); font: 600 12px/1.2 var(--wtv-sans); text-decoration: none; white-space: nowrap; }

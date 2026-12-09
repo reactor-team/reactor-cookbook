@@ -19,6 +19,7 @@ export function ReactorBadge() {
   return (
     <a className="wtv-tv-badge" href={reactorUrl("tv")} target="_blank" rel="noopener" title="Real-time video by Reactor">
       <span className="wtv-r-word" role="img" aria-label="Reactor" />
+      <span className="wtv-tv-badge-go" aria-hidden="true">↗</span>
     </a>
   );
 }
