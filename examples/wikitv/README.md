@@ -31,6 +31,12 @@ and the later chapters are filmed while the earlier ones play.
 - **Download it.** When the episode ends, ⬇ saves it as a video file with a
   small WikiTV mark in the corner. The browser records it while it plays, so
   it is ready at once; nothing is uploaded.
+- **Share it.** 📤 Share on the end card opens the video in the device's own share
+  sheet (Messages, Instagram, TikTok, WhatsApp…) where the browser can share
+  files. Everywhere else it offers the download, plus ready-made posts for X,
+  Bluesky, Reddit, WhatsApp, LinkedIn and Facebook that link to the article:
+  whoever opens the link gets a fresh episode of it. Sites' share links can't
+  carry a video, so the file is attached by hand.
 - **Show styles.** Nature documentary, breaking news, 3am infomercial, kids' TV,
   movie trailer or history reenactment. Serious topics (wars, disasters, victims,
   illness) always get a respectful documentary, whatever style you pick.
@@ -189,6 +195,7 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/client/Episode.tsx` | The episode: the clip queue, the TV and the guide. |
 | `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
 | `src/client/recorder.ts` | Records the episode with the WikiTV mark on it, for Download. |
+| `src/client/Share.tsx` | The share panel: the device's share sheet with the video, or links for the social networks. |
 | `src/client/signoff.ts` | Tells when the last clip has really finished playing, so the end card doesn't cut it off. |
 | `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |
 | `src/client/Intro.tsx` | The welcome shown on a first visit. |

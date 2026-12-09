@@ -591,6 +591,13 @@ button.wtv-fork { background: none; border: 0; padding: 0; margin: 0; cursor: po
 .wtv-remix, .wtv-remix * { box-sizing: border-box; }
 .wtv-bar-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .wtv-bar-middle { overflow: hidden; }
+/* ---- Share: the Remix panel's card, with a row of network keys ---- */
+.wtv-share-label { margin: 10px 0 6px; font: 17px var(--wtv-tv); letter-spacing: .12em; text-transform: uppercase; color: #8f877b; }
+.wtv-share-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 10px; }
+.wtv-share-grid .wtv-btn, .wtv-share-grid a.wtv-btn { padding: 0 8px; font-size: 14px; }
+.wtv-share-note { margin: 0 0 8px; font-size: 12.5px; color: var(--wtv-marker); }
+.wtv-share .wtv-share-copy { margin-bottom: 0; }
+.wtv-remix-action:disabled { opacity: .6; cursor: default; }
 .wtv-remix-manual { width: 100%; margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--wtv-marker); background: #12100e; color: #e9e2d4; font: 12px/1.4 ui-monospace, Menlo, monospace; resize: vertical; }
 
 /* The host's caught face, next to the show name in the guide. */
@@ -683,4 +690,6 @@ button.wtv-fork { background: none; border: 0; padding: 0; margin: 0; cursor: po
   .wtv-chip { min-width: 44px; padding: 0 11px; font-size: 13px; }
   .wtv-tv.wtv-mode-pip .wtv-chip { height: 30px; min-width: 30px; padding: 0 8px; font-size: 12px; }
   .wtv-end-actions .wtv-btn { height: 36px; padding: 0 14px; font-size: 14px; }
+  /* Share, on the end card, has Download inside it. */
+  .wtv-end-actions .wtv-btn-download { display: none; }
 }

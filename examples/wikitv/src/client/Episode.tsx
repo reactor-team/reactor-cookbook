@@ -6,6 +6,7 @@ import { MakeYourOwn, PoweredBy, ReactorBadge } from "./PoweredBy";
 import { crtOff, crtOn, flip, highlightSection } from "./transitions";
 import { HostCatcher, type HostCrop } from "./host";
 import { EpisodeRecorder } from "./recorder";
+import { SharePanel, watchUrl } from "./Share";
 import { untilStill } from "./signoff";
 
 import { APP, EPISODE } from "../shared/config";
@@ -79,6 +80,7 @@ export function Episode(props: {
   const recorder = useRef<EpisodeRecorder | null>(null);
   const [recording, setRecording] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const readyRef = useRef(0);
 
   const planRef = useRef<Plan | null>(null);
@@ -372,17 +374,24 @@ export function Episode(props: {
       .catch((e) => say(`saving  unavailable: ${e instanceof Error ? e.message : e}`));
   }
 
-  async function download() {
+  /** The recording as a named file, or null if there isn't one. */
+  async function episodeFile(): Promise<File | null> {
     const rec = recorder.current;
-    if (!rec || saving) return;
+    const blob = await rec?.file();
+    if (!rec || !blob) return null;
+    const name = `${APP.name} - ${planRef.current?.show ?? page.title}`.replace(/[\\/:*?"<>|]+/g, "");
+    return new File([blob], `${name}.${rec.extension}`, { type: blob.type });
+  }
+
+  async function download() {
+    if (!recorder.current || saving) return;
     setSaving(true);
     try {
-      const file = await rec.file();
+      const file = await episodeFile();
       if (!file) return;
-      const name = `${APP.name} - ${planRef.current?.show ?? page.title}`.replace(/[\\/:*?"<>|]+/g, "");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(file);
-      a.download = `${name}.${rec.extension}`;
+      a.download = file.name;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
     } finally {
@@ -656,7 +665,10 @@ export function Episode(props: {
                   <div className="wtv-end-actions">
                     <button type="button" className="wtv-btn wtv-btn-primary" onClick={() => void close()}>← Back to the article</button>
                     {canSave && (
-                      <button type="button" className="wtv-btn" onClick={() => void download()} disabled={saving}>⬇ Download</button>
+                      <button type="button" className="wtv-btn" onClick={() => setSharing(true)}>📤 Share</button>
+                    )}
+                    {canSave && (
+                      <button type="button" className="wtv-btn wtv-btn-download" onClick={() => void download()} disabled={saving}>⬇ Download</button>
                     )}
                     <a className="wtv-btn" href={`/wiki/Special:Random?watch=1&vibe=${vibe}`}>🎲 Random article</a>
                   </div>
@@ -725,6 +737,14 @@ export function Episode(props: {
           </div>
         </div>
       </div>
+      {sharing && canSave && recorder.current && plan && (
+        <SharePanel
+          info={{ show: plan.show, title: page.title, url: watchUrl(page, vibe), extension: recorder.current.extension }}
+          file={episodeFile}
+          onDownload={download}
+          onClose={() => setSharing(false)}
+        />
+      )}
     </>
   );
 }
