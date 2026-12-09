@@ -23,7 +23,8 @@ and the later chapters are filmed while the earlier ones play.
   layout.
 - **Press Watch.** A highlighter sweeps down the page while the episode is
   planned. Then the page shrinks into a TV and the episode starts. A guide lists
-  the chapters as they are written, filmed and shown.
+  the chapters as they are written, filmed and shown. Open a chapter to read
+  the exact prompt its clip was filmed from.
 - **Read along.** The TV moves to a corner and the page follows the section on
   air.
 - **Turn it off.** The TV switches off like an old CRT, and the page comes back

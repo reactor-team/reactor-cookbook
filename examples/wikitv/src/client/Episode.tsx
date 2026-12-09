@@ -64,6 +64,8 @@ export function Episode(props: {
   const [serious, setSerious] = useState(false);
   const seriousRef = useRef(false);
   const [states, setStates] = useState<ChapterState[]>([]);
+  // What was actually sent to the video model for each chapter, shown in the guide.
+  const [sent, setSent] = useState<Record<number, string>>({});
   const [onAir, setOnAir] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [soundBlocked, setSoundBlocked] = useState(false);
@@ -436,10 +438,14 @@ export function Episode(props: {
       params.prompt = fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" });
     }
     let reply = await m.enqueue(params as Parameters<Model["enqueue"]>[0]).catch(() => undefined);
+    let record = describeSent(params);
     if (!reply) {
       say(`enqueue refused for ch${next.index + 1}; retrying as a plain clip`);
-      reply = await m.enqueue({ prompt: fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" }), seconds: CLIP_SECONDS }).catch(() => undefined);
+      const plain = { prompt: fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" }), seconds: CLIP_SECONDS };
+      reply = await m.enqueue(plain).catch(() => undefined);
+      record = describeSent(plain);
     }
+    setSent((s) => ({ ...s, [next.index]: record }));
     if (reply) {
       const id = reply.clip.clip_id;
       tip.current = id;
@@ -583,12 +589,21 @@ export function Episode(props: {
             <ol className="wtv-chapters">
               {plan.chapters.map((c, i) => (
                 <li key={i} className={`wtv-chapter wtv-${states[i]}`}>
-                  <span className="wtv-ch-num">{String(i + 1).padStart(2, "0")}</span>
-                  <div className="wtv-ch-body">
-                    <strong>{c.title}</strong>
-                    <span>{c.heading ? `§ ${c.heading}` : "Introduction"}</span>
-                  </div>
-                  <span className="wtv-ch-state">{STATE_LABEL[states[i] ?? "waiting"]}</span>
+                  {/* Open a chapter to read the prompt its clip was filmed from. */}
+                  <details className="wtv-ch-details">
+                    <summary className="wtv-ch-row" title="Show the prompt sent to the video model">
+                      <span className="wtv-ch-num">{String(i + 1).padStart(2, "0")}</span>
+                      <div className="wtv-ch-body">
+                        <strong>{c.title}</strong>
+                        <span>{c.heading ? `§ ${c.heading}` : "Introduction"}</span>
+                      </div>
+                      <span className="wtv-ch-state">{STATE_LABEL[states[i] ?? "waiting"]}</span>
+                    </summary>
+                    <div className="wtv-ch-prompt">
+                      <span className="wtv-ch-prompt-label">Prompt sent to Pika H3 Flex</span>
+                      <pre>{sent[i] ?? "Not written yet: the director writes it shortly before the clip is filmed."}</pre>
+                    </div>
+                  </details>
                 </li>
               ))}
             </ol>
@@ -771,6 +786,15 @@ const STATE_LABEL: Record<ChapterState, string> = {
 function fallbackMusic(c: PlannedChapter): string {
   const silent: (MusicCue | undefined)[] = ["none", "in-scene"];
   return c.dark || silent.includes(c.music) ? "N/A" : "The show's theme, quiet under speech.";
+}
+
+/** The prompt as sent, with a note of anything else the clip was given. */
+function describeSent(params: Record<string, unknown>): string {
+  const notes: string[] = [`${params.seconds} seconds`];
+  const refs = Array.isArray(params.reference_images) ? params.reference_images.length : 0;
+  if (refs) notes.push(`${refs} reference picture${refs > 1 ? "s" : ""}`);
+  if (params.continue_from_clip_id) notes.push("continues the previous clip");
+  return `${String(params.prompt)}\n\n(${notes.join(", ")})`;
 }
 
 /** A plain prompt for when the director is unavailable. */
