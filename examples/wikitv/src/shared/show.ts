@@ -19,7 +19,7 @@ export const VIBES = {
   // Hosts below are archetypes, never a real person: the video model would copy a real face or voice.
   rapper: { label: "West Coast rap", emoji: "🎤", hint: "A laid-back West Coast hip-hop show, cranked up: an original rapper character called Lil' Breeze, in sunglasses and a bucket hat, leaning back in a bouncing lowrider or a sunny backyard, explaining each fact in a slow, smooth, heavy Californian drawl, stretching his vowels, with easy half-rhymes, a few words of West Coast slang and a cool nod after every line, over a mellow G-funk beat. Spoken, not sung; clean language." },
   bodybuilder: { label: "Austrian bodybuilder", emoji: "💪", hint: "A cheesy 80s gym show: an original Austrian bodybuilder character called Franz Flexmeister, with enormous muscles and a tank top, flexing between sets, with a very thick, heavy Austrian-German accent (hard consonants, 'ja', clipped and deadpan). He explains every fact mid-workout in short, confident sentences, comparing it to reps, protein and pumping iron, and finishes lines with a pose." },
-  glamrock: { label: "80s glam rock", emoji: "🎸", hint: "A cheesy 80s glam-metal music video: an original band with huge teased hair, spandex, leather and eyeliner on a smoky stage with lasers and pyrotechnics. The raspy, swaggering frontman, with a big Sunset Strip rocker drawl, shouts each fact to the crowd like a stadium shout-out, striking rock-god poses, between wailing guitar riffs and big synth stabs that drop low under his words." },
+  glamrock: { label: "80s glam rock", emoji: "🎸", hint: "A cheesy 80s glam-metal music video: an original band with huge teased hair, spandex, leather and eyeliner on a smoky stage with lasers and pyrotechnics. The raspy, swaggering frontman, with a big Sunset Strip rocker drawl, shouts each fact to the crowd like a stadium shout-out, striking rock-god poses, between wailing guitar riffs, with big synth stabs and a pounding drum beat that keep playing under his words." },
   cooking: { label: "Cooking show", emoji: "🍳", hint: "A cheesy TV cooking show: a flamboyant chef with a thick, theatrical Italian accent at a gleaming studio kitchen, kissing his fingers and gesturing wildly, explains the topic as if walking through a recipe, step by step, with real ingredients and utensils standing in for its parts, sizzling pans and satisfying close-ups." },
   sports: { label: "Sports commentary", emoji: "🏟️", hint: "Over-the-top live sports coverage: an excitable play-by-play commentator with a booming, breathless voice calls the topic as if it were the final of the century, with slow-motion replays of the key moments, roaring crowds and a deadpan co-commentator's dry asides. Every call is a real fact from the article." },
   noir: { label: "Film noir", emoji: "🕵️", hint: "A cheesy 1940s black-and-white film noir: a weary, hard-boiled detective in a trench coat and fedora with a thick, gravelly 1940s New York accent narrates the topic like a case he's cracking, full of moody similes, with rain-slicked streets, venetian-blind shadows, hazy lamplight and a lonely saxophone." },
@@ -42,13 +42,13 @@ export const ChapterSchema = z.object({
   picture: z.number().int().nullable().describe("The [picture N] number from the article to use as the visual reference for this chapter, or null. Only photos that clearly show a place, an object, an animal or an artwork; never a picture of a person (a photo, painting or statue of a real human), and never diagrams, maps, charts or logos."),
   cut: z.boolean().describe("True when this chapter starts with a hard cut to a new scene; false when it continues the previous shot."),
   host: z.boolean().describe("True when the host is seen on screen in this clip; false when only their voice is heard over other footage."),
-  music: z.enum(MUSIC_CUES).optional().describe("How music is used in this clip, the way a TV editor scores a show: 'theme' plays the show's theme up, for the opening and the closing chapter; 'under' keeps it low under the narration, for most chapters; 'build' lets it rise toward a reveal, a turning point or a striking number; 'in-scene' is music we see being played in the scene (the band on stage, a street musician, a radio), with no score over it; 'none' leaves the scene to its own sounds, for dark chapters and quiet moments. Vary it through the episode; never 'theme' or 'build' on a dark chapter."),
+  music: z.enum(MUSIC_CUES).optional().describe("How music is used in this clip, the way a TV editor scores a show: 'theme' plays the show's theme in full, for the opening and the closing chapter; 'under' plays the theme's instruments steadily beneath the narration, for most chapters, dark ones included; 'build' lets it rise toward a reveal, a turning point or a striking number; 'in-scene' is music we see being played in the scene (the band on stage, a street musician, a radio), with no score over it; 'none' leaves the scene to its own sounds, for at most one or two quiet moments in an episode. Never 'theme' or 'build' on a dark chapter."),
 });
 
 export const PlanSchema = z.object({
   show: z.string().describe("The made-up name of this episode's TV show, 2-6 words, specific to the topic (funny unless the topic is serious). Never just 'WikiTV', and never a real person's name."),
   format: z.string().describe("The TV format in a few words, e.g. 'nature documentary', 'breaking news'."),
-  bible: z.string().describe("The fixed look and sound of the episode, reused in every clip: the host or narrator (name, exact appearance and wardrobe, or 'off-screen narrator'), their voice (accent, pitch, manner), the set or locations, the visual style, lighting and palette, and the theme music by its instruments and tempo (e.g. 'a driving synth-and-guitar riff at a fast tempo'), so it can be played up or down from clip to clip. 60-130 words."),
+  bible: z.string().describe("The fixed look and sound of the episode, reused in every clip: the host or narrator (name, exact appearance and wardrobe, or 'off-screen narrator'), their voice (accent, pitch, manner), the set or locations, the visual style, lighting and palette, and the theme music, described only as sound: two or three named instruments, the part each plays (such as a plucked walking line, long held notes, a repeating arpeggio, an off-beat snare), and the tempo (slow, moderate or fast), with instruments chosen for this show's style and era. No mood words (mysterious, mournful, epic, playful, triumphant), no sound effects and no singing, so every clip can name the same instruments. 60-130 words."),
   voice: z.string().describe("The host's or narrator's voice as one phrase, the same voice the bible describes, reused word for word in every clip so it never changes. Write it for this show's host and style, in this order: 'a [man or woman] in [their age] with a [pitch], [timbre], [pace] voice and a [strength] [accent] accent'. Pick each part to suit the host; don't default to a deep British narrator. In a funny show the accent is strong (thick, heavy or broad, never light or slight) and the voice theatrical; in a serious one, plain and calm. 10-25 words, no name, no quotes."),
   facts: z.array(z.string()).describe("Written first, before any wording: the facts this episode teaches, one per chapter, in the order the episode tells them. Each is one plain, specific statement taken from the article (what, where, when, who, how, why, how many), with no style, slang or jokes. The first says what the subject is, where and when. Each fact builds on the ones before it, so a newcomer can follow; no fact or event appears twice."),
   story: z.string().describe("Written before the chapters: the episode's through-line in two or three sentences, as the narrator would tell it: the hook it opens with, the chain of events or causes that carries it from chapter to chapter, and how the ending rounds it off by answering the hook."),
@@ -141,7 +141,7 @@ When a chapter covers something dark (a war, a dictatorship, colonial rule, slav
 
 const PLAN_SERIOUS = `- The last chapter is a quiet, respectful close that rounds the story off: it returns to the opening, says specifically why the subject matters, and ends on a calm closing sentence.
 
-This is a SERIOUS topic. Make a sober, respectful documentary. No jokes, puns, gags, wordplay, silly costumes, disguises, fake accents, wacky props, exclamation marks or upbeat music. Chapter titles are plain and dignified. The narrator is calm and measured, usually off-screen. Show places, objects, documents, landscapes and quiet reenactments; never depict violence, suffering or death explicitly. Music, if any, is restrained.
+This is a SERIOUS topic. Make a sober, respectful documentary. No jokes, puns, gags, wordplay, silly costumes, disguises, fake accents, wacky props, exclamation marks or upbeat music. Chapter titles are plain and dignified. The narrator is calm and measured, usually off-screen. Show places, objects, documents, landscapes and quiet reenactments; never depict violence, suffering or death explicitly. The score is restrained but always there: slow, sustained instruments such as strings, piano or a low synth pad, under every line.
 
 Every chapter's line tells and explains a true fact from its section in plain, careful words, as the next part of one continuous narration.`;
 
@@ -152,7 +152,7 @@ const PLAN_RULES = `Rules:
 - Use the article's pictures (listed with [picture N], their section and caption) as references where a photo clearly shows a place, an object, an animal or an artwork in a chapter. Reuse the best photo of the subject for several chapters if it helps keep the subject consistent. Not every chapter needs one.
 - Never pick a picture of a person (a photo, painting or statue of a real human). The video model would copy that person's face, for example onto the host. Real people in the story are played by generic actors.
 - Mark host true for the chapters where the host is seen on screen: the first chapter, so viewers meet them, and at most about a third of the rest. In the other chapters the host is only heard, and the picture shows what they explain.
-- Score the episode like a TV editor: the theme plays up in the opening and the closing chapter, stays low under most lines, builds toward a reveal now and then, and drops out for dark chapters and quiet moments. The same low theme under every line gets dull: in a long episode, give a few quiet, calm or closely watched moments no music, and a couple of turning points a build. When the host performs with music on screen (a band on stage, a kitchen radio, a street musician), mark that chapter in-scene.
+- Score the episode like a TV editor: the theme plays in full in the opening and the closing chapter, plays on under the narration in most chapters (dark ones too, more restrained), and builds toward a reveal now and then: in a long episode, give a couple of turning points a build. Music under the voice is what makes it feel like TV, so leave at most one or two quiet moments with none. When the host performs with music on screen (a band on stage, a kitchen radio, a street musician), mark that chapter in-scene.
 - cut is true for the first chapter and whenever the scene changes; false when a chapter continues the same shot as the one before it. Use cuts freely: most chapters start a new scene.
 
 Reply with the plan only.`;
@@ -223,8 +223,8 @@ export const ShotSchema = z.object({
   summary: z.string().describe("One sentence summarising the clip."),
   shot: z.string().describe("The full visual description of the single 12-second shot, present tense, 3-5 sentences: who and what is on screen with the host's exact look from the bible, the setting, lighting, the one action, and exactly one named camera move. Real things only: no diagrams, maps, graphics, screens, labels or text. Do NOT include any spoken words."),
   manner: z.string().describe("How the line is said in this clip, as a few words that follow 'says', without the words and without describing the voice itself (the app adds the voice): e.g. 'to camera, deadpan' or 'quietly, with dry amusement'. When the host is heard but not seen, no camera direction: e.g. 'softly, with gentle wonder'. In a funny episode, perform it in character and a little over the top (a dramatic pause, a wink, a flex, a breathless rush), unless the chapter is dark or the topic serious. Always clear, so every word is understood."),
-  soundscape: z.string().describe("Ambience and physical sounds of the clip, one sentence."),
-  music: z.string().describe("Background music only the viewer hears, following this clip's music cue, in 1-3 sentences: the instruments, tempo, rhythm and how the volume changes over the clip. Use the same instruments as the bible's theme, so the show sounds like one show. Describe the sound, never a mood ('triumphant', 'sad'). Exactly 'N/A' when the cue is none or in-scene."),
+  soundscape: z.string().describe("Ambience, physical sounds and non-verbal human sounds of the clip, one or two sentences. No speech and no music: music heard in the scene goes in shot."),
+  music: z.string().describe("Background music only the viewer hears, following this clip's music cue, in 1-3 sentences: name the instruments (the bible's theme instruments, so the show sounds like one show), the part each plays, the tempo and rhythm, and how the volume changes over the clip. It plays from the first second to the last; under speech, one phrase such as 'beneath the voice' is enough. Never write 'the show's theme' (the video model doesn't know it), mood words ('mysterious', 'triumphant', 'sad') or 'very low', 'faint' or 'barely audible': a faint score comes out as no score. Exactly 'N/A' when the cue is none or in-scene."),
 });
 export type Shot = z.infer<typeof ShotSchema>;
 
@@ -240,7 +240,7 @@ Rules:
 - When the request gives a reference picture, it is a real photo from the article. Put that subject (animal, object, building, landscape) clearly on screen in the shot, looking exactly like the photo.
 - Explain with real things: live action, close-ups, demonstrations, reenactments or naturalistic animation of the subject itself. Never diagrams, maps, charts, arrows, labels, news tickers or chyrons, and never a TV, monitor or screen showing the subject.
 - No on-screen text, signs with words, captions, titles, logos or watermarks. No morphing. People are generic actors, never a real person's likeness.
-- Music follows the clip's music cue. Music played inside the scene (a band, a radio) goes in the shot and the soundscape, never in music. Under the spoken line, any music stays low, so every word is clear.
+- Music follows the clip's music cue and plays through the whole clip, under the spoken line too: describe it by its instruments, their parts, tempo and volume changes, never by mood or as "the theme". Music played inside the scene (a band, a radio) goes in the shot, with who plays it and what it sounds like, never in music or the soundscape.
 - Do not write the spoken line or describe the speaker's voice; the app adds both, the same in every clip. In manner, say only how the line is said in this clip, clearly and at a natural pace, so every word is understood.`;
 
 export function directorMessage(r: {
@@ -272,27 +272,35 @@ ${history}
 Chapter ${r.number} of ${r.total}: "${r.chapter.title}". ${how}
 Host: ${r.chapter.host ? "on screen in this clip." : "heard only, not seen. The subject fills the frame and the host speaks off-screen."}
 What we see: ${r.chapter.beat}
-Music: ${MUSIC_DIRECTIONS[musicCue(r.chapter, r.number, r.total, r.serious)]}
+Music: ${MUSIC_DIRECTIONS[musicCue(r.chapter, r.number, r.total, r.serious)]}${r.chapter.dark ? " This chapter is dark: slow, sustained, restrained playing, no drums." : ""}
 Line that will be spoken (show what it talks about; do not repeat its words on screen): ${r.chapter.line}
 ${pictureLines(r.clip, r.picture)}${r.nextBeat ? `\n\nNext chapter, for context only (do not show it): ${r.nextBeat}` : ""}`;
 }
 
 /**
  * The clip's music cue. Old plans have none, so pick one from the clip's place
- * in the episode; a dark chapter never gets a theme or a build.
+ * in the episode; a dark chapter never gets a theme or a build, but keeps a
+ * restrained score under the narration.
  */
 export function musicCue(chapter: Pick<Chapter, "music" | "dark">, number: number, total: number, serious?: boolean): MusicCue {
   const cue = chapter.music ?? (number === 1 || number === total ? "theme" : "under");
-  if (chapter.dark && (cue === "theme" || cue === "build")) return "none";
+  if (chapter.dark && (cue === "theme" || cue === "build")) return "under";
   if (serious && cue === "build") return "under";
   return cue;
 }
 
+/**
+ * What the director writes in music for each cue. MiniMax H3 (and so Pika H3
+ * Flex) reads music as instruments, tempo, rhythm and volume changes, and a
+ * score described as low, sparse or dipping under a line that fills the whole
+ * clip comes out as no score at all. So every cue that has music says it plays
+ * from the first second to the last, and names the bible's instruments.
+ */
 const MUSIC_DIRECTIONS: Record<MusicCue, string> = {
-  theme: "theme. The show's theme from the bible plays up, at full strength, then dips low while the line is spoken.",
-  under: "under. The show's theme kept low and sparse under the narration, a few of its instruments at a steady tempo.",
-  build: "build. The theme starts low and builds: more of its instruments join and the volume rises toward the end of the clip, staying below the voice.",
-  "in-scene": "in-scene. No score: the music is played inside the scene, so show who or what plays it in the shot and put its sound in the soundscape, quieter while the line is spoken. Music: N/A.",
+  theme: "theme. Every instrument of the bible's theme, each with its part, at the theme's tempo: it opens at full volume and plays on beneath the voice to the last second. Form: '[instrument] [its part], [instrument] [its part] and [instrument] [its part] at a [tempo] tempo open at full volume and continue beneath the voice to the end.'",
+  under: "under. Two or three of the bible's theme instruments, each with its part, at a steady tempo, playing from the first second to the last beneath the voice. Form: '[instrument] [its part] and [instrument] [its part] at a [tempo] tempo play steadily beneath the voice from start to finish.'",
+  build: "build. One or two of the bible's theme instruments start the clip; name the others that join one by one, and the rhythm and volume rise toward the end, still beneath the voice. Form: '[instrument] [its part] at a [tempo] tempo, joined by [instrument] and then [instrument], gradually increasing in volume toward the end.'",
+  "in-scene": "in-scene. No score: the music is played inside the scene, so the shot shows who or what plays it and says what it sounds like, carrying on more quietly while the line is spoken. Music: N/A.",
   none: "none. No music: the scene's own sounds carry it. Music: N/A.",
 };
 

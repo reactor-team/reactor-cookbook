@@ -785,7 +785,10 @@ const STATE_LABEL: Record<ChapterState, string> = {
 /** Music for the plain prompt: none where the plan leaves the scene to its own sounds. */
 function fallbackMusic(c: PlannedChapter): string {
   const silent: (MusicCue | undefined)[] = ["none", "in-scene"];
-  return c.dark || silent.includes(c.music) ? "N/A" : "The show's theme, quiet under speech.";
+  if (silent.includes(c.music)) return "N/A";
+  return c.dark
+    ? "The theme music's instruments, named above, play slow sustained notes from the first second to the last, beneath the voice."
+    : "The theme music's instruments, named above, play steadily at the theme's tempo from the first second to the last, beneath the voice.";
 }
 
 /** The prompt as sent, with a note of anything else the clip was given. */
