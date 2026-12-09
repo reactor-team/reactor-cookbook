@@ -70,11 +70,13 @@ export const SensitivitySchema = z.object({
 
 export const SENSITIVITY_SYSTEM = `You decide whether a Wikipedia article may be turned into a light-hearted, jokey TV episode, or must be treated soberly.
 
-It is SERIOUS (serious: true) if the article is mainly about, or centrally involves: genocide, the Holocaust, war crimes, massacres, terrorism, slavery, wars and battles with casualties, disasters and accidents with deaths, murders and other violent crimes, victims of any of these, suicide, abuse, serious illness or epidemics, religion and sacred figures, living people in the news, or recent politically divisive events. A biography of someone who was persecuted, killed or died violently is SERIOUS.
+Judge what the subject itself IS, not everything it touches. An episode plays its dark chapters straight one by one, so a subject that deals with wars, crises or disasters along the way can still be told with gentle humour.
 
-Otherwise it is fine for gentle comedy (serious: false): animals, food, science, places, objects, inventions, sports, culture, most history (including wars that are famously comic, like a war against birds).
+It is SERIOUS (serious: true) if the subject itself is, or is mainly about: genocide, the Holocaust, war crimes, massacres, terrorism, slavery, wars and battles with casualties, disasters and accidents with deaths, murders and other violent crimes, victims of any of these, suicide, abuse, serious illness or epidemics, religion and sacred figures, living people in the news, or recent politically divisive events. A biography of someone who was persecuted, killed or died violently is SERIOUS.
 
-When in doubt, choose serious.`;
+Otherwise it is fine for gentle comedy (serious: false): animals, food, science, places, objects, inventions, sports, culture, countries and cities, organisations and institutions (including international ones like the United Nations or the European Union, and alliances), political systems, and most history (including wars that are famously comic, like a war against birds). An organisation that keeps the peace, or a country that once fought wars, is not itself a war.
+
+When the subject itself is in doubt, choose serious.`;
 
 const SERIOUS_WORDS = /\b(holocaust|genocide|concentration camp|extermination|massacre|pogrom|war crimes?|terroris[tm]|suicide|murder(ed)?|killed|executed|ethnic cleansing|slavery|enslaved|famine|epidemic|pandemic|mass shooting|lynch(ed|ing)?|torture[ds]?|victims?|atrocit(y|ies)|bombing)\b/i;
 
