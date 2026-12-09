@@ -29,6 +29,10 @@ export const VIBES = {
 export type Vibe = keyof typeof VIBES;
 export const isVibe = (v: unknown): v is Vibe => typeof v === "string" && v in VIBES;
 
+/** How music is used in one clip; see ChapterSchema.music and musicCue(). */
+export const MUSIC_CUES = ["theme", "under", "build", "in-scene", "none"] as const;
+export type MusicCue = (typeof MUSIC_CUES)[number];
+
 export const ChapterSchema = z.object({
   section: z.number().int().min(0).describe("The [section N] number of the article this chapter explains; 0 for the introduction."),
   dark: z.boolean().describe("True if this chapter covers a war, a dictator or dictatorship, colonial rule, slavery, persecution, a massacre, a disaster, a disease, deaths or victims. Dark chapters are told straight: no jokes, puns or alliteration in their title or line."),
@@ -38,12 +42,13 @@ export const ChapterSchema = z.object({
   picture: z.number().int().nullable().describe("The [picture N] number from the article to use as the visual reference for this chapter, or null. Only photos that clearly show a place, an object, an animal or an artwork; never a picture of a person (a photo, painting or statue of a real human), and never diagrams, maps, charts or logos."),
   cut: z.boolean().describe("True when this chapter starts with a hard cut to a new scene; false when it continues the previous shot."),
   host: z.boolean().describe("True when the host is seen on screen in this clip; false when only their voice is heard over other footage."),
+  music: z.enum(MUSIC_CUES).optional().describe("How music is used in this clip, the way a TV editor scores a show: 'theme' plays the show's theme up, for the opening and the closing chapter; 'under' keeps it low under the narration, for most chapters; 'build' lets it rise toward a reveal, a turning point or a striking number; 'in-scene' is music we see being played in the scene (the band on stage, a street musician, a radio), with no score over it; 'none' leaves the scene to its own sounds, for dark chapters and quiet moments. Vary it through the episode; never 'theme' or 'build' on a dark chapter."),
 });
 
 export const PlanSchema = z.object({
   show: z.string().describe("The made-up name of this episode's TV show, 2-6 words, specific to the topic (funny unless the topic is serious). Never just 'WikiTV', and never a real person's name."),
   format: z.string().describe("The TV format in a few words, e.g. 'nature documentary', 'breaking news'."),
-  bible: z.string().describe("The fixed look and sound of the episode, reused in every clip: the host or narrator (name, exact appearance and wardrobe, or 'off-screen narrator'), their voice (accent, pitch, manner), the set or locations, the visual style, lighting and palette, and the theme music. 60-130 words."),
+  bible: z.string().describe("The fixed look and sound of the episode, reused in every clip: the host or narrator (name, exact appearance and wardrobe, or 'off-screen narrator'), their voice (accent, pitch, manner), the set or locations, the visual style, lighting and palette, and the theme music by its instruments and tempo (e.g. 'a driving synth-and-guitar riff at a fast tempo'), so it can be played up or down from clip to clip. 60-130 words."),
   voice: z.string().describe("The host's or narrator's voice as one phrase, the same voice the bible describes, reused word for word in every clip so it never changes. Write it for this show's host and style, in this order: 'a [man or woman] in [their age] with a [pitch], [timbre], [pace] voice and a [strength] [accent] accent'. Pick each part to suit the host; don't default to a deep British narrator. In a funny show the accent is strong (thick, heavy or broad, never light or slight) and the voice theatrical; in a serious one, plain and calm. 10-25 words, no name, no quotes."),
   facts: z.array(z.string()).describe("Written first, before any wording: the facts this episode teaches, one per chapter, in the order the episode tells them. Each is one plain, specific statement taken from the article (what, where, when, who, how, why, how many), with no style, slang or jokes. The first says what the subject is, where and when. Each fact builds on the ones before it, so a newcomer can follow; no fact or event appears twice."),
   story: z.string().describe("Written before the chapters: the episode's through-line in two or three sentences, as the narrator would tell it: the hook it opens with, the chain of events or causes that carries it from chapter to chapter, and how the ending rounds it off by answering the hook."),
@@ -145,6 +150,7 @@ const PLAN_RULES = `Rules:
 - Use the article's pictures (listed with [picture N], their section and caption) as references where a photo clearly shows a place, an object, an animal or an artwork in a chapter. Reuse the best photo of the subject for several chapters if it helps keep the subject consistent. Not every chapter needs one.
 - Never pick a picture of a person (a photo, painting or statue of a real human). The video model would copy that person's face, for example onto the host. Real people in the story are played by generic actors.
 - Mark host true for the chapters where the host is seen on screen: the first chapter, so viewers meet them, and at most about a third of the rest. In the other chapters the host is only heard, and the picture shows what they explain.
+- Score the episode like a TV editor: the theme plays up in the opening and the closing chapter, stays low under most lines, builds toward a reveal now and then, and drops out for dark chapters and quiet moments. The same low theme under every line gets dull: in a long episode, give a few quiet, calm or closely watched moments no music, and a couple of turning points a build. When the host performs with music on screen (a band on stage, a kitchen radio, a street musician), mark that chapter in-scene.
 - cut is true for the first chapter and whenever the scene changes; false when a chapter continues the same shot as the one before it. Use cuts freely: most chapters start a new scene.
 
 Reply with the plan only.`;
@@ -216,7 +222,7 @@ export const ShotSchema = z.object({
   shot: z.string().describe("The full visual description of the single 12-second shot, present tense, 3-5 sentences: who and what is on screen with the host's exact look from the bible, the setting, lighting, the one action, and exactly one named camera move. Real things only: no diagrams, maps, graphics, screens, labels or text. Do NOT include any spoken words."),
   manner: z.string().describe("How the line is said in this clip, as a few words that follow 'says', without the words and without describing the voice itself (the app adds the voice): e.g. 'to camera, deadpan' or 'quietly, with dry amusement'. When the host is heard but not seen, no camera direction: e.g. 'softly, with gentle wonder'. In a funny episode, perform it in character and a little over the top (a dramatic pause, a wink, a flex, a breathless rush), unless the chapter is dark or the topic serious. Always clear, so every word is understood."),
   soundscape: z.string().describe("Ambience and physical sounds of the clip, one sentence."),
-  music: z.string().describe("The bible's theme music, described the same way each time, quieter under speech. 'N/A' only if the bible has none."),
+  music: z.string().describe("Background music only the viewer hears, following this clip's music cue, in 1-3 sentences: the instruments, tempo, rhythm and how the volume changes over the clip. Use the same instruments as the bible's theme, so the show sounds like one show. Describe the sound, never a mood ('triumphant', 'sad'). Exactly 'N/A' when the cue is none or in-scene."),
 });
 export type Shot = z.infer<typeof ShotSchema>;
 
@@ -232,6 +238,7 @@ Rules:
 - When the request gives a reference picture, it is a real photo from the article. Put that subject (animal, object, building, landscape) clearly on screen in the shot, looking exactly like the photo.
 - Explain with real things: live action, close-ups, demonstrations, reenactments or naturalistic animation of the subject itself. Never diagrams, maps, charts, arrows, labels, news tickers or chyrons, and never a TV, monitor or screen showing the subject.
 - No on-screen text, signs with words, captions, titles, logos or watermarks. No morphing. People are generic actors, never a real person's likeness.
+- Music follows the clip's music cue. Music played inside the scene (a band, a radio) goes in the shot and the soundscape, never in music. Under the spoken line, any music stays low, so every word is clear.
 - Do not write the spoken line or describe the speaker's voice; the app adds both, the same in every clip. In manner, say only how the line is said in this clip, clearly and at a natural pace, so every word is understood.`;
 
 export function directorMessage(r: {
@@ -263,9 +270,29 @@ ${history}
 Chapter ${r.number} of ${r.total}: "${r.chapter.title}". ${how}
 Host: ${r.chapter.host ? "on screen in this clip." : "heard only, not seen. The subject fills the frame and the host speaks off-screen."}
 What we see: ${r.chapter.beat}
+Music: ${MUSIC_DIRECTIONS[musicCue(r.chapter, r.number, r.total, r.serious)]}
 Line that will be spoken (show what it talks about; do not repeat its words on screen): ${r.chapter.line}
 ${pictureLines(r.clip, r.picture)}${r.nextBeat ? `\n\nNext chapter, for context only (do not show it): ${r.nextBeat}` : ""}`;
 }
+
+/**
+ * The clip's music cue. Old plans have none, so pick one from the clip's place
+ * in the episode; a dark chapter never gets a theme or a build.
+ */
+export function musicCue(chapter: Pick<Chapter, "music" | "dark">, number: number, total: number, serious?: boolean): MusicCue {
+  const cue = chapter.music ?? (number === 1 || number === total ? "theme" : "under");
+  if (chapter.dark && (cue === "theme" || cue === "build")) return "none";
+  if (serious && cue === "build") return "under";
+  return cue;
+}
+
+const MUSIC_DIRECTIONS: Record<MusicCue, string> = {
+  theme: "theme. The show's theme from the bible plays up, at full strength, then dips low while the line is spoken.",
+  under: "under. The show's theme kept low and sparse under the narration, a few of its instruments at a steady tempo.",
+  build: "build. The theme starts low and builds: more of its instruments join and the volume rises toward the end of the clip, staying below the voice.",
+  "in-scene": "in-scene. No score: the music is played inside the scene, so show who or what plays it in the shot and put its sound in the soundscape, quieter while the line is spoken. Music: N/A.",
+  none: "none. No music: the scene's own sounds carry it. Music: N/A.",
+};
 
 function pictureLines(clip: ClipFormat, picture?: string): string {
   const host = clip.kind === "ref2va" && clip.host;

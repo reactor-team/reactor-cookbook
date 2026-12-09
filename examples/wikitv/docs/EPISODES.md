@@ -73,6 +73,7 @@ Each chapter (`ChapterSchema`):
 | `picture` | An article picture to use, or `null`. Never a picture of a person. |
 | `host` | `true` if the host is on screen in this chapter (the first, and about a third of the rest); `false` if we only hear them over the subject. |
 | `cut` | `true` starts a new scene; `false` continues the previous one. |
+| `music` | How music is used in the clip: `theme` (played up, for the opening and the close), `under` (low under the voice), `build` (rising toward a reveal), `in-scene` (music played on screen, like a band, with no score), or `none` (the scene's own sounds). `musicCue()` never lets a dark chapter have a theme or a build, and picks one for plans made before the field existed. |
 
 The episode's length follows the article. `episodeLength()` in
 `src/worker/article.ts` allows about three chapters per four sections with real
@@ -129,7 +130,7 @@ It fills in fields:
 | `shot` | Who and what is on screen, where, the light, one action, one camera move. No spoken words. |
 | `manner` | How the line is said in this clip, without the voice: "to camera, deadpan". |
 | `soundscape` | Background sound and noises. |
-| `music` | The bible's music, described the same way every time. |
+| `music` | Background music for the clip's music cue, the way MiniMax H3 expects it: the instruments, tempo, rhythm and how the volume changes, no mood words, and `N/A` for no music. Music played on screen goes in the shot and the soundscape instead. |
 
 `assemblePrompt()` in `src/shared/show.ts` turns these fields into Pika H3
 Flex's prompt format and adds the planner's `line` and `voice` itself. Two reasons:

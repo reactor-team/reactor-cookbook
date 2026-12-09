@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PikaH3FlexMainVideoView, usePikaH3Flex, usePikaH3FlexMessage, usePikaH3FlexTrack } from "@reactor-models/pika-h3-flex";
-import { VIBES, spokenLine, type ClipFormat, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
+import { VIBES, spokenLine, type ClipFormat, type MusicCue, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
 import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy, ReactorBadge } from "./PoweredBy";
 import { crtOff, crtOn, flip, highlightSection } from "./transitions";
@@ -767,11 +767,17 @@ const STATE_LABEL: Record<ChapterState, string> = {
   failed: "😵 lost reel",
 };
 
+/** Music for the plain prompt: none where the plan leaves the scene to its own sounds. */
+function fallbackMusic(c: PlannedChapter): string {
+  const silent: (MusicCue | undefined)[] = ["none", "in-scene"];
+  return c.dark || silent.includes(c.music) ? "N/A" : "The show's theme, quiet under speech.";
+}
+
 /** A plain prompt for when the director is unavailable. */
 function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat): string {
   const line = spokenLine({ line: c.line, voice: p.voice ?? "", onScreen: c.host, subject: format.kind === "ref2va" && Boolean(format.host) && c.host });
   if (format.kind === "t2va") {
-    return `integrated_multimodal_description:\n[Shot 1] ${c.beat} ${p.bible} ${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\nThe show's light theme, quiet under speech.`;
+    return `integrated_multimodal_description:\n[Shot 1] ${c.beat} ${p.bible} ${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
   }
   const article = format.pictures > (format.host ? 1 : 0) ? (format.host ? 2 : 1) : 0;
   const subjects = [
@@ -781,5 +787,5 @@ function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat): string 
   ]
     .filter(Boolean)
     .join("\n");
-  return `subject_definitions:\n${subjects}\n\nsummary:\n${format.tail ? "[video continuation]" : "[reference generation]"} ${c.title}.\n\nretention_analysis:\n${format.host ? "<Subject 1>: fully_preserved - the same host as in every other clip.\n" : ""}${article ? `<Subject ${article}>: fully_preserved - retain the defined appearance.\n` : ""}${format.tail ? `<Video ${format.tail}>: continue its final moment.` : ""}\n\ndetailed_description:\n[Shot 1] ${c.beat} ${p.bible} ${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\nThe show's light theme, quiet under speech.`;
+  return `subject_definitions:\n${subjects}\n\nsummary:\n${format.tail ? "[video continuation]" : "[reference generation]"} ${c.title}.\n\nretention_analysis:\n${format.host ? "<Subject 1>: fully_preserved - the same host as in every other clip.\n" : ""}${article ? `<Subject ${article}>: fully_preserved - retain the defined appearance.\n` : ""}${format.tail ? `<Video ${format.tail}>: continue its final moment.` : ""}\n\ndetailed_description:\n[Shot 1] ${c.beat} ${p.bible} ${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
 }
