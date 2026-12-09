@@ -19,5 +19,5 @@
 
 ## Pages
 
-- /wiki/<Article>: any Wikipedia article, same path as on Wikipedia. Add ?watch=1 to start the episode, ?vibe=documentary|news|infomercial|kids|trailer|history to pick a style, ?lang=fr for other languages.
+- /wiki/<Article>: any Wikipedia article, same path as on Wikipedia. Add ?watch=1 to start the episode, ?vibe=documentary|news|infomercial|kids|trailer|history|rapper|bodybuilder|glamrock|cooking|sports|noir|telenovela|bedtime to pick a style, ?lang=fr for other languages.
 - /tonight: a few hand-picked episodes.

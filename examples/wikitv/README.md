@@ -39,7 +39,9 @@ and the later chapters are filmed while the earlier ones play.
   one. So opening a post also saves the video to the device, once, to attach.
   Nothing is uploaded.
 - **Show styles.** Nature documentary, breaking news, 3am infomercial, kids' TV,
-  movie trailer or history reenactment. Serious topics (wars, disasters, victims,
+  movie trailer, history reenactment, West Coast rap, Austrian bodybuilder, 80s
+  glam rock, cooking show, sports commentary, film noir, telenovela or bedtime
+  story. Serious topics (wars, disasters, victims,
   illness) always get a respectful documentary, whatever style you pick.
 - **Remix.** A small button in the bar helps visitors make their own copy.
 
