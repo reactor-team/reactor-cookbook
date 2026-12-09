@@ -21,13 +21,33 @@ export const WORKERS_AI_FALLBACK = "@cf/openai/gpt-oss-20b";
 
 type Vars = Env & { AI_GATEWAY_ID?: string };
 
+/**
+ * For a "<provider>/<model>" id, workers-ai-provider calls env.AI.run() with
+ * returnRawResponse and reads the HTTP response it gets back. Sometimes the
+ * binding returns the parsed answer instead (a plain chat.completion object),
+ * and the provider fails on it ("Cannot read properties of undefined (reading
+ * 'get')"), throwing away a good answer. Give it back as a response.
+ */
+function rawResponses(ai: Ai): Ai {
+  return new Proxy(ai, {
+    get(target, prop, receiver) {
+      if (prop !== "run") return Reflect.get(target, prop, receiver);
+      return async (...args: unknown[]) => {
+        const out: unknown = await (target.run as (...a: unknown[]) => Promise<unknown>)(...args);
+        const wantsRaw = (args[2] as { returnRawResponse?: boolean } | undefined)?.returnRawResponse;
+        return wantsRaw && !(out instanceof Response) ? Response.json(out) : out;
+      };
+    },
+  });
+}
+
 export function llm(env: Env, model: string): LanguageModel {
   const vars = env as Vars;
   // Some Workers AI models (gpt-oss) reason before they answer. Keep that short,
   // so answers come quickly and the reasoning doesn't use up the output limit.
   if (model.startsWith("@cf/")) return createWorkersAI({ binding: env.AI })(model as `@cf/${string}`, { reasoning_effort: "low" });
   return createWorkersAI({
-    binding: env.AI,
+    binding: rawResponses(env.AI),
     // Cloudflare returns Gemini's answers in OpenAI's format, so both plugins are needed.
     providers: [google, openai],
     ...(vars.AI_GATEWAY_ID ? { gateway: { id: vars.AI_GATEWAY_ID } } : {}),
