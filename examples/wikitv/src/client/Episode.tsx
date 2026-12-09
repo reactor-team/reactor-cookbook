@@ -568,6 +568,13 @@ export function Episode(props: {
     const slot = slotRef.current?.getBoundingClientRect();
     if (!slot) return;
     Object.assign(tv.style, { left: `${slot.left}px`, top: `${slot.top}px`, bottom: "", width: `${slot.width}px` });
+    // The guide stands beside the set, top to top and no taller, so the two read as a pair.
+    const stage = slotRef.current?.parentElement;
+    const theater = stage?.parentElement;
+    if (stage && theater) {
+      theater.style.setProperty("--wtv-tv-top", `${Math.max(0, slot.top - stage.getBoundingClientRect().top)}px`);
+      theater.style.setProperty("--wtv-tv-h", `${tv.offsetHeight}px`);
+    }
   }, []);
 
   useLayoutEffect(() => {

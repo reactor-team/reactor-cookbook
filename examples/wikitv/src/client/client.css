@@ -31,6 +31,8 @@
   --wtv-red-key-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.18), 0 1px 0 rgba(0,0,0,.35), 0 2px 4px rgba(0,0,0,.3);
   --wtv-red-key-shadow-pressed: inset 0 2px 3px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.06);
   /* White text over the picture: a dark outline, then a soft shadow. */
+  /* Text printed on a dark surface: a dark edge above where the ink sits, a faint lit edge below. */
+  --wtv-print: 0 -1px 0 rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.06);
   --wtv-outline: -1px -1px 0 rgba(0,0,0,.85), 1px -1px 0 rgba(0,0,0,.85), -1px 1px 0 rgba(0,0,0,.85), 1px 1px 0 rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.9), 0 2px 10px rgba(0,0,0,.55);
 }
 
@@ -86,7 +88,7 @@
 /* Text on the panel is printed on it, not set in a box: it takes the panel's
    light, a dark edge above where the ink sits in the brushed metal, and a
    faint lit edge below. The same rule holds for all text on a surface. */
-.wtv-bar-status, .wtv-bar-onair, .wtv-bar-tag { max-width: 100%; text-shadow: 0 -1px 0 rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.06); }
+.wtv-bar-status, .wtv-bar-onair, .wtv-bar-tag { max-width: 100%; text-shadow: var(--wtv-print); }
 .wtv-bar-status { color: var(--wtv-marker); }
 .wtv-bar-onair b { color: var(--wtv-accent); font-weight: 400; }
 .wtv-bar-show { color: #fff; }
@@ -129,59 +131,66 @@
 .wtv-stage { display: flex; align-items: center; justify-content: center; min-width: 0; min-height: 0; }
 .wtv-tv-slot { width: min(100%, calc((100vh - var(--wtv-bar-h) - 48px - 90px) * 16 / 9)); width: min(100%, calc((100dvh - var(--wtv-bar-h) - 48px - 90px) * 16 / 9)); aspect-ratio: 16 / 9; margin-bottom: 60px; }
 
-/* The guide is a printed TV-listings card lying beside the set: warm paper
-   with a faint grain, ink type, and the chapter on air marked with a highlighter. */
+/* The guide is a panel of the same molded plastic as the TV, standing beside
+   it top to top: the running order printed on it, grooves between the rows,
+   and the chapter on air lit from behind in the TV's red. */
 .wtv-guide {
-  align-self: start; max-height: 100%; overflow: auto; display: flex; flex-direction: column; gap: 14px; box-sizing: border-box;
-  padding: 18px 18px 14px; border-radius: 4px; color: #2b2723;
+  align-self: start; margin-top: var(--wtv-tv-top, 0px); max-height: min(100%, var(--wtv-tv-h, 100%)); overflow: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: 14px; box-sizing: border-box; padding: 18px 16px 14px 18px; border-radius: 22px; color: var(--wtv-paper);
+  scrollbar-width: thin; scrollbar-color: #4a443d transparent;
   background:
-    radial-gradient(120% 80% at 30% 0%, rgba(255,255,255,.35), rgba(255,255,255,0) 60%),
-    repeating-linear-gradient(0deg, rgba(120,100,70,.025) 0 1px, transparent 1px 3px),
-    linear-gradient(#f6f1e5, #ece5d5);
-  box-shadow: inset 0 0 0 1px rgba(255,255,255,.5), inset 0 -30px 40px -30px rgba(120,95,60,.18), 0 2px 3px rgba(0,0,0,.45), 0 22px 40px -14px rgba(0,0,0,.75);
+    linear-gradient(180deg, rgba(255,255,255,.07), rgba(255,255,255,0) 18%, rgba(0,0,0,0) 75%, rgba(0,0,0,.2)),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.014) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #423c35, #221e1b 55%, #2b2622);
+  box-shadow:
+    0 2px 0 #000, 0 14px 24px -12px rgba(0,0,0,.7), 0 44px 80px -26px rgba(0,0,0,.85),
+    inset 0 1px 0 rgba(255,255,255,.18), inset 0 -2px 0 rgba(0,0,0,.45),
+    inset 1px 0 0 rgba(255,255,255,.05), inset -1px 0 0 rgba(0,0,0,.3);
+  text-shadow: var(--wtv-print);
 }
-.wtv-guide-head { border-bottom: 3px double rgba(43,39,35,.45); padding-bottom: 12px; }
+/* A groove pressed into the plastic: a dark line, then a lit edge below it. */
+.wtv-guide-head, .wtv-chapter { border-bottom: 1px solid rgba(0,0,0,.55); box-shadow: 0 1px 0 rgba(255,255,255,.055); }
+.wtv-guide-head { padding-bottom: 12px; }
 .wtv-kicker { font: 18px var(--wtv-tv); letter-spacing: .14em; text-transform: uppercase; color: var(--wtv-accent); }
 .wtv-theater h2, .wtv-guide-head h2 { font: 600 26px/1.15 var(--wtv-serif); color: #fff; margin: 2px 0 4px; padding: 0; border: 0; }
-.wtv-guide .wtv-guide-head h2 { color: #1d1a17; }
-.wtv-guide-meta { display: block; overflow: hidden; font: 17px var(--wtv-tv); color: #6b6257; text-transform: uppercase; letter-spacing: .04em; }
+.wtv-guide-meta { display: block; overflow: hidden; font: 17px var(--wtv-tv); color: #b8ab96; text-transform: uppercase; letter-spacing: .04em; }
 /* Items separated by "·", but a separator that would start a line is pushed into the clipped margin. */
 .wtv-meta-list { display: flex; flex-wrap: wrap; margin-left: -1.2em; }
 .wtv-meta-list > span::before { content: "·"; display: inline-block; width: 1.2em; text-align: center; }
 .wtv-nowrap { white-space: nowrap; }
-.wtv-guide-empty { color: #6b6257; }
-ol.wtv-chapters { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
-.wtv-chapter { margin: 0; border-radius: 2px; border-bottom: 1px dotted rgba(43,39,35,.25); transition: background .3s, opacity .3s; }
-.wtv-ch-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 8px 8px; cursor: pointer; list-style: none; }
+.wtv-guide-empty { color: #a59c8d; margin: 0; }
+ol.wtv-chapters { list-style: none; margin: -6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+.wtv-chapter { margin: 0; transition: opacity .3s; }
+.wtv-chapter:last-child { border-bottom: 0; box-shadow: none; }
+.wtv-ch-row { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 8px 8px 8px 6px; margin: 2px -6px; border-radius: 10px; cursor: pointer; list-style: none; transition: background .3s; }
 .wtv-ch-row::-webkit-details-marker { display: none; }
-.wtv-ch-row:focus-visible { outline: 2px solid var(--wtv-accent); outline-offset: -2px; }
-/* The clip's prompt, typed on the guide's paper: no box behind it. */
-.wtv-ch-prompt { padding: 0 8px 10px 44px; }
-.wtv-ch-prompt-label { display: block; font: 13px var(--wtv-tv); text-transform: uppercase; color: #7a7064; margin-bottom: 4px; }
-.wtv-ch-prompt pre { font: 11px/1.5 ui-monospace, Menlo, monospace; color: #3a342e; margin: 0; padding: 2px 0 2px 10px; border-left: 2px solid var(--wtv-accent); max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.wtv-ch-row:hover { background: rgba(255,255,255,.035); }
+.wtv-ch-row:focus-visible { outline: 2px solid var(--wtv-marker); outline-offset: -2px; }
+.wtv-ch-num { font: 24px/1 var(--wtv-tv); color: #7a7064; }
+.wtv-ch-body { display: flex; flex-direction: column; min-width: 0; }
+.wtv-ch-body strong { font: 600 15px/1.25 var(--wtv-serif); color: #f3ecdf; }
+.wtv-ch-body span { font-size: 12px; color: #a59c8d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wtv-ch-state { font: 16px var(--wtv-tv); text-transform: uppercase; color: #8f877b; white-space: nowrap; }
+/* The clip's prompt, printed on the panel: no box behind it. */
+.wtv-ch-prompt { padding: 0 2px 12px 36px; }
+.wtv-ch-prompt-label { display: block; font: 15px var(--wtv-tv); letter-spacing: .04em; text-transform: uppercase; color: #8f877b; margin-bottom: 4px; }
+.wtv-ch-prompt pre { font: 11px/1.5 ui-monospace, Menlo, monospace; color: #cfc6b6; text-shadow: none; background: none; border: 0; border-left: 2px solid var(--wtv-accent); border-radius: 0; margin: 0; padding: 2px 0 2px 10px; max-height: 320px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 /* An opened chapter reads at full strength, even once aired. */
 .wtv-chapter:has(.wtv-ch-details[open]) { opacity: 1; }
 .wtv-chapter.wtv-failed .wtv-ch-prompt { text-decoration: none; }
-.wtv-chapter:last-child { border-bottom: 0; }
-.wtv-ch-num { font: 24px var(--wtv-tv); color: #a0958a; }
-.wtv-ch-body { display: flex; flex-direction: column; min-width: 0; }
-.wtv-ch-body strong { font: 600 15px/1.25 var(--wtv-serif); color: #1d1a17; }
-.wtv-ch-body span { font-size: 12px; color: #6b6257; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wtv-ch-state { font: 16px var(--wtv-tv); text-transform: uppercase; color: #7a7064; white-space: nowrap; }
-/* On air: a stroke of yellow highlighter, a little uneven at the ends. */
-.wtv-chapter.wtv-onair {
-  background: linear-gradient(100deg, rgba(255,224,102,0) 0, rgba(255,214,74,.78) 1.5%, rgba(255,224,102,.68) 60%, rgba(255,214,74,.78) 98.5%, rgba(255,224,102,0) 100%);
-}
-.wtv-chapter.wtv-onair .wtv-ch-num, .wtv-chapter.wtv-onair .wtv-ch-state { color: #c0361c; }
-.wtv-chapter.wtv-ready .wtv-ch-state { color: var(--wtv-good); }
-.wtv-chapter.wtv-writing .wtv-ch-state, .wtv-chapter.wtv-building .wtv-ch-state { color: #a06d00; }
-.wtv-chapter.wtv-aired { opacity: .5; }
-.wtv-chapter.wtv-failed { opacity: .4; text-decoration: line-through; }
-/* The host's and set's description: there for the curious, closed unless opened. */
-.wtv-bible summary { cursor: pointer; color: #7a7064; font-size: 12px; }
-.wtv-bible p { font-size: 12.5px; color: #4a443d; border-left: 2px solid var(--wtv-accent); padding: 4px 0 4px 10px; margin: 8px 0 0; }
-.wtv-log summary { cursor: pointer; color: #7a7064; font-size: 12px; }
-.wtv-log pre { font: 11px/1.45 ui-monospace, Menlo, monospace; color: #4a443d; background: rgba(43,39,35,.06); border: 0; padding: 8px; border-radius: 4px; max-height: 200px; overflow: auto; white-space: pre-wrap; }
+/* On air: the row is lit red from behind, as the TV's power light is, and its number glows. */
+.wtv-chapter.wtv-onair .wtv-ch-row { background: linear-gradient(90deg, rgba(232,71,44,.22), rgba(232,71,44,.06) 70%, rgba(232,71,44,0)); box-shadow: inset 2px 0 0 var(--wtv-accent); }
+.wtv-chapter.wtv-onair .wtv-ch-num, .wtv-chapter.wtv-onair .wtv-ch-state { color: #ff6a4d; text-shadow: 0 0 8px rgba(232,71,44,.55); }
+.wtv-chapter.wtv-onair .wtv-ch-body strong { color: #fff; }
+.wtv-chapter.wtv-ready .wtv-ch-state { color: #7ddc9a; }
+.wtv-chapter.wtv-writing .wtv-ch-state, .wtv-chapter.wtv-building .wtv-ch-state { color: var(--wtv-marker); }
+.wtv-chapter.wtv-aired { opacity: .45; }
+.wtv-chapter.wtv-failed { opacity: .35; text-decoration: line-through; }
+/* The host's and set's description, and the control room log: there for the curious, closed unless opened. */
+.wtv-bible summary, .wtv-log summary { cursor: pointer; color: #8f877b; font-size: 12px; width: fit-content; }
+.wtv-bible summary:hover, .wtv-log summary:hover { color: #e9e2d4; }
+.wtv-bible p { font-size: 12.5px; color: #cfc6b6; border-left: 2px solid var(--wtv-accent); padding: 4px 0 4px 10px; margin: 8px 0 0; }
+.wtv-log pre { font: 11px/1.45 ui-monospace, Menlo, monospace; color: #a59c8d; text-shadow: none; background: none; border: 0; border-left: 2px solid #4a443d; margin: 8px 0 0; padding: 2px 0 2px 10px; border-radius: 0; max-height: 200px; overflow: auto; white-space: pre-wrap; }
 
 /* ---- the TV ---- */
 /* The TV is exactly as wide as its slot: the bezel is inside that width (border-box), so it never spills into the guide or off screen. */
@@ -369,6 +378,8 @@ ul.wtv-steps li { margin: 0; }
   .wtv-theater { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); padding: 14px; gap: 14px; }
   .wtv-tv-slot { width: 100%; margin-bottom: 60px; }
   .wtv-bar-tag, .wtv-bar-ch { display: none; }
+  /* Below the TV, the guide fills the rest of the screen. */
+  .wtv-guide { margin-top: 0; max-height: 100%; }
 }
 
 /* ---- phones ---- */
@@ -413,10 +424,10 @@ ul.wtv-steps li { margin: 0; }
   .wtv-end-card p, .wtv-end-kicker { display: none; }
   .wtv-end-title { font-size: 20px; margin: 0 0 10px; }
 
-  .wtv-guide { gap: 10px; padding: 14px 14px 12px; -webkit-overflow-scrolling: touch; }
+  .wtv-guide { gap: 10px; padding: 14px 12px 12px 14px; border-radius: 16px; -webkit-overflow-scrolling: touch; }
   .wtv-guide-head { padding-bottom: 8px; }
   .wtv-theater h2, .wtv-guide-head h2 { font-size: 21px; }
-  .wtv-ch-row { padding: 8px 6px; }
+  .wtv-ch-row { padding: 8px 6px; margin: 2px -4px; }
   .wtv-ch-prompt { padding-left: 6px; }
   .wtv-bible { display: none; }
 
@@ -547,13 +558,7 @@ a.wtv-powered:hover { color: #fff; text-decoration: none; }
 .wtv-tv-badge:hover { color: #000; filter: brightness(1.06); }
 .wtv-tv-badge .wtv-r-word { width: 74px; height: 11px; filter: drop-shadow(0 1px 0 rgba(255,255,255,.45)); }
 
-.wtv-guide-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px; color: #6b6257; border-top: 1px solid rgba(43,39,35,.2); padding-top: 12px; }
-.wtv-guide-credit a.wtv-powered, .wtv-guide-credit a.wtv-powered:visited { color: #2b2723; }
-.wtv-guide-credit a.wtv-powered:hover { color: #000; }
-/* The Reactor symbol is drawn for dark backgrounds; print it in ink on the card. */
-.wtv-guide-credit .wtv-r-symbol { filter: brightness(.3) sepia(.3); }
-.wtv-guide .wtv-fork, .wtv-guide a.wtv-fork { color: #c0361c; }
-.wtv-guide .wtv-straight { color: #a06d00; }
+.wtv-guide-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12px; color: #8f877b; border-top: 1px solid rgba(0,0,0,.55); box-shadow: inset 0 1px 0 rgba(255,255,255,.055); padding-top: 12px; }
 .wtv-fork, a.wtv-fork, a.wtv-fork:visited { color: var(--wtv-marker); font: 600 12px/1.2 var(--wtv-sans); text-decoration: none; white-space: nowrap; }
 .wtv-fork:hover { text-decoration: underline; text-underline-offset: 2px; }
 .wtv-end-credit, .wtv-intro-credit { display: flex; align-items: center; justify-content: center; gap: 14px; margin-top: 14px; flex-wrap: wrap; }
