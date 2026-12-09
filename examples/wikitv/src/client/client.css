@@ -30,6 +30,8 @@
   --wtv-red-key-pressed: linear-gradient(#c3381e, #df4628);
   --wtv-red-key-shadow: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.18), 0 1px 0 rgba(0,0,0,.35), 0 2px 4px rgba(0,0,0,.3);
   --wtv-red-key-shadow-pressed: inset 0 2px 3px rgba(0,0,0,.35), 0 1px 0 rgba(255,255,255,.06);
+  /* White text over the picture: a dark outline, then a soft shadow. */
+  --wtv-outline: -1px -1px 0 rgba(0,0,0,.85), 1px -1px 0 rgba(0,0,0,.85), -1px 1px 0 rgba(0,0,0,.85), 1px 1px 0 rgba(0,0,0,.85), 0 0 3px rgba(0,0,0,.9), 0 2px 10px rgba(0,0,0,.55);
 }
 
 /* ---- the page itself ---- */
@@ -81,14 +83,10 @@
 .wtv-bar-middle { flex: 1; min-width: 0; display: flex; justify-content: center; }
 .wtv-bar-tag { font: italic 14px var(--wtv-serif); color: #b8ab96; }
 .wtv-bar-status, .wtv-bar-onair { font: 20px var(--wtv-tv); letter-spacing: .04em; display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; animation: wtv-rise .35s ease both; }
-/* The display window: dark glass sunk into the panel, its characters glowing. */
-.wtv-bar-status, .wtv-bar-onair {
-  box-sizing: border-box; height: 32px; padding: 0 12px; border-radius: 6px; max-width: 100%;
-  background: linear-gradient(#0a0908, #14110f); text-shadow: 0 0 6px rgba(255,224,102,.35);
-  box-shadow: inset 0 2px 5px rgba(0,0,0,.85), inset 0 0 0 1px rgba(0,0,0,.7), 0 1px 0 rgba(255,255,255,.07);
-}
-.wtv-bar-onair { text-shadow: 0 0 6px rgba(255,255,255,.25); }
-.wtv-bar-onair b { text-shadow: 0 0 6px rgba(232,71,44,.6); }
+/* Text on the panel is printed on it, not set in a box: it takes the panel's
+   light, a dark edge above where the ink sits in the brushed metal, and a
+   faint lit edge below. The same rule holds for all text on a surface. */
+.wtv-bar-status, .wtv-bar-onair, .wtv-bar-tag { max-width: 100%; text-shadow: 0 -1px 0 rgba(0,0,0,.75), 0 1px 0 rgba(255,255,255,.06); }
 .wtv-bar-status { color: var(--wtv-marker); }
 .wtv-bar-onair b { color: var(--wtv-accent); font-weight: 400; }
 .wtv-bar-show { color: #fff; }
@@ -222,14 +220,17 @@ ol.wtv-chapters { list-style: none; margin: 0; padding: 0; display: flex; flex-d
 .wtv-lt-title { background: rgba(255,250,240,.95); color: var(--wtv-ink); padding: 2px 12px 4px; font: 600 23px var(--wtv-serif); }
 .wtv-captions {
   align-self: center; max-width: min(100%, 760px); text-align: center; margin: 0; color: #fff;
-  font: 500 16px/1.35 var(--wtv-sans); background: rgba(0,0,0,.72); padding: 6px 12px; border-radius: 6px; animation: wtv-rise .6s ease both;
+  font: 600 16px/1.35 var(--wtv-sans); padding: 0 8px; animation: wtv-rise .6s ease both;
+  /* Subtitles sit on the picture itself, as broadcast ones do: a dark outline
+     and a soft shadow keep them legible on the brightest frame. */
+  text-shadow: var(--wtv-outline);
 }
-.wtv-osd-wait { right: 14px; bottom: 62px; font-size: 19px; background: rgba(0,0,0,.6); padding: 2px 10px; border-radius: 4px; }
+.wtv-osd-wait { right: 14px; bottom: 62px; font-size: 19px; text-shadow: var(--wtv-outline); }
 .wtv-tv.wtv-mode-pip .wtv-osd-show, .wtv-tv.wtv-mode-pip .wtv-osd-bug { display: none; }
 .wtv-tv.wtv-mode-pip .wtv-bottom { left: 8px; right: 8px; bottom: 6px; gap: 6px; }
 .wtv-tv.wtv-mode-pip .wtv-lt-title { font-size: 15px; }
 .wtv-tv.wtv-mode-pip .wtv-lt-kicker { font-size: 14px; }
-.wtv-tv.wtv-mode-pip .wtv-captions { font-size: 12px; padding: 3px 8px; }
+.wtv-tv.wtv-mode-pip .wtv-captions { font-size: 12px; padding: 0 6px; }
 
 .wtv-overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: #101211; }
 .wtv-overlay.wtv-ended { background: radial-gradient(circle at 50% 40%, #2b2620, #0e0d0c); }
@@ -377,7 +378,7 @@ ul.wtv-steps li { margin: 0; }
   .wtv-bottom { left: 8px; right: 8px; bottom: 6px; gap: 6px; }
   .wtv-lt-kicker { font-size: 14px; padding: 0 6px; }
   .wtv-lt-title { font-size: 15px; padding: 1px 8px 2px; }
-  .wtv-captions { font-size: 12.5px; padding: 3px 8px; }
+  .wtv-captions { font-size: 12.5px; padding: 0 6px; }
   .wtv-osd-wait { font-size: 15px; bottom: 44px; right: 8px; }
   .wtv-unmute { top: 8px; right: 8px; }
   .wtv-tuning { padding: 8px; }
@@ -470,7 +471,7 @@ ol.wtv-intro-steps li::marker { font: 17px var(--wtv-tv); color: var(--wtv-accen
 }
 .wtv-demo-screen { position: relative; width: 100%; height: 100%; border-radius: 7px; overflow: hidden; background: #0c0e0d; }
 .wtv-demo-scene { position: absolute; inset: 0; background: radial-gradient(circle at 30% 40%, #e8a65a 0 18%, transparent 19%), linear-gradient(180deg, #2a5d7a, #0f2b3a 70%, #3b2a1a); animation: wtv-demo-scene 5.5s ease infinite; }
-.wtv-demo-cc { position: absolute; left: 6px; right: 6px; bottom: 5px; font: 8.5px/1.2 var(--wtv-sans); color: #fff; background: rgba(0,0,0,.65); border-radius: 3px; padding: 2px 4px; text-align: center; animation: wtv-demo-scene 5.5s ease infinite; }
+.wtv-demo-cc { position: absolute; left: 6px; right: 6px; bottom: 5px; font: 600 8.5px/1.2 var(--wtv-sans); color: #fff; text-shadow: 0 0 1px #000, 0 1px 2px rgba(0,0,0,.9); text-align: center; animation: wtv-demo-scene 5.5s ease infinite; }
 
 @keyframes wtv-fade-in { from { opacity: 0; } }
 @keyframes wtv-card-in { from { opacity: 0; transform: translateY(-10px) scale(.97); } }
