@@ -49,6 +49,7 @@ export function App({ page }: { page: PageData }) {
   const [vibe, setVibe] = useState<Vibe>(page.vibe);
   const [episode, setEpisode] = useState<{ key: number; jwt: () => Promise<string> } | null>(null);
   const [onAir, setOnAir] = useState<OnAir>(null);
+  const [ended, setEnded] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [line, setLine] = useState(0);
   const screen = useRef<HTMLDivElement | null>(null);
@@ -137,6 +138,7 @@ export function App({ page }: { page: PageData }) {
     setToast(null);
     setLine(0);
     setOnAir(null);
+    setEnded(false);
     setEpisode({ key: Date.now(), jwt: tokenSource() });
     setStage("reading");
     readingSince.current = performance.now();
@@ -177,6 +179,7 @@ export function App({ page }: { page: PageData }) {
     else unfreezePage();
     setEpisode(null);
     setOnAir(null);
+    setEnded(false);
     setStage("idle");
     setTimeout(() => document.querySelectorAll(".wtv-airing").forEach((el) => el.classList.remove("wtv-airing", "wtv-airing-head")), 6000);
   }
@@ -209,7 +212,9 @@ export function App({ page }: { page: PageData }) {
         <PoweredBy placement="bar" />
 
         <div className="wtv-bar-middle">
-          {live && onAir ? (
+          {live && ended ? (
+            <div className="wtv-bar-status">📺 That&apos;s all, folks</div>
+          ) : live && onAir ? (
             <div className="wtv-bar-onair">
               <span className="wtv-rec" /> <b className="wtv-long">LIVE</b>
               <span className="wtv-bar-show">{onAir.show}</span>
@@ -307,6 +312,7 @@ export function App({ page }: { page: PageData }) {
             onReady={() => void onReady()}
             onFail={(m) => void onFail(m)}
             onAir={setOnAir}
+            onEnded={() => setEnded(true)}
             onMode={onMode}
             onClose={(y) => void onClose(y)}
             screenRef={(el) => (screen.current = el)}

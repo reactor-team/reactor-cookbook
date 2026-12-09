@@ -233,7 +233,18 @@ ol.wtv-chapters { list-style: none; margin: 0; padding: 0; display: flex; flex-d
 .wtv-tv.wtv-mode-pip .wtv-captions { font-size: 12px; padding: 0 6px; }
 
 .wtv-overlay { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: #101211; }
-.wtv-overlay.wtv-ended { background: radial-gradient(circle at 50% 40%, #2b2620, #0e0d0c); }
+/* Signing off mirrors tuning in: the picture gives way to a flash of snow,
+   the snow settles to a faint hiss, and the card comes up over it line by line. */
+.wtv-overlay.wtv-ended { animation: wtv-signal-lost .55s ease-out both; }
+.wtv-ended .wtv-static { animation: wtv-snow-settle 1.8s ease-out both; }
+.wtv-ended .wtv-end-card > * { animation: wtv-rise .5s ease both; }
+.wtv-ended .wtv-end-card > :nth-child(1) { animation-delay: .6s; }
+.wtv-ended .wtv-end-card > :nth-child(2) { animation-delay: .75s; }
+.wtv-ended .wtv-end-card > :nth-child(3) { animation-delay: .9s; }
+.wtv-ended .wtv-end-card > :nth-child(4) { animation-delay: 1.05s; }
+.wtv-ended .wtv-end-card > :nth-child(5) { animation-delay: 1.2s; }
+@keyframes wtv-signal-lost { 0% { opacity: 0; filter: brightness(2.6); } 35% { opacity: 1; filter: brightness(1.8); } 100% { opacity: 1; filter: none; } }
+@keyframes wtv-snow-settle { 0% { opacity: .6; } 100% { opacity: .16; } }
 .wtv-tuning { position: relative; text-align: center; color: #f3ecdf; font-family: var(--wtv-tv); padding: 16px; }
 .wtv-tuning-title { font-size: 21px; letter-spacing: .2em; color: #b9b0a0; text-transform: uppercase; }
 .wtv-tuning-article { font: 600 clamp(24px, 3.6vw, 44px)/1.1 var(--wtv-serif); margin: 6px 0 14px; color: #fff; }

@@ -156,6 +156,13 @@ WebRTC; the app doesn't edit video.
 The app keeps `EPISODE.clipsAhead` clips in the queue ahead of the one playing,
 and has the director write the next chapter while earlier clips are filmed.
 
+The end of the episode is timed by what plays, not by the model's messages.
+`clip_finished` means the last clip has been *sent*, and the network can still
+hold a second or two of it. So `signOff()` waits, through `untilStill()` in
+`src/client/signoff.ts`, until the picture has stopped changing and the sound
+has gone quiet for half a second (at most 4 s). Only then does the TV go to
+snow and show the end card, and the session disconnects after that.
+
 ## Timing
 
 Measured on the deployed app:

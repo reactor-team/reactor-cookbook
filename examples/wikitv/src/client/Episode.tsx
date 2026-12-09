@@ -6,6 +6,7 @@ import { MakeYourOwn, PoweredBy, ReactorBadge } from "./PoweredBy";
 import { crtOff, crtOn, flip, highlightSection } from "./transitions";
 import { HostCatcher, type HostCrop } from "./host";
 import { EpisodeRecorder } from "./recorder";
+import { untilStill } from "./signoff";
 
 import { APP, EPISODE } from "../shared/config";
 
@@ -43,6 +44,8 @@ export function Episode(props: {
   onReady: () => void;
   onFail: (message: string) => void;
   onAir: (info: OnAir) => void;
+  /** The last clip has played out: the end card is up. */
+  onEnded: () => void;
   onMode: (mode: "theater" | "pip", scrollTo: number | null) => void;
   onClose: (scrollTo: number | null) => void;
   screenRef: (el: HTMLDivElement | null) => void;
@@ -220,13 +223,8 @@ export function Episode(props: {
       const i = chapterOf.current.get(m.clip.clip_id);
       if (i !== undefined) setState(i, "aired");
       hostCatcher.current?.stop();
-      if (m.clip.clip_id === lastClip.current) {
-        say("that's all, folks");
-        setOnAir(null);
-        setPhase("ended");
-        latest.current.props.onAir(null);
-        setTimeout(() => void latest.current.model.disconnect(), 1500);
-      } else if (readyRef.current === 0) {
+      if (m.clip.clip_id === lastClip.current) void signOff();
+      else if (readyRef.current === 0) {
         setWaitingForReel(true);
         recorder.current?.pause();
       }
@@ -339,9 +337,26 @@ export function Episode(props: {
     }
   }
 
+  const unmounted = useRef(false);
+
+  /**
+   * The last clip has been sent, but the network may still be playing the end
+   * of it. Wait until the picture and sound have really stopped, then sign off.
+   */
+  async function signOff() {
+    const t0 = performance.now();
+    await untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current);
+    if (unmounted.current) return;
+    say(`that's all, folks (played out ${((performance.now() - t0) / 1000).toFixed(1)}s after the last clip was sent)`);
+    setOnAir(null);
+    setPhase("ended");
+    latest.current.props.onAir(null);
+    latest.current.props.onEnded();
+    setTimeout(() => void latest.current.model.disconnect(), 1500);
+  }
+
   /** Record from the first clip on; carry on after a wait for a late reel. */
   const startingRecorder = useRef(false);
-  const unmounted = useRef(false);
   function record() {
     if (recorder.current) return recorder.current.resume();
     const video = pictureEl.current?.querySelector("video");
@@ -632,6 +647,8 @@ export function Episode(props: {
             )}
             {phase === "ended" && (
               <div className="wtv-overlay wtv-ended">
+                {/* The signal ends the way it began: in snow, which settles to a faint hiss under the card. */}
+                <Static />
                 <div className="wtv-end-card">
                   <div className="wtv-end-kicker">That&apos;s all, folks</div>
                   <div className="wtv-end-title">{plan?.show}</div>
