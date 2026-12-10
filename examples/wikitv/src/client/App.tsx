@@ -63,8 +63,13 @@ function startVibe(page: PageData): Vibe {
   }
 }
 
+/** The history entry Watch adds: the browser's Back button then closes the TV and stays on the article. */
+const WATCHING = "wtv-watching";
+
 export function App({ page }: { page: PageData }) {
   const [stage, setStage] = useState<Stage>("idle");
+  const stageRef = useRef(stage);
+  stageRef.current = stage;
   const [vibe, setVibe] = useState<Vibe>(() => startVibe(page));
   const [episode, setEpisode] = useState<{ key: number; jwt: () => Promise<string> } | null>(null);
   const [onAir, setOnAir] = useState<OnAir>(null);
@@ -133,6 +138,33 @@ export function App({ page }: { page: PageData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Back closes the TV. Without an entry of its own, Back would leave the article as well.
+  const hashAtStart = useRef("");
+  useEffect(() => {
+    // A reload keeps the entry's state, but not its episode.
+    if (history.state === WATCHING) history.replaceState(null, "");
+    const onPop = () => {
+      const at = stageRef.current;
+      if (history.state === WATCHING) {
+        // Forward, onto the entry of an episode that was closed: there is nothing to reopen.
+        if (at === "idle") history.replaceState(null, "");
+      } else if (location.hash !== hashAtStart.current) {
+        // A link to a section of the article, in read-along: not a way out.
+      } else if (at === "reading" || at === "opening") {
+        // The TV can't be closed while it tunes in (its off key is disabled too): keep the entry for later.
+        history.pushState(WATCHING, "");
+      } else {
+        window.dispatchEvent(new Event("wtv-close"));
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  /** The TV is gone by its own key, or by an error: take its history entry with it. */
+  function leaveHistory() {
+    if (history.state === WATCHING) history.back();
+  }
+
   // W to watch.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -161,6 +193,8 @@ export function App({ page }: { page: PageData }) {
     setOnAir(null);
     setEnded(false);
     setEpisode({ key: Date.now(), jwt: tokenSource() });
+    hashAtStart.current = location.hash;
+    history.pushState(WATCHING, "");
     setStage("reading");
     readingSince.current = performance.now();
     stopReading.current = startTuning();
@@ -182,6 +216,7 @@ export function App({ page }: { page: PageData }) {
     await stopReading.current?.();
     stopReading.current = null;
     unfreezePage();
+    leaveHistory();
     setEpisode(null);
     setStage("idle");
     setToast(`📺 Technical difficulties: ${message}`);
@@ -200,6 +235,7 @@ export function App({ page }: { page: PageData }) {
   async function onClose(scrollTo: number | null) {
     const from = stage;
     setStage("closing");
+    leaveHistory();
     if (from !== "pip" && screen.current) await pageOutOfScreen(screen.current, scrollTo ?? undefined);
     else unfreezePage();
     setEpisode(null);
@@ -220,7 +256,7 @@ export function App({ page }: { page: PageData }) {
     const url = new URL(location.href);
     if (v === "auto") url.searchParams.delete("vibe");
     else url.searchParams.set("vibe", v);
-    history.replaceState(null, "", url);
+    history.replaceState(history.state, "", url);
   }
 
   const live = stage === "theater" || stage === "pip";
