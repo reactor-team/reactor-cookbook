@@ -1,5 +1,5 @@
 # CPU tests: the app class on a fake model, and the model half's CPU helpers.
-reactor-runtime[avatar]==3.13.0
+reactor-runtime[avatar]==3.13.1
 numpy==2.2.6
 Pillow
 PyYAML

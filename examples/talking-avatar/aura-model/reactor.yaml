@@ -7,7 +7,7 @@ runtime:
   config: config.yml
   weights_path: ~/.cache/reactor_registry/aura
 build:
-  runtime_version: "3.13.0"
+  runtime_version: "3.13.1"
   python_version: "3.12"
   cuda_version: "12.8.1"
   python_requirements: requirements.txt
