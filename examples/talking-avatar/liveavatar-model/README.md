@@ -38,14 +38,18 @@ the room with the avatar's token. [`../client/lib/reactor.ts`](../client/lib/rea
 | --- | --- | --- |
 | Input track | `agent_audio` | Speech to say, 24 kHz mono, one LiveKit byte stream (`lk.audio_stream`) per utterance |
 | Output tracks | `main_video`, `main_audio` | The avatar's frames, and the speech as it plays with them (24 kHz) |
-| Command | `set_avatar` | The portrait; only the session's starting input can send it |
-| Command | `clear_buffer` | Stop the utterance playing and return to idle (the `lk.clear_buffer` RPC) |
+| Command | `set_avatar` | The portrait; only the session's starting input can send it. A description sent with it is not used: LiveAvatar renders under its `config.yml` prompts |
+| Command | `clear_buffer` | Stop the utterance playing and drop the speech not yet played (the `lk.clear_buffer` RPC) |
 | Command | `user_speaking_state` | `speaking` or `idle` (data packets on `avatar.user_speaking_state`) |
+| Command | `get_state` | Answers with `avatar_state` for what the avatar shows now |
+| Command | `set_action` | What the avatar does, in free text; this model ignores it |
 | Message | `playback_started` | The first frame of an utterance plays (the `lk.playback_started` RPC to the agent) |
-| Message | `playback_finished` | An utterance played to its end or was cut, with `playback_position` and `interrupted` |
+| Message | `playback_finished` | Once per utterance: it played to its end, or was cut (`interrupted`, with how far it played; 0 for one still queued) |
+| Message | `avatar_state` | What the avatar shows changed: `silent`, `listening` or `speaking` |
 | Message | `avatar_failed` | The model failed during the session, with the reason; no more frames follow in it |
 
-The `runtime.livekit` block in [`reactor.yaml`](reactor.yaml) maps them onto the room. `GET /schema` on a running
+The runtime's [`ReactorAvatarApp`](https://github.com/reactor-team/reactor-runtime/blob/main/skills/avatar-app/SKILL.md) maps them onto the room with LiveKit's avatar protocol, so
+[`reactor.yaml`](reactor.yaml) has no `runtime.livekit` block. `GET /schema` on a running
 model lists every field.
 
 ## What you need
@@ -102,17 +106,18 @@ python bench.py --weights /path/to/liveavatar-weights --source /path/to/LiveAvat
 
 ## Configuration
 
-[`config.yml`](config.yml) sets the default portrait, the text prompt, the seed, the output size, `fp8`, the
-warm-up, and how speech is paced into blocks. Each key is documented in place.
+[`config.yml`](config.yml) sets the text prompts, the seed, the audio context, the output size, `fp8` and the warm-up.
+Each key is documented in place. The default portrait is a setting of the class in
+[`liveavatar_app.py`](liveavatar_app.py): the example portrait of the upstream checkout in the image.
 
 ## Notes on the code
 
-- **The application half is model-agnostic.** [`avatar_app.py`](avatar_app.py) is the whole LiveKit avatar
-  protocol: utterances out of `agent_audio`, a playout clock that pairs each block's frames with its audio and
-  dates the playback reports, interrupts, and the commands. It drives any model that implements
-  [`avatar_contract.py`](avatar_contract.py): render a block of video from a block of speech, and reset.
-  [`liveavatar_app.py`](liveavatar_app.py) only builds LiveAvatar's model half. Another avatar model fits the same
-  application by implementing that contract, as [`../aura-model/`](../aura-model) does with an identical copy.
+- **The application is the runtime's.** [`liveavatar_app.py`](liveavatar_app.py) is a
+  [`ReactorAvatarApp`](https://github.com/reactor-team/reactor-runtime/blob/main/skills/avatar-app/SKILL.md): it declares LiveAvatar's frame rate and chunk size (25 FPS, 12-frame chunks),
+  loads the model half, and hands each call's speech, whether it carries a reply, and on a session's first call its
+  portrait, to [`liveavatar_model.py`](liveavatar_model.py), which imports nothing from the runtime. The runtime runs
+  the rest: the replies arriving on `agent_audio`, what each call renders, the playout clock, interrupts, the playback
+  reports and the portrait. [`../aura-model/`](../aura-model) is the same class over another model.
 - **The model streams one block per call.** Upstream renders a whole file in 48-frame clips of four causal blocks,
   each denoising step keeping its own key/value cache. [`liveavatar_engine.py`](liveavatar_engine.py) runs that
   loop one block at a time from audio that arrives during the session: the per-step caches roll over one clip,
@@ -123,8 +128,6 @@ warm-up, and how speech is paced into blocks. Each key is documented in place.
   much as swapping the attention kernel does. It keeps each step's cache in one buffer, broadcasts the modulation
   per frame, builds the rotary tables once per block, caches the prompt's cross-attention keys, and runs the
   audio encoder once per block; each step then compiles and is captured as a CUDA graph.
-- **Its own loop.** The app overrides `run()`: a block renders on a worker thread while commands, the speech
-  pump and the playback reports run on the event loop, so `clear_buffer` lands mid-render.
 - **Quiet between utterances.** LiveAvatar was trained and evaluated on continuous speech, and on its speaking prompt
   the face keeps moving in silence about two thirds as much as when it talks. Silent and listening blocks therefore
   render on a listening prompt (`listening_prompt`), and the audio encoder reads 4 s of earlier speech with each block

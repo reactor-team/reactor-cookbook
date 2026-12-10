@@ -15,6 +15,8 @@ export interface Portrait {
   name: string;
   type: string;
   bytes: Uint8Array;
+  /** What the portrait shows, sent with it in the starting `set_avatar`; none for an uploaded portrait. */
+  description?: string;
 }
 
 export interface AvatarStart {
@@ -30,6 +32,7 @@ export interface AvatarSession {
 }
 
 const API_VERSION = "1";
+const WEBRTC_VERSION = "1.0";
 const JOIN_TIMEOUT_MS = 60_000;
 
 function backend(): "runtime" | "reactor" {
@@ -69,9 +72,10 @@ async function expect(resp: Response, ok: number[], what: string): Promise<Recor
   }
 }
 
-/** The starting input that sets the portrait, referencing an upload by id. */
-function startingInput(uploadId: string) {
-  return { commands: [{ command: "set_avatar", data: { image: { upload_id: uploadId } } }] };
+/** The starting input that sets the portrait, referencing an upload by id, and its description when it has one. */
+function startingInput(uploadId: string, description?: string) {
+  const data = { image: { upload_id: uploadId }, ...(description ? { description } : {}) };
+  return { commands: [{ command: "set_avatar", data }] };
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -94,11 +98,19 @@ async function waitForJoin(connectionUrl: string, headers: HeadersInit): Promise
 
 // -- a runtime you serve ---------------------------------------------------------------------------------------------
 
-async function startOnRuntime({ roomUrl, avatarToken, portrait }: AvatarStart): Promise<AvatarSession> {
-  const base = process.env.REACTOR_RUNTIME_URL!.trim().replace(/\/$/, "");
+/** The runtime you serve, without a trailing slash. */
+export function runtimeBase(): string {
+  const url = process.env.REACTOR_RUNTIME_URL?.trim();
+  if (!url) throw new Error("set REACTOR_RUNTIME_URL");
+  return url.replace(/\/$/, "");
+}
+
+/** Start a session on the runtime you serve, with the portrait as its starting input; resolves with its id. */
+export async function startRuntimeSession(portrait: Portrait | null): Promise<string> {
+  const base = runtimeBase();
   const uploadId = portrait ? crypto.randomUUID() : null;
   const started = await expect(
-    await call(`${base}/start_session`, { method: "POST", json: uploadId ? { starting_input: startingInput(uploadId) } : {} }),
+    await call(`${base}/start_session`, { method: "POST", json: uploadId ? { starting_input: startingInput(uploadId, portrait?.description) } : {} }),
     [200],
     "the runtime refused the session",
   );
@@ -124,6 +136,17 @@ async function startOnRuntime({ roomUrl, avatarToken, portrait }: AvatarStart): 
         "the portrait upload failed",
       );
     }
+  } catch (error) {
+    await stopOnRuntime().catch(() => undefined);
+    throw error;
+  }
+  return sessionId;
+}
+
+async function startOnRuntime({ roomUrl, avatarToken, portrait }: AvatarStart): Promise<AvatarSession> {
+  const base = runtimeBase();
+  const sessionId = await startRuntimeSession(portrait);
+  try {
     const accepted = await expect(
       await call(`${base}/sessions/${sessionId}/transport/livekit/connections`, {
         method: "POST",
@@ -140,7 +163,7 @@ async function startOnRuntime({ roomUrl, avatarToken, portrait }: AvatarStart): 
   return { backend: "runtime", sessionId };
 }
 
-async function stopOnRuntime(): Promise<void> {
+export async function stopOnRuntime(): Promise<void> {
   const base = process.env.REACTOR_RUNTIME_URL!.trim().replace(/\/$/, "");
   const resp = await call(`${base}/stop_session`, { method: "POST", json: { reason: "call ended" } });
   await resp.body?.cancel();
@@ -154,7 +177,8 @@ function reactorApi() {
   return { url, headers };
 }
 
-async function startOnReactor({ roomUrl, avatarToken, portrait }: AvatarStart): Promise<AvatarSession> {
+/** Start a session of the model deployed on Reactor, with the portrait as its starting input; resolves once it has a transport. */
+async function startReactorSession(portrait: Portrait | null): Promise<string> {
   const { url, headers } = reactorApi();
   const extra: Record<string, string> = {};
   if (portrait) {
@@ -177,7 +201,7 @@ async function startOnReactor({ roomUrl, avatarToken, portrait }: AvatarStart): 
       "the portrait upload failed",
     );
     extra.file_ids = JSON.stringify([file.file_id]);
-    extra.starting_input = JSON.stringify(startingInput(String(file.file_id)));
+    extra.starting_input = JSON.stringify(startingInput(String(file.file_id), portrait.description));
   }
   const created = await expect(
     await call(`${url}/sessions`, {
@@ -197,6 +221,17 @@ async function startOnReactor({ roomUrl, avatarToken, portrait }: AvatarStart): 
       if (Date.now() > deadline) throw new Error("the session did not get a transport in time");
       await sleep(250);
     }
+  } catch (error) {
+    await stopOnReactor(sessionId).catch(() => undefined);
+    throw error;
+  }
+  return sessionId;
+}
+
+async function startOnReactor({ roomUrl, avatarToken, portrait }: AvatarStart): Promise<AvatarSession> {
+  const { url, headers } = reactorApi();
+  const sessionId = await startReactorSession(portrait);
+  try {
     const accepted = await expect(
       await call(`${url}/sessions/${sessionId}/transport/livekit/connections`, {
         method: "POST",
@@ -230,4 +265,24 @@ export function startAvatar(start: AvatarStart): Promise<AvatarSession> {
 /** End the avatar's session; the avatar leaves the room. */
 export function stopAvatar(session: AvatarSession): Promise<void> {
   return session.backend === "runtime" ? stopOnRuntime() : stopOnReactor(session.sessionId);
+}
+
+/** Start the avatar's session for a WebRTC call, with no room: the browser connects to it through `webrtcRoute`. */
+export async function startWebrtcSession(portrait: Portrait | null): Promise<AvatarSession> {
+  return backend() === "runtime"
+    ? { backend: "runtime", sessionId: await startRuntimeSession(portrait) }
+    : { backend: "reactor", sessionId: await startReactorSession(portrait) };
+}
+
+/**
+ * Where a WebRTC signalling request for a session goes, and with which headers: the runtime you serve, or the Reactor
+ * API, which serves the same routes for a deployed model. The Reactor API key stays on this server.
+ */
+export function webrtcRoute(sessionId: string, path: string): { url: string; headers: Record<string, string> } {
+  if (backend() === "runtime") return { url: `${runtimeBase()}/sessions/${sessionId}/transport/webrtc/${path}`, headers: {} };
+  const { url, headers } = reactorApi();
+  return {
+    url: `${url}/sessions/${sessionId}/transport/webrtc/${path}`,
+    headers: { ...headers, "Reactor-WebRTC-Version": WEBRTC_VERSION },
+  };
 }

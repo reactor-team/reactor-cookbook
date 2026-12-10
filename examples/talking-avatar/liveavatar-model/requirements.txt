@@ -1,7 +1,7 @@
 # Model dependencies resolved with Reactor Runtime during `reactor build`.
 # `build.runtime_version` in reactor.yaml selects the Runtime release.
-# The LiveKit transport: the avatar joins a LiveKit room.
-reactor-runtime[livekit]
+# The LiveKit transport, so the avatar joins a LiveKit room, and ReactorAvatarApp's portrait decoding.
+reactor-runtime[livekit,avatar]
 numpy==2.2.6
 Pillow
 scipy

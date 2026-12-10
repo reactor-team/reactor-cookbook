@@ -24,7 +24,7 @@ sequenceDiagram
   participant R as This model (Reactor)
   P->>L: create the room, dispatch the agent
   L->>G: the agent joins
-  P->>R: start a session, starting input set_avatar(portrait)
+  P->>R: start a session, starting input set_avatar(portrait, description)
   P->>R: join the room with the avatar's token
   R->>L: joins as the avatar, publishing on behalf of the agent
   Note over G,R: speech on lk.audio_stream; the avatar's video and voice to the user
@@ -42,19 +42,23 @@ the room with the avatar's token. [`../client/lib/reactor.ts`](../client/lib/rea
 | --- | --- | --- |
 | Input track | `agent_audio` | Speech to say, 24 kHz mono, one LiveKit byte stream (`lk.audio_stream`) per utterance |
 | Output tracks | `main_video`, `main_audio` | The avatar's frames, and the speech as it plays with them (24 kHz) |
-| Command | `set_avatar` | The portrait; only the session's starting input can send it |
-| Command | `clear_buffer` | Stop the utterance playing and return to idle (the `lk.clear_buffer` RPC) |
+| Command | `set_avatar` | The portrait, and optionally its description (the person and the place), which the clip renders under; only the session's starting input can send it |
+| Command | `clear_buffer` | Stop the utterance playing and drop the speech not yet played (the `lk.clear_buffer` RPC) |
 | Command | `user_speaking_state` | `speaking` or `idle` (data packets on `avatar.user_speaking_state`) |
+| Command | `get_state` | Answers with `avatar_state` for what the avatar shows now |
+| Command | `set_action` | What the avatar does, in free text; this model ignores it |
 | Message | `playback_started` | The first frame of an utterance plays (the `lk.playback_started` RPC to the agent) |
-| Message | `playback_finished` | An utterance played to its end or was cut, with `playback_position` and `interrupted` |
+| Message | `playback_finished` | Once per utterance: it played to its end, or was cut (`interrupted`, with how far it played; 0 for one still queued) |
+| Message | `avatar_state` | What the avatar shows changed: `silent`, `listening` or `speaking` |
 | Message | `avatar_failed` | The model failed during the session, with the reason; no more frames follow in it |
 
-The `runtime.livekit` block in [`reactor.yaml`](reactor.yaml) maps them onto the room. `GET /schema` on a running
+The runtime's [`ReactorAvatarApp`](https://github.com/reactor-team/reactor-runtime/blob/main/skills/avatar-app/SKILL.md) maps them onto the room with LiveKit's avatar protocol, so
+[`reactor.yaml`](reactor.yaml) has no `runtime.livekit` block. `GET /schema` on a running
 model lists every field.
 
 ## What you need
 
-- Linux, one NVIDIA B200 (the model holds about 36 GB), Docker and the NVIDIA Container Toolkit, and the
+- Linux, one NVIDIA B200 (the model holds about 46 GB), Docker and the NVIDIA Container Toolkit, and the
   [Reactor CLI](https://docs.reactor.inc/deploy/platform/installation).
 - About 18 GB for the weights.
 
@@ -99,20 +103,31 @@ python bench.py --weights /path/to/aura-weights --portrait portrait.jpg --audio 
 
 ## Configuration
 
-[`config.yml`](config.yml) sets the default portrait, the text prompt, the seed, the audio context, compilation, the
-warm-up, and how speech is paced into chunks. Each key is documented in place.
+[`config.yml`](config.yml) sets the text prompt, the seed, the audio context, compilation and the warm-up. Each key is
+documented in place. The default portrait (`default_portrait`) is a setting of the class in
+[`aura_app.py`](aura_app.py).
 
 ## Notes on the code
 
-- **The application half is shared.** [`avatar_app.py`](avatar_app.py) and [`avatar_contract.py`](avatar_contract.py)
-  are the same files as in [`../liveavatar-model/`](../liveavatar-model), and a test keeps them identical; the
-  application's behaviour is tested there. [`aura_app.py`](aura_app.py) only builds AURA's model half.
+- **The application is the runtime's.** [`aura_app.py`](aura_app.py) is a
+  [`ReactorAvatarApp`](https://github.com/reactor-team/reactor-runtime/blob/main/skills/avatar-app/SKILL.md): it declares AURA's frame rate and chunk size (16 FPS, 16-frame chunks), loads the
+  model half, and hands each call's speech, and on a session's first call its portrait, to
+  [`aura_model.py`](aura_model.py), which imports nothing from the runtime. The runtime runs the rest: the replies
+  arriving on `agent_audio`, what each call renders, the playout clock, interrupts, the playback reports and the
+  portrait. [`../liveavatar-model/`](../liveavatar-model) is the same class over another model.
 - **AURA's code runs as it is.** [`aura_model.py`](aura_model.py) builds AURA's reference pipeline from the weights
   folder, as AURA's own `Aura("aura-1.3b")` builds it from the Hugging Face hub, and runs AURA's chunk loop one chunk
   per call: the rolling key/value cache, the four denoising steps, and the streaming VAE decode are AURA's.
 - **Speech that arrives during the session.** AURA reads the Mimi features of a whole file. Here each chunk's features
   come from Mimi run on the chunk's speech plus up to 4 s before it (`audio_context_s`), sampled at the positions AURA
   samples a whole file at (`feature_positions`).
+- **The portrait's description.** AURA renders under a text prompt. When the starting input's `set_avatar` gives a
+  description with the portrait, the session's clip renders under that description followed by "The person is
+  talking to the camera, with natural facial expressions and head movements." (`TALKING`); without one it renders
+  under `prompt` in `config.yml`. The text encoder stays on the GPU (about 11 GB) so a new description encodes in
+  tens of milliseconds when the clip starts. The page sends one for each portrait it ships
+  ([`../client/lib/presets.ts`](../client/lib/presets.ts)); a description that does not match its portrait pulls
+  the face toward the person it describes.
 - **Failures stop the session, not the runtime.** A portrait that cannot be decoded is refused at `set_avatar`, so the
   call does not start. An error from the model during a call stops that call's video and sends `avatar_failed`; the
   runtime keeps serving.

@@ -5,21 +5,15 @@ about clients, tracks, commands or rooms, and nothing here imports
 ``reactor_runtime``. :class:`LiveAvatarModel` has three methods: ``load`` loads
 the weights and renders a few warm-up blocks, ``generate`` renders one 0.48 s
 block from 0.48 s of speech, and ``reset`` forgets the bound portrait so the
-next block starts a fresh clip.
-
-It implements :class:`avatar_contract.AvatarModel`: the application half and
-this one meet on :class:`avatar_contract.AvatarInput` and
-:class:`avatar_contract.AvatarResult`, plain data and CPU arrays.
+next block starts a fresh clip. They take and return plain CPU arrays.
 """
 
 from __future__ import annotations
 
-import io
 from pathlib import Path
 
 import numpy as np
 
-from avatar_contract import AvatarInput, AvatarResult
 from liveavatar_engine import BLOCK_FRAMES, ENCODER_RATE, FPS, BlockEngine
 
 #: Rate of the speech a block carries, and of the audio that plays with the frames.
@@ -41,15 +35,15 @@ DEFAULT_LISTENING_PROMPT = (
 
 
 class NoAvatar(Exception):
-    """A fresh clip is asked for and the block's input carries no portrait to bind."""
+    """A block is asked for before any portrait is bound."""
 
 
 class LiveAvatarModel:
     """LiveAvatar behind ``load`` / ``generate`` / ``reset``.
 
-    Holds the engine, the id of the portrait it bound, and the speech it last read, which the next
-    block resamples from. A block marked ``silent`` or ``listening`` renders on the listening prompt:
-    on the speaking prompt the face keeps moving as if it talked.
+    Holds the engine and the speech it last read, which the next block resamples from. A block
+    marked ``listening`` renders on the listening prompt: on the speaking prompt the face keeps
+    moving as if it talked.
     """
 
     fps = FPS
@@ -58,7 +52,6 @@ class LiveAvatarModel:
 
     def __init__(self) -> None:
         self.engine: BlockEngine | None = None
-        self.avatar_id: int | None = None
         self._tail = np.zeros(_RESAMPLE_CONTEXT, dtype=np.float32)
 
     def load(
@@ -74,10 +67,10 @@ class LiveAvatarModel:
         seed: int = 420,
         compile_dit: bool = True,
         fp8: bool = False,
-        warmup_avatar: bytes | None = None,
+        warmup_portrait: np.ndarray | None = None,
         warmup_blocks: int = 6,
     ) -> None:
-        """Load the weights on the GPU and render ``warmup_blocks`` blocks from ``warmup_avatar``.
+        """Load the weights on the GPU and render ``warmup_blocks`` blocks from ``warmup_portrait``.
 
         Args:
             weights_root: The folder with ``wan2_2/`` (Wan2.2-S2V-14B) and ``liveavatar_lora/``.
@@ -92,7 +85,8 @@ class LiveAvatarModel:
             compile_dit: Compile the denoiser's forward with ``torch.compile``. The warm-up then pays the
                 compilation, so the first session does not.
             fp8: Run the transformer's projections in FP8, which changes pixels slightly.
-            warmup_avatar: A portrait for the warm-up blocks; required when ``warmup_blocks`` is positive.
+            warmup_portrait: A portrait for the warm-up blocks, ``(height, width, 3)`` uint8 RGB;
+                required when ``warmup_blocks`` is positive.
             warmup_blocks: Blocks rendered at load, half of them speech-like and half silent.
         """
         engine = BlockEngine(
@@ -109,46 +103,37 @@ class LiveAvatarModel:
         engine.load(compile_dit=compile_dit, fp8=fp8)
         self.engine = engine
         if warmup_blocks:
-            if warmup_avatar is None:
+            if warmup_portrait is None:
                 raise ValueError("warm-up blocks need a portrait")
-            self._warmup(warmup_avatar, warmup_blocks)
+            self._warmup(warmup_portrait, warmup_blocks)
 
-    def generate(self, input: AvatarInput) -> AvatarResult:
-        """Render one block.
+    def generate(
+        self, audio: np.ndarray, *, listening: bool, portrait: np.ndarray | None = None
+    ) -> np.ndarray:
+        """Render one block from its speech.
 
-        Binds ``input.avatar`` first when ``input.avatar_id`` is not the portrait this model last bound,
-        which starts a new clip. Then renders the block from the block's speech.
+        Args:
+            audio: The block's speech, int16 mono at 24 kHz, :data:`BLOCK_SAMPLES` long.
+            listening: Render on the listening prompt, for a block that carries no speech.
+            portrait: A portrait to bind first, ``(height, width, 3)`` uint8 RGB, which starts a new clip.
+
+        Returns:
+            The block's frames, ``(N, height, width, 3)`` uint8 RGB.
 
         Raises:
-            NoAvatar: A new clip is asked for and the input carries no portrait.
+            NoAvatar: No portrait is bound and none is given.
             RuntimeError: ``load`` has not run.
         """
         engine = self._engine()
-        if input.avatar_id != self.avatar_id or not engine.bound:
-            if input.avatar is None:
-                raise NoAvatar("no portrait to start a clip from")
-            engine.bind(crop_portrait(input.avatar, engine.width, engine.height))
-            self.avatar_id = input.avatar_id
+        if portrait is not None:
+            engine.bind(crop_portrait(portrait, engine.width, engine.height))
             self._tail[:] = 0
-        block = engine.block
-        frames = engine.render(
-            self._to_encoder_rate(input.audio),
-            listening=input.silent or input.listening,
-        )
-        t = engine.timing
-        timing = {
-            "audio_ms": t.audio_ms,
-            "dit_ms": t.dit_ms,
-            "decode_ms": t.decode_ms,
-            "total_ms": t.total_ms,
-        }
-        return AvatarResult(
-            frames=frames, block=block, avatar_id=input.avatar_id, timing=timing
-        )
+        elif not engine.bound:
+            raise NoAvatar("no portrait to start a clip from")
+        return engine.render(self._to_encoder_rate(audio), listening=listening)
 
     def reset(self) -> None:
-        """Forget the bound portrait. The next ``generate`` binds again and starts a fresh clip."""
-        self.avatar_id = None
+        """Forget the bound portrait. The next ``generate`` needs one, and starts a fresh clip."""
         if self.engine is not None:
             self.engine.reset()
 
@@ -178,28 +163,23 @@ class LiveAvatarModel:
             y[_RESAMPLE_CONTEXT * ENCODER_RATE // SAMPLE_RATE :], -1, 1
         ).astype(np.float32)
 
-    def _warmup(self, avatar: bytes, blocks: int) -> None:
+    def _warmup(self, portrait: np.ndarray, blocks: int) -> None:
         voiced = speech_like(BLOCK_SAMPLES)
         silence = np.zeros(BLOCK_SAMPLES, dtype=np.int16)
         for n in range(blocks):
-            audio = voiced if n % 2 == 0 else silence
             self.generate(
-                AvatarInput(
-                    audio=audio,
-                    silent=n % 2 == 1,
-                    listening=False,
-                    avatar=avatar,
-                    avatar_id=-1,
-                )
+                voiced if n % 2 == 0 else silence,
+                listening=n % 2 == 1,
+                portrait=portrait if n == 0 else None,
             )
         self.reset()
 
 
-def crop_portrait(data: bytes, width: int, height: int) -> np.ndarray:
-    """Decode a portrait, scale it to cover ``width`` x ``height``, and crop the centre. RGB uint8."""
+def crop_portrait(portrait: np.ndarray, width: int, height: int) -> np.ndarray:
+    """Scale an RGB portrait to cover ``width`` x ``height``, and crop the centre. RGB uint8."""
     from PIL import Image
 
-    with Image.open(io.BytesIO(data)) as image:
+    with Image.fromarray(portrait) as image:
         image = image.convert("RGB")
         scale = max(width / image.width, height / image.height)
         size = (

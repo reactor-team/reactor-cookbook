@@ -1,9 +1,9 @@
 # How the talking avatar works
 
 The example ships two avatar models behind one application. **AURA** (`aura-model/`) is the one the example deploys.
-**LiveAvatar** (`liveavatar-model/`) is the alternative. Both folders hold the same application half,
-`avatar_app.py`: it speaks LiveKit's avatar protocol, cuts the agent's speech into blocks, and keeps the picture and
-the sound together. Each model half only renders a block of video from a block of speech. So everything under "The
+**LiveAvatar** (`liveavatar-model/`) is the alternative. Both are the runtime's `ReactorAvatarApp` over a
+different model half: the class speaks LiveKit's avatar protocol, cuts the agent's speech into blocks, and keeps the
+picture and the sound together. Each model half only renders a block of video from a block of speech. So everything under "The
 application" holds for both models, and the model sections hold for one each.
 
 ## Contents
@@ -36,7 +36,9 @@ steps. It renders 576x576 at 16 FPS. Per chunk it reads:
 
 - the chunk's **speech**, as features from [Mimi](https://huggingface.co/kyutai/mimi), Kyutai's speech codec;
 - a **portrait**, encoded once per clip by the VAE;
-- a **text prompt**, encoded once at load by umT5 (`prompt` in `aura-model/config.yml`);
+- a **text prompt**, encoded by umT5 when a clip starts: the portrait's description from the starting input's
+  `set_avatar` followed by a sentence about talking, or `prompt` in `aura-model/config.yml` when there is none (the
+  page sends the descriptions in `client/lib/presets.ts`);
 - the **chunks before it**, through one rolling key/value cache.
 
 The code is AURA's own, installed from its repository at a pinned commit; `aura-model/aura_model.py` builds it from the
@@ -68,14 +70,14 @@ pairing moves the mouth with the sound: the frame shown at time *t* was generate
 ### Keeping real time
 
 A chunk is 1.0 s of video, so the model keeps real time while it renders a chunk in less than a second. On one B200 a
-chunk takes about 0.61 s with `compile: true`, and the model holds about 36 GB. AURA's own code runs as it is: each
+chunk takes about 0.61 s with `compile: true`, and the model holds about 46 GB. AURA's own code runs as it is: each
 transformer block is compiled, nothing else changes.
 
 ## The application (both models)
 
 ### How the picture and the sound stay together
 
-The application half (`avatar_app.py`) never lets the two drift:
+The runtime's `ReactorAvatarApp`, which `aura_app.py` and `liveavatar_app.py` subclass, never lets the two drift:
 
 - **Speech is cut into utterances.** The agent sends each utterance as one LiveKit byte stream on `lk.audio_stream`;
   the runtime cuts it into 10 ms frames tagged with the stream's id and marks its end. A block carries speech from one
@@ -86,19 +88,20 @@ The application half (`avatar_app.py`) never lets the two drift:
   block comes back shorter (the first block of a clip), the speech it did not show is given back to the utterance and
   plays with the next block.
 - **A playout clock mirrors the runtime's pacer.** Every emitted block is placed on it, starting when the block before it
-  ends. The clock says how far playout runs ahead of now, which paces the idle blocks and caps how far ahead speech
-  renders (`speech_lead_s`), and it dates the playback reports.
+  ends. The clock says how far playout runs ahead of now, which paces the idle blocks and the speech: the next block
+  of a reply starts once the queued video drops to one measured render time plus one block. It also dates the
+  playback reports.
 - **Speech does not wait behind idle video.** When an utterance's first block is ready and only idle frames are queued
-  ahead of it, those are dropped (the picture holds its last frame for the cut), so the reply starts at once
-  (`cut_idle_for_speech`).
+  ahead of it, those are dropped (the picture holds its last frame for the cut), so the reply starts at once.
 
 ### Interrupts and playback reports
 
 - `lk.clear_buffer` from the agent (the user talked over the avatar) lands at once, even while a block renders: the
   queued media is flushed with the last frame held, the speech still queued is dropped, and any block rendered for the
   cut speech is dropped when it lands. The next block is idle.
-- `lk.playback_finished` goes back to the agent with `playback_position` (seconds of the utterance that actually
-  played, read off the playout clock) and `interrupted`. The agent uses it to know what the user heard, so its
+- `lk.playback_finished` goes back to the agent once per utterance, with `playback_position` (seconds of the
+  utterance that actually played, read off the playout clock) and `interrupted`. An interrupt reports every
+  utterance it cut: the one playing at its position, one still queued at 0. The agent uses it to know what the user heard, so its
   conversation history matches what was said.
 - `lk.playback_started` goes back when the first frame of an utterance plays, not when its first byte arrived.
 - `user_speaking_state` (data packets on `avatar.user_speaking_state`) marks idle blocks as listening.
@@ -108,10 +111,10 @@ The application half (`avatar_app.py`) never lets the two drift:
 - **A call that cannot run does not start.** `set_avatar` refuses a portrait that is not a decodable image, and the
   page's server reports the refusal.
 - **A model error stops the call, not the model.** When the model raises during a call, that call renders nothing
-  more: the last frame holds, an `avatar_failed` message says why, and the model is reset when the call ends. The
+  more: the last frame holds, an `avatar_failed` message says why, and the model is reset when the next call starts. The
   runtime stays up and serves the next call.
-- **A block carries the portrait whenever the model needs it.** Each portrait gets an id unique for the runtime's
-  life, and the application tracks the one the model has bound, clearing it on every reset.
+- **A block carries the portrait whenever the model needs it.** A session's first block carries its portrait, and
+  each model's class forgets the last session's portrait when a session starts.
 
 ### Where the latency goes
 
