@@ -993,7 +993,7 @@ ol.wtv-intro-steps li::marker { font: 600 13px var(--wtv-mono); color: var(--wtv
 .wtv-top .wtv-kbd { border-radius: 9px; background: rgba(255,240,222,.13); }
 
 /* The article's name and the narration. */
-.wtv-tv { --wtv-print-w: clamp(112px, min(11.75cqw, 18.5vh), 188px); --wtv-print-h: calc(var(--wtv-print-w) * 1.218); --wtv-under: calc(clamp(8px, .75cqw, 12px) + 100px + 66px); }
+.wtv-tv { --wtv-print-w: clamp(100px, min(9.5cqw, 15vh), 152px); --wtv-print-h: calc(var(--wtv-print-w) * 1.218); --wtv-under: calc(clamp(8px, .75cqw, 12px) + 100px + 40px); }
 .wtv-now { left: var(--wtv-inset); right: auto; max-width: min(48%, 760px); bottom: calc(var(--wtv-under) + var(--wtv-print-h) + clamp(28px, 3.8cqw, 60px)); transition: translate .45s var(--wtv-ease); }
 /* With the prints put away the title drops to sit just over the camera: moved with translate, so the drop costs no layout. */
 .wtv-now.wtv-now-low { translate: 0 calc(var(--wtv-print-h) + clamp(28px, 3.8cqw, 60px) - 40px); }
@@ -1099,8 +1099,8 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 .wtv-reel-failed .wtv-note { opacity: .5; }
 
 /* Under each print, its stretch of the narration. */
-.wtv-print-wave { position: relative; display: flex; align-items: center; justify-content: space-between; height: 46px; margin: 10px 2px; }
-.wtv-print-wave i { display: block; flex: none; width: 3px; min-height: 3px; border-radius: 2px; background: var(--wtv-rest); box-shadow: 0 1px 1.2px rgba(3,2,3,.9); transition: background .25s; }
+.wtv-print-wave { position: relative; display: flex; align-items: center; justify-content: space-between; height: 26px; margin: 7px 2px; }
+.wtv-print-wave i { display: block; flex: none; width: 2.5px; min-height: 3px; border-radius: 2px; background: var(--wtv-rest); box-shadow: 0 1px 1.2px rgba(3,2,3,.9); transition: background .25s; }
 .wtv-print-wave i.on { background: var(--wtv-gold); box-shadow: 0 1px 1.3px rgba(0,0,0,.74), 0 0 3px rgba(255,105,36,.4); }
 .wtv-print-slot + .wtv-print-slot .wtv-print-wave::before { content: ""; position: absolute; left: calc(-.5 * clamp(10px, 1.25cqw, 20px) - 3px); top: 4px; bottom: 4px; width: 1.45px; background: linear-gradient(rgba(217,209,190,.5) 0 4px, transparent 4px calc(100% - 4px), rgba(217,209,190,.5) calc(100% - 4px)); }
 /* The playhead: a line and its handle on the right edge of a carrier as wide as the wave. Player.tsx moves the carrier with a transform (from -100% to 0), so the head travels without a layout. */
