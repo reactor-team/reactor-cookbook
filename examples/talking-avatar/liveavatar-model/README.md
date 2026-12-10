@@ -128,8 +128,6 @@ Each key is documented in place. The default portrait is a setting of the class 
   much as swapping the attention kernel does. It keeps each step's cache in one buffer, broadcasts the modulation
   per frame, builds the rotary tables once per block, caches the prompt's cross-attention keys, and runs the
   audio encoder once per block; each step then compiles and is captured as a CUDA graph.
-- **Its own loop.** The app overrides `run()`: a block renders on a worker thread while commands, the speech
-  pump and the playback reports run on the event loop, so `clear_buffer` lands mid-render.
 - **Quiet between utterances.** LiveAvatar was trained and evaluated on continuous speech, and on its speaking prompt
   the face keeps moving in silence about two thirds as much as when it talks. Silent and listening blocks therefore
   render on a listening prompt (`listening_prompt`), and the audio encoder reads 4 s of earlier speech with each block
