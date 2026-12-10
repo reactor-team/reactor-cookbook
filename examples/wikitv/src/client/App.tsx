@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PikaH3FlexProvider } from "@reactor-models/pika-h3-flex";
-import { VIBES, type PageData, type Vibe } from "../shared/show";
+import { VIBES, isVibe, type PageData, type Vibe } from "../shared/show";
 import { track } from "./analytics";
 import { Episode, type Mode, type OnAir } from "./Episode";
 import { Intro, introSeen, markIntroSeen } from "./Intro";
 import { PoweredBy } from "./PoweredBy";
 import { RemixButton, RemixPanel } from "./Remix";
-import { freezePage, pageIntoScreen, pageOutOfScreen, startReading, unfreezePage } from "./transitions";
+import { freezePage, hidePageBehind, pageIntoScreen, pageOutOfScreen, unfreezePage } from "./transitions";
+import { startTuning } from "./signal";
+import { APP } from "../shared/config";
+import { MARK_H, MARK_LINES, MARK_W } from "../shared/mark";
 
 type Stage = "idle" | Mode;
 /** What started an episode, for analytics. */
@@ -47,9 +50,27 @@ const READING_LINES = (title: string) => [
   "📡 Warming up the GPUs",
 ];
 
+const VIBE_KEY = "wtv_vibe";
+
+/** The show style to start with: the one in the address (a shared link), or else the one picked last time. */
+function startVibe(page: PageData): Vibe {
+  if (new URLSearchParams(location.search).has("vibe")) return page.vibe;
+  try {
+    const saved = localStorage.getItem(VIBE_KEY);
+    return isVibe(saved) ? saved : page.vibe;
+  } catch {
+    return page.vibe;
+  }
+}
+
+/** The history entry Watch adds: the browser's Back button then closes the TV and stays on the article. */
+const WATCHING = "wtv-watching";
+
 export function App({ page }: { page: PageData }) {
   const [stage, setStage] = useState<Stage>("idle");
-  const [vibe, setVibe] = useState<Vibe>(page.vibe);
+  const stageRef = useRef(stage);
+  stageRef.current = stage;
+  const [vibe, setVibe] = useState<Vibe>(() => startVibe(page));
   const [episode, setEpisode] = useState<{ key: number; jwt: () => Promise<string> } | null>(null);
   const [onAir, setOnAir] = useState<OnAir>(null);
   const [ended, setEnded] = useState(false);
@@ -117,6 +138,33 @@ export function App({ page }: { page: PageData }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Back closes the TV. Without an entry of its own, Back would leave the article as well.
+  const hashAtStart = useRef("");
+  useEffect(() => {
+    // A reload keeps the entry's state, but not its episode.
+    if (history.state === WATCHING) history.replaceState(null, "");
+    const onPop = () => {
+      const at = stageRef.current;
+      if (history.state === WATCHING) {
+        // Forward, onto the entry of an episode that was closed: there is nothing to reopen.
+        if (at === "idle") history.replaceState(null, "");
+      } else if (location.hash !== hashAtStart.current) {
+        // A link to a section of the article, in read-along: not a way out.
+      } else if (at === "reading" || at === "opening") {
+        // The TV can't be closed while it tunes in (its off key is disabled too): keep the entry for later.
+        history.pushState(WATCHING, "");
+      } else {
+        window.dispatchEvent(new Event("wtv-close"));
+      }
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+  /** The TV is gone by its own key, or by an error: take its history entry with it. */
+  function leaveHistory() {
+    if (history.state === WATCHING) history.back();
+  }
+
   // W to watch.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -145,13 +193,15 @@ export function App({ page }: { page: PageData }) {
     setOnAir(null);
     setEnded(false);
     setEpisode({ key: Date.now(), jwt: tokenSource() });
+    hashAtStart.current = location.hash;
+    history.pushState(WATCHING, "");
     setStage("reading");
     readingSince.current = performance.now();
-    stopReading.current = startReading();
+    stopReading.current = startTuning();
   }
 
   async function onReady() {
-    // Let the beam finish at least one full read of the page.
+    // Let the set hunt for the signal for a moment, even when planning is quick.
     const wait = Math.max(0, 1700 - (performance.now() - readingSince.current));
     await new Promise((r) => setTimeout(r, wait));
     await stopReading.current?.();
@@ -166,6 +216,7 @@ export function App({ page }: { page: PageData }) {
     await stopReading.current?.();
     stopReading.current = null;
     unfreezePage();
+    leaveHistory();
     setEpisode(null);
     setStage("idle");
     setToast(`📺 Technical difficulties: ${message}`);
@@ -174,13 +225,17 @@ export function App({ page }: { page: PageData }) {
   function onMode(next: "theater" | "pip", scrollTo: number | null) {
     track("read_along_toggled", { mode: next === "pip" ? "read_along" : "theater" });
     if (next === "pip") unfreezePage(scrollTo ?? undefined);
-    else freezePage();
+    else {
+      freezePage();
+      hidePageBehind();
+    }
     setStage(next);
   }
 
   async function onClose(scrollTo: number | null) {
     const from = stage;
     setStage("closing");
+    leaveHistory();
     if (from !== "pip" && screen.current) await pageOutOfScreen(screen.current, scrollTo ?? undefined);
     else unfreezePage();
     setEpisode(null);
@@ -193,10 +248,15 @@ export function App({ page }: { page: PageData }) {
   function changeVibe(v: Vibe) {
     setVibe(v);
     track("vibe_changed", { vibe: v });
+    try {
+      localStorage.setItem(VIBE_KEY, v);
+    } catch {
+      // private mode: the style lasts for this page only
+    }
     const url = new URL(location.href);
     if (v === "auto") url.searchParams.delete("vibe");
     else url.searchParams.set("vibe", v);
-    history.replaceState(null, "", url);
+    history.replaceState(history.state, "", url);
   }
 
   const live = stage === "theater" || stage === "pip";
@@ -205,16 +265,9 @@ export function App({ page }: { page: PageData }) {
   return (
     <>
       <header className={`wtv-bar wtv-bar-${stage}`}>
-        <a className="wtv-bar-logo" href="/" aria-label="WikiTV home">
-          <svg viewBox="0 0 48 44" width="30" height="28" aria-hidden="true">
-            <path className="wtv-logo-antenna" d="M14 3 24 11 34 3" stroke="#f7f2e8" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-            <rect x="2" y="10" width="44" height="31" rx="7" fill="#f7f2e8" />
-            <rect x="6" y="14" width="30" height="23" rx="4" fill="#0c0e0d" />
-            <text x="21" y="31.5" textAnchor="middle" fontFamily="Georgia, serif" fontSize="17" fontWeight="700" fill="#f7f2e8">W</text>
-            <circle className="wtv-logo-led" cx="41" cy="19" r="2.2" fill="#e8472c" />
-            <circle cx="41" cy="27" r="2.2" fill="#171412" />
-          </svg>
-          <span className="wtv-bar-word">Wiki<i>TV</i></span>
+        <a className="wtv-bar-logo" href="/" aria-label={`${APP.station} home`}>
+          <Mark className="wtv-mark" />
+          <span className="wtv-bar-word">{APP.station}</span>
         </a>
         <PoweredBy placement="bar" />
 
@@ -246,7 +299,7 @@ export function App({ page }: { page: PageData }) {
 
         <div className="wtv-bar-actions">
           {stage === "idle" && (
-            <button type="button" className="wtv-help" onClick={() => setIntro(true)} aria-label="What is WikiTV?" title="What is this?">
+            <button type="button" className="wtv-help" onClick={() => setIntro(true)} aria-label={`What is ${APP.name}?`} title="What is this?">
               ?
             </button>
           )}
@@ -327,5 +380,16 @@ export function App({ page }: { page: PageData }) {
         </PikaH3FlexProvider>
       )}
     </>
+  );
+}
+
+/** The station mark (src/shared/mark.ts), in the bar's colour. */
+function Mark({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox={`0 0 ${MARK_W} ${MARK_H}`} fill="currentColor" aria-hidden="true">
+      {MARK_LINES.map((l, i) => (
+        <path key={i} transform={`translate(${l.x} ${l.y})`} d={l.d} />
+      ))}
+    </svg>
   );
 }

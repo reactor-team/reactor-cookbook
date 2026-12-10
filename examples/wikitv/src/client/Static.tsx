@@ -1,29 +1,31 @@
 import { useEffect, useRef } from "react";
+import { drawSnow, moveSnow, SNOW_PAD } from "./signal";
 
-/** Old-TV snow, drawn small and scaled up so it costs nothing. */
+/**
+ * Old-TV snow on the TV's screen: the same streaky snow, scanlines and slow hum
+ * bar as the page tuning in (signal.ts), so the two read as one signal. The snow
+ * is drawn once and only moved each frame, so it costs next to nothing.
+ */
 export function Static({ faint = false }: { faint?: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const w = (canvas.width = 160);
-    const h = (canvas.height = 90);
-    const img = ctx.createImageData(w, h);
+    if (!canvas) return;
+    // Big enough for the whole window, so it covers the screen at any size.
+    drawSnow(canvas, Math.ceil(window.innerWidth / 3) + 2 * SNOW_PAD, Math.ceil(window.innerHeight / 3) + 2 * SNOW_PAD);
     let raf = 0;
-    let frame = 0;
-    const draw = () => {
-      raf = requestAnimationFrame(draw);
-      if (frame++ % 2) return;
-      for (let i = 0; i < img.data.length; i += 4) {
-        const v = (Math.random() * 255) | 0;
-        img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
-        img.data[i + 3] = 255;
-      }
-      ctx.putImageData(img, 0, 0);
+    const tick = () => {
+      moveSnow(canvas);
+      raf = requestAnimationFrame(tick);
     };
-    draw();
+    tick();
     return () => cancelAnimationFrame(raf);
   }, []);
-  return <canvas ref={ref} className="wtv-static" style={{ opacity: faint ? 0.18 : 0.32 }} aria-hidden="true" />;
+  return (
+    <div className="wtv-static" style={{ opacity: faint ? 0.18 : 0.32 }} aria-hidden="true">
+      <canvas ref={ref} />
+      <i className="wtv-static-hum" />
+      <i className="wtv-static-lines" />
+    </div>
+  );
 }

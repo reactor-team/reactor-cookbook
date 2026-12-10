@@ -3,8 +3,13 @@
 // data: no secrets, nothing that only exists in one of the two runtimes.
 
 export const APP = {
-  /** Shown in the bar, the tab title and the welcome card. */
+  /** The app's name: in the tab title, the footer credit, the Remix panel and a downloaded episode's file name. */
   name: "WikiTV",
+  /**
+   * The station's name, spelled out beside the mark: in the bar, the header logo and
+   * the corner of a downloaded episode. The mark itself is drawn in src/shared/mark.ts.
+   */
+  station: "Wiki Television",
   /** Where "View the code" and the agent prompt point. Change it to your fork. */
   sourceUrl: "https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikitv",
   /** `npx degit <this> my-app` copies just this example out of the cookbook. */
@@ -21,19 +26,17 @@ export const APP = {
   ],
 } as const;
 
-/** The real-time model, on Reactor. The client SDK is @reactor-models/pika-h3-flex. */
-export const VIDEO_MODEL = "reactor/pika-h3-flex";
-
 /** Pacing of an episode. See docs/EPISODES.md for how these interact. */
 export const EPISODE = {
   /**
    * Fewest and most chapters in an episode. Each chapter is one clip of
-   * `clipSeconds`. A short article gets the fewest; a long one about one
-   * chapter per two sections with real text, up to the most (see
-   * `episodeLength()` in src/worker/article.ts).
+   * `clipSeconds`. A short article gets the fewest; a longer one gets six, plus
+   * three for every four sections with real text, up to the most (see
+   * `episodeLength()` in src/worker/article.ts). The most is three minutes:
+   * past that the planner stops telling a story and tours the article's sections.
    */
   minChapters: 9,
-  maxChapters: 30,
+  maxChapters: 15,
   /** Clips kept queued (being built or built) ahead of the one on air. */
   clipsAhead: 2,
   /** Seconds per chapter. Pika H3 Flex accepts whole seconds from 5 to 15. The planner's prompt (src/shared/show.ts) asks for lines that fit this length: change both together. */

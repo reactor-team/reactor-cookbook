@@ -48,8 +48,9 @@ says "be funny, except for serious topics" still made jokes about a real victim.
 
 ## 3. The plan
 
-The planner is one call with a fixed answer format (a schema): `planSystem()`,
-`planMessage()` and `PlanSchema` in `src/shared/show.ts`. It returns:
+The planner is one call with a fixed answer format (a schema): `planSystem()`
+and `planMessage()` in `src/shared/show.ts`, and `PlanSchema` in
+`src/shared/schemas.ts`. It returns:
 
 | Field | What it is |
 | --- | --- |
@@ -57,7 +58,8 @@ The planner is one call with a fixed answer format (a schema): `planSystem()`,
 | `format` | The kind of show, for example "nature documentary". |
 | `bible` | The look and sound that stay the same all episode: the host's name, looks, clothes and voice, the set, the style, the music. The video model remembers nothing between clips, so every clip repeats it. |
 | `voice` | The host's voice as one phrase: who speaks (gender, age), their role in the show ("a West Coast rapper"), pitch, timbre, pace, accent, and the delivery: how they perform every line ("rapping every line in a laid-back, rhythmic flow that rides the beat"). Each show style in `VIBES` has its own `delivery`, which the planner ends the voice with; a serious episode always gets a calm, measured one. The app puts the voice in every clip word for word, so neither the voice nor the performance drifts. |
-| `facts` | The facts the episode teaches, one per chapter, as plain statements with no style, written before any narration. The first says what the subject is, where and when. Each line then tells its fact in the host's voice, so a style can change how a fact is said but not drop it. The app doesn't use this field itself. |
+| `hook` | The most surprising true thing in the article, and the question it raises. Written first: chapter 1 opens on it, the episode is its answer, and the close lands it. The app doesn't use this field itself. |
+| `facts` | The facts the episode teaches, one per chapter, as plain statements with no style, written before any narration. The first says what the subject is, where and when. Each line then tells its fact in the host's voice, so a style can change how a fact is said but not drop it. The script editor checks each rewritten line against its chapter's fact, so `/api/plan` keeps the list only when it has exactly one fact per chapter. |
 | `story` | The episode's through-line in a sentence or two: the hook, how it builds, the payoff. Written before the chapters so the lines read as one story, not a list. |
 | `narration` | The whole voiceover as one paragraph, one passage per chapter, written before the chapters. Each chapter's `line` is its passage copied: a small model writing one line per chapter makes separate soundbites, but a paragraph written in one go flows as a story. The app doesn't use this field itself. |
 | `chapters` | The chapters, in order. |
@@ -69,7 +71,7 @@ Each chapter (`ChapterSchema`):
 | `section` | The article section it covers (0 is the introduction). |
 | `dark` | `true` for a war, a dictatorship, a disaster, deaths and the like. Those chapters get a plain title and no jokes, even in a funny episode. |
 | `title` | The chapter title shown on screen. |
-| `beat` | What we see: the thing the line explains, as one action that fits in one clip. |
+| `beat` | What we see: the thing the line explains, as one action that fits in one clip. When the host is off screen it is B-roll, and it starts with the kind of shot: a drone flyover, an unlabeled map with a push in, a macro close-up, a time-lapse, archive-style film, a reenactment. |
 | `line` | What the host says: this chapter's passage of the narration. It picks up from the previous line, tells one true fact from that section, and ends by rounding off its scene (what the fact meant or led to). The last chapter rounds off the episode: it answers the cold open and ends on the host's own goodbye. It is spoken as written and shown as captions. `fitLine()` shortens a line over 34 words at a clause end, since the Workers AI fallback often writes 30 or more, and makes sure it ends with `.`, `?` or `!`. |
 | `picture` | An article picture to use, or `null`. Never a picture of a person. |
 | `host` | `true` if the host is on screen in this chapter (the first, and about a third of the rest); `false` if we only hear them over the subject. |
@@ -79,15 +81,46 @@ Each chapter (`ChapterSchema`):
 The episode's length follows the article. `episodeLength()` in
 `src/worker/article.ts` allows about three chapters per four sections with real
 text (400 characters or more), between `EPISODE.minChapters` and
-`EPISODE.maxChapters` (9 and 30). The planner is asked for a range ending at
-that number, reads more of a longer article (`digestBudget()`, 9,000 to 24,000
-characters), and a plan that runs over is cut before its sign-off. A stub
-makes a two-minute episode (nine 12-second clips); a long article, up to six. Planning a long
-episode takes a few seconds more (about 9 s for 20 chapters on Gemini).
+`EPISODE.maxChapters` (9 and 15). The planner is asked for a range ending at
+that number, reads more of a longer article (`digestBudget()`), and a plan
+that runs over is cut before its sign-off. A stub makes a two-minute episode
+(nine 12-second clips); a long article, three minutes. The cap is on purpose:
+asked for 20 or 30 chapters, the planner stops telling a story and tours the
+article's sections, transport and twin towns included.
 
-The show style reaches the planner as one sentence, `VIBES[vibe].hint`. The style
-shapes the host and the staging, never the content: every episode's job is to
-explain the subject. The planner is told to teach one concrete thing per line
+The planner is told to think like someone who makes short videos for a living:
+find the hook, open on it, tell the article as a story with a set-up, a build,
+a turn and a payoff, skip what is dry however much room the article gives it,
+and close on the one thing a viewer would tell a friend.
+
+The show style reaches the planner as four parts of `VIBES[vibe]`: the `hint`
+(the format, its host, and its moves: how it opens, hands over, reveals and
+signs off), the `frame`, the `broll` (the footage that format's crew shoots)
+and the `delivery`. The moves give the episode its shape, each used once and
+each carrying a real fact; a move in every line stops being one.
+
+The `frame` is what keeps two styles from giving the same episode in two
+voices. It says how the format recasts the article's true story: a telenovela
+tells it as a love story, a noir as a case, sports coverage as a match, a
+cooking show as a recipe. The planner uses it three ways:
+
+- **The story.** It casts the article in the frame's roles, each played by a
+  real person, place or thing from the article, and says so in `story`. A role
+  with no true fact to fill it is left out.
+- **The words.** Every line and title speaks the frame's language and states
+  its true fact inside it, with the real names, dates and numbers. The script
+  editor is told the frame too, so it does not flatten the lines back into
+  documentary narration.
+- **The pictures.** Most chapters are filmed in the format's own world, with a
+  recurring cast named in the bible (two or three original characters besides
+  the host). The general B-roll is cut in where that format would use it, and
+  the director stages each fact as a scene of that kind.
+
+The cast are players in the pictures only. No line or fact names them or says
+what they did, because a small model given a cast invents a plot for it: in a
+test the Workers AI fallback had a made-up chef arrive in Naples to claim a
+title. The frame changes how a fact is told, never the fact: every episode's
+job is still to explain the subject. The planner is told to teach one concrete thing per line
 (a mechanism, a cause, a number, a comparison), to avoid hype words and filler,
 and to keep the irreverence in how a fact is put, with three example lines.
 Small models follow examples and the schema's field descriptions more closely
@@ -102,6 +135,85 @@ time: a picture that isn't checked when the plan is ready is skipped. A
 portrait is the worst case: the video model copies the face, and a dictator's
 photo in a history chapter can turn the host into the dictator.
 
+### B-roll
+
+Every chapter without the host on screen is B-roll, and `PLAN_RULES` gives the
+planner an editor's kit for it: where it is (an unlabeled map or globe, a view
+from orbit), the place itself (a drone flyover, a top-down aerial), time
+passing (a time-lapse), the detail (a macro close-up), the past (a
+reenactment, archive-style film), how it works (a demonstration, a scale
+model) and the scale. An episode uses at least five kinds, never the same one
+twice in a row, plus the kinds its show style lists. The director then writes
+each kind by its craft: an aerial's height and flight path, a film stock, a
+macro's sliver of focus.
+
+Maps are filmed as real things with no lettering on them, because the video
+model garbles text. Charts, diagrams, overlays and tickers are still out, and
+so are map *pictures* from the article as references. The one screen allowed
+is a studio's wall behind the host, below.
+
+### Rich pictures
+
+A plain picture of the right thing is still a dull clip, so both steps are told
+to fill the frame.
+
+- **The planner** shows each fact at its richest true moment (the forge with
+  the sparks flying, not the sword in a case) and gives every beat the hour and
+  its light, the life around the subject and something moving in the air. Two
+  or three chapters, at the story's turn and its payoff, are set pieces staged
+  at full scale. The world changes from chapter to chapter: day and night,
+  indoors and out, vast and intimate. The bible states the look the way a
+  cinematographer would pitch it: lens and format, a grade of three named
+  colours, the signature light.
+- **The director** builds the world around the beat's subject and action:
+  depth in three layers (something close to the lens, the subject, a far
+  background), a light with a source and an hour, air the light can catch,
+  at least two things moving besides the main action, and materials and
+  colours by name. It is still one action and one camera move: the richness
+  is in the world, not in more events.
+
+In a dark chapter the richness is in the place and its light. No weapon is
+fired or raised and nobody is seen hurt, even when the beat mentions it;
+`directorMessage()` repeats that for each dark chapter.
+
+Shots are longer for it: the director writes 4-6 sentences instead of 3-5, and
+in tests the assembled prompts grew by about a sixth to a half.
+
+### The host on screen
+
+A chapter with the host on screen is never a talking head. Its beat says two
+things, and the director's rules ask for the same two:
+
+- **What is behind the host is what the line is about.** On location it is the
+  real place, on the spot. In a studio format it is the set's wall: a
+  wall-sized map or weather map with no lettering, or a video wall playing
+  footage of the place or a fly-through of it, pictures only. The bible says
+  the wall is there; each chapter says what it shows, so it changes from clip
+  to clip while the rest of the set stays the same.
+- **The host does something with it.** One action through the 12 seconds:
+  walking through the scene while the camera moves with them, picking the
+  thing up, stepping across to the map and pointing into it. They keep their
+  face to the camera while they speak.
+
+`planMessage()` and `directorMessage()` repeat this at the end of the request,
+because a rule in the middle of the system prompt was not enough for the
+Workers AI fallback: it kept parking the host at the desk. In a dark chapter
+the host stands or walks slowly and handles nothing for effect.
+
+### Language
+
+An article from another Wikipedia (`?lang=cs`) gets an episode in its own
+language. `languageName()` turns the edition's code into the language's English
+name. The planner and the script editor write everything that is said or shown
+as text (show name, titles, lines) in that language, and keep `format`,
+`bible`, `voice` and every `beat` in English, because those are instructions
+for the video model. The director writes its fields in English too, and
+`spokenLine()` tags the line with the language, `<d>[Czech] …</d>`, which is
+how MiniMax H3 is told what to speak. Its model card lists Arabic, Chinese,
+English, French, German, Italian, Japanese, Korean, Portuguese, Russian and
+Spanish as stable and other languages as supported "to varying degrees".
+`spokenWords()` measures a line in a language written without spaces.
+
 ## 3b. The script editor
 
 The planner writes the facts, the shots and a first voiceover in one call, and
@@ -110,8 +222,9 @@ order, with links that aren't true ("Which brings us to...", "Long before
 that...") and teaser fragments to fill the word count ("Which led directly to
 the streets of Naples."). Read one after another, the lines sound like a list.
 
-So once the plan is ready, the client sends it to `/api/script`: `SCRIPT_SYSTEM`,
-`scriptMessage()` and `ScriptSchema` in `src/shared/show.ts`. The editor works
+So once the plan is ready, the client sends it to `/api/script`: `SCRIPT_SYSTEM`
+and `scriptMessage()` in `src/shared/show.ts`, and `ScriptSchema` in
+`src/shared/schemas.ts`. The editor works
 like a head writer reading the script aloud with the shots in front of them:
 
 - It gets each chapter's fact and shot, not its draft line: with the drafts in
@@ -133,7 +246,7 @@ before it starts a new scene if another chapter now comes first, and the theme
 music follows whichever chapter closes.
 
 Chapter 1 is being filmed while the editor works, so it keeps its place and its
-line. Chapter 2 waits for the edit, which takes 2-4 s on Gemini 3.5 Flash-Lite,
+line. Chapter 2 waits for the edit, which takes 4-5 s on DeepSeek V4.1 Flash,
 well inside the time chapter 1 takes to film and play; after `SCRIPT_WAIT_MS`
 (12 s), or on any error, the episode keeps the planner's script.
 
@@ -256,51 +369,87 @@ WebRTC; the app doesn't edit video.
 The app keeps `EPISODE.clipsAhead` clips in the queue ahead of the one playing,
 and has the director write the next chapter while earlier clips are filmed.
 
-The end of the episode is timed by what plays, not by the model's messages.
-`clip_finished` means the last clip has been *sent*, and the network can still
-hold a second or two of it. So `signOff()` waits, through `untilStill()` in
+A clip can also fail to build (`clip_failed`), and the viewer can skip one
+(Skip is the model's `stop`, which answers `clip_stopped`, not
+`clip_finished`). A chapter that was scripted to continue a failed clip is
+scripted again, because its prompt names that clip's tail.
+
+The episode is over when every chapter has been sent, or given up on, and no
+clip is left to build or play: `wrapUp()` asks this each time a clip ends,
+fails or can't be sent. It doesn't wait for the last chapter's clip to finish,
+because that clip may be the one that failed.
+
+The end is then timed by what plays, not by the model's messages.
+`clip_finished` means a clip has been *sent*, and the network can still hold a
+second or two of it. So `signOff()` waits, through `untilStill()` in
 `src/client/signoff.ts`, until the picture has stopped changing and the sound
 has gone quiet for half a second (at most 4 s). Only then does the TV go to
-snow and show the end card, and the session disconnects after that.
+snow and show the end card, and the session disconnects after that. A late
+reel is handled the same way: "Rolling the next reel…" comes up, and the
+recording is held, only once the picture has stopped.
 
 ## Timing
 
 Measured on the deployed app:
 
-| Step | Gemini via Cloudflare AI Gateway | Workers AI fallback (gpt-oss-20b) |
+| Step | Default model | Workers AI fallback (gpt-oss-20b) |
 | --- | --- | --- |
-| Seriousness check and plan (Gemini 3.5 Flash-Lite) | 7-16 s, up to 25 s for a long article (measured locally) | 17-39 s |
-| Script editor (Gemini 3.5 Flash-Lite) | 2-4 s, while chapter 1 films | 14-38 s (then the plan's script is kept) |
+| Seriousness check and plan (DeepSeek V4.1 Flash on Workers AI) | 23-32 s (measured locally; the check is 1-2 s of it) | 17-39 s |
+| Script editor (DeepSeek V4.1 Flash on Workers AI) | 4-5 s, while chapter 1 films (measured locally) | 14-38 s (then the plan's script is kept) |
 | Director, each chapter (Gemini 2.5 Flash Lite) | about 1.5 s | about 3 s, sometimes much longer |
 | Filming a 10 s clip | 7-8 s | 7-8 s |
-| First picture after Watch | 11-14 s when the planner was 2.5 Flash Lite; not yet re-measured | 30-60 s |
+| First picture after Watch | not yet measured with this planner | 30-60 s |
 
 A 10-second clip takes 7 to 8 seconds to film, so keeping two clips ahead is
 enough for smooth playback. Clips are now 12 seconds, which hasn't been timed
 yet; filming should still take less than a clip plays. With longer clips or a slower model, raise
 `EPISODE.clipsAhead`.
 
+## The cache
+
+A plan is kept for a day in the `EPISODES` store (Workers KV), under the
+article, its language and the show style. The next viewer of the same three gets
+that plan back in a few hundredths of a second, with no call to the planner, the
+check for serious topics or the picture checks; `cached: true` in the answer
+says so, and the control room log shows "from the cache". The script editor's
+answer is kept the same way, under the text of its own request, so a plan from
+the cache finds its edit there too. The director is not cached: its request
+carries what the clip before it looked like.
+
+The plan's key also carries a fingerprint of the planner's instructions, its
+schema and `PLAN_MODEL`. Change any of them and every article is planned again;
+nothing has to be cleared by hand. Everyone who watches a cached article in one
+style hears the same script for that day, though each clip is still filmed
+anew. An edit to the Wikipedia article shows up when the entry expires.
+
+`cached()` in `src/worker/api.ts` does all of it. Without the binding, or if
+the store fails, the routes work as they did. While `npm run dev` runs, send
+`"fresh": true` in the body of `/api/plan` to plan again; local dev keeps its
+own store on disk, under `.wrangler/`.
+
 ## The language model
 
 `src/worker/llm.ts` chooses the model from `PLAN_MODEL`, `SCRIPT_MODEL` and
 `DIRECTOR_MODEL` in `wrangler.jsonc`:
 
-- an id that starts with `@cf/` runs on Workers AI;
+- an id that starts with `@cf/` runs on Workers AI, with no key and no credits;
 - a `google/…` id runs on Gemini through Cloudflare AI Gateway, paid with the
   account's AI Gateway credits or a Google key stored in the gateway.
 
-Every call goes through `llmCall()`. If the gateway fails, it tries again on
+Every call goes through `llmCall()`. If the provider fails, it tries again on
 Workers AI, and once more if the answer can't be read. While `npm run dev` runs,
 send `"model"` in the body of `/api/plan`, `/api/script` or `/api/director` to
 try a model on one request.
 
-The planner runs on Gemini 3.5 Flash-Lite and the director on Gemini 2.5 Flash
-Lite. In tests on the same prompt, 2.5 Flash Lite planned faster but wrote vaguer
-lines with more filler; 3.5 Flash-Lite put more facts in each line. The director
-only fills in shot fields, so it keeps the faster model. The script editor runs
-on 3.5 Flash-Lite too: Gemini 3.5 Flash thinks for thousands of tokens first,
-runs out of output before the script is finished, and is too slow for the time
-chapter 1 gives it.
+The planner and the script editor run on DeepSeek V4.1 Flash, and the director
+on Gemini 2.5 Flash Lite. DeepSeek plays a show style's frame fully (a
+telenovela comes back as a love story) and keeps the article's facts in the
+lines. It is a reasoning model: left to think, it uses the whole output limit
+and returns nothing, so `llm.ts` sends `reasoning_effort: "none"` with every
+DeepSeek call. The planner used to run on Gemini 3.5 Flash-Lite, which plans
+in 7-16 s; set `PLAN_MODEL` and `SCRIPT_MODEL` to `google/gemini-3.5-flash-lite`
+to go back. The director only fills in shot fields, so it keeps the fastest
+model; DeepSeek takes 4-5 s a chapter there.
 
 ## Ideas for copies
 

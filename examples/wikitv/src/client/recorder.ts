@@ -1,6 +1,6 @@
 // Saving an episode. The video model streams the episode live and keeps no
 // file, so the browser records what plays: every new frame is drawn onto a
-// canvas with the WikiTV bug in the corner, and MediaRecorder encodes that
+// canvas with the station bug in the corner, and MediaRecorder encodes that
 // canvas and the audio track while they play. The file is ready the moment the
 // episode ends: nothing is uploaded, and nothing is encoded twice.
 //
@@ -15,13 +15,13 @@
 // picture size once, at the top, so a canvas that changed size mid-recording
 // would make every frame after the change undecodable.
 
+import { APP } from "../shared/config";
+import { MARK_H, MARK_LINES, MARK_W } from "../shared/mark";
+
 const TYPES = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
 
-const PAPER = "#f7f2e8";
-const SCREEN = "#0c0e0d";
-const INK = "#171412";
-const ACCENT = "#e8472c";
-const SERIF = 'Georgia, "Times New Roman", serif';
+const SCREEN = "#030F1B";
+const FACE = '"Geist Variable", ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 // Chrome and Edge can read a video track frame by frame on the page. Unlike
 // frame callbacks, that keeps going at full rate in a background tab.
@@ -172,32 +172,31 @@ export class EpisodeRecorder {
   }
 }
 
-/** The WikiTV bug, drawn once for a frame of the given height: the little TV, the name, and the site. */
+/** The station bug, drawn once for a frame of the given height: the mark, the name, and the site. */
 function drawBug(frameHeight: number): HTMLCanvasElement {
   const u = frameHeight / 100;
   const site = location.hostname.replace(/^www\./, "");
-  const nameSize = 4.4 * u;
+  const nameSize = 4 * u;
   const siteSize = 2.1 * u;
-  const lineGap = 0.7 * u;
-  const logoH = 6.2 * u;
-  const scale = logoH / 44;
-  const logoW = 48 * scale;
-  const gap = 1.3 * u;
+  const lineGap = 0.8 * u;
+  const logoH = 4 * u;
+  const scale = logoH / MARK_H;
+  const logoW = MARK_W * scale;
+  const gap = 1.4 * u;
   const pad = 1.6 * u; // room for the shadow
 
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d")!;
-  const nameFont = `400 ${nameSize}px ${SERIF}`;
-  const tvFont = `italic 400 ${nameSize}px ${SERIF}`;
-  const siteFont = `500 ${siteSize}px ui-sans-serif, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const nameFont = `700 ${nameSize}px ${FACE}`;
+  const siteFont = `500 ${siteSize}px ${FACE}`;
   ctx.font = nameFont;
-  const wikiW = ctx.measureText("Wiki").width;
-  ctx.font = tvFont;
-  const tvW = ctx.measureText("TV").width;
+  if ("letterSpacing" in ctx) ctx.letterSpacing = `${-0.04 * nameSize}px`;
+  const nameW = ctx.measureText(APP.station).width;
   ctx.font = siteFont;
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
   const siteW = ctx.measureText(site).width;
-  const textW = Math.max(wikiW + tvW, siteW);
-  const textH = nameSize * 0.82 + lineGap + siteSize * 0.75;
+  const textW = Math.max(nameW, siteW);
+  const textH = nameSize * 0.75 + lineGap + siteSize * 0.75;
   const height = Math.max(logoH, textH);
   canvas.width = Math.ceil(pad * 2 + logoW + gap + textW);
   canvas.height = Math.ceil(pad * 2 + height);
@@ -206,53 +205,31 @@ function drawBug(frameHeight: number): HTMLCanvasElement {
   ctx.shadowBlur = 1.2 * u;
   ctx.shadowOffsetY = 0.2 * u;
 
-  // The TV, the same drawing as the logo (48×44 units).
+  // The mark, the same drawing as the logo, beside the name's first line.
+  const top = pad + (height - textH) / 2;
+  const baseline = top + nameSize * 0.75;
   ctx.save();
-  ctx.translate(pad, pad + (height - logoH) / 2);
+  ctx.translate(pad, baseline - nameSize * 0.75 / 2 - logoH / 2);
   ctx.scale(scale, scale);
-  ctx.strokeStyle = PAPER;
-  ctx.lineWidth = 2.5;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(14, 3);
-  ctx.lineTo(24, 11);
-  ctx.lineTo(34, 3);
-  ctx.stroke();
-  ctx.fillStyle = PAPER;
-  ctx.beginPath();
-  ctx.roundRect(2, 10, 44, 31, 7);
-  ctx.fill();
-  ctx.shadowColor = "transparent";
-  ctx.fillStyle = SCREEN;
-  ctx.beginPath();
-  ctx.roundRect(6, 14, 30, 23, 4);
-  ctx.fill();
-  ctx.fillStyle = PAPER;
-  ctx.font = `700 17px ${SERIF}`;
-  ctx.textAlign = "center";
-  ctx.fillText("W", 21, 31.5);
-  ctx.fillStyle = ACCENT;
-  ctx.beginPath();
-  ctx.arc(41, 19, 2.2, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fillStyle = INK;
-  ctx.beginPath();
-  ctx.arc(41, 27, 2.2, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.fillStyle = "rgba(250,252,255,.7)";
+  for (const l of MARK_LINES) {
+    const path = new Path2D(l.d);
+    ctx.save();
+    ctx.translate(l.x, l.y);
+    ctx.fill(path);
+    ctx.restore();
+  }
   ctx.restore();
 
   // The name, then the site under it.
   const x = pad + logoW + gap;
-  const top = pad + (height - textH) / 2;
-  const baseline = top + nameSize * 0.82;
   ctx.textAlign = "left";
-  ctx.fillStyle = "#fff";
+  ctx.fillStyle = "#FAFCFF";
   ctx.font = nameFont;
-  ctx.fillText("Wiki", x, baseline);
-  ctx.fillStyle = ACCENT;
-  ctx.font = tvFont;
-  ctx.fillText("TV", x + wikiW, baseline);
-  ctx.fillStyle = "rgba(255,255,255,.8)";
+  if ("letterSpacing" in ctx) ctx.letterSpacing = `${-0.04 * nameSize}px`;
+  ctx.fillText(APP.station, x, baseline);
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
+  ctx.fillStyle = "rgba(250,252,255,.75)";
   ctx.font = siteFont;
   ctx.fillText(site, x, baseline + lineGap + siteSize * 0.75);
   return canvas;

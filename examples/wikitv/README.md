@@ -19,12 +19,15 @@ and the later chapters are filmed while the earlier ones play.
 - **It is Wikipedia.** The app shows the real Wikipedia page, with Wikipedia's
   own layout, on your domain. `/wiki/Octopus` here is `/wiki/Octopus` on
   Wikipedia, so you can swap the domain in any article link. Links, search and
-  other languages (`?lang=fr`) stay in the app. Phones get Wikipedia's mobile
+  other languages (`?lang=fr`) stay in the app, and an article in another
+  language gets an episode spoken in that language. Phones get Wikipedia's mobile
   layout.
-- **Press Watch.** A highlighter sweeps down the page while the episode is
-  planned. Then the page shrinks into a TV and the episode starts. A guide lists
-  the chapters as they are written, filmed and shown. Open a chapter to read
-  the exact prompt its clip was filmed from.
+- **Press Watch.** While the episode is planned, the page turns into an old TV
+  tuning in a weak channel: light snow and wavering rows that clear as the
+  tuner homes in, until it locks on. Then the page shrinks into a TV and the episode
+  starts. A row of instant prints along the bottom shows the chapters as they
+  are written, filmed and shown. Open a chapter to read the exact prompt its clip
+  was filmed from in the control room.
 - **Read along.** The TV moves to a corner and the page follows the section on
   air.
 - **Turn it off.** The TV switches off like an old CRT, and the page comes back
@@ -84,16 +87,16 @@ episode is prepared.
   up.
 - A Reactor API key. Make one on [reactor.inc](https://reactor.inc), under
   **API Keys**.
-- A Cloudflare account. The app runs as a Cloudflare Worker, and the planner and
-  director run on your account through its AI binding, so the app needs no LLM
-  key.
-- AI Gateway credits on that account, for a fast start. With credits, the
-  planner uses Gemini 3.5 Flash-Lite and the director Gemini 2.5 Flash Lite,
-  through [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/),
-  and an episode is planned in about 7 to 16 seconds (up to 25 for a long
-  article). Without them, the app uses a model on
-  Workers AI instead: it still works, but planning takes 20 to 40 seconds. A
-  Google AI Studio key stored in the gateway works instead of credits.
+- A Cloudflare account. The app runs as a Cloudflare Worker, and every language
+  model runs on your account through its AI binding, so the app needs no LLM
+  key. The planner and the script editor use DeepSeek V4.1 Flash on Workers AI,
+  and an episode is planned in about 23 to 32 seconds.
+- AI Gateway credits on that account, for the director and the picture checks.
+  With credits, they use Gemini through
+  [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/); a
+  Google AI Studio key stored in the gateway works instead. Without either,
+  they use a model on Workers AI: it still works, but the shots are plainer and
+  a chapter sometimes has to be improvised.
 
 ## Run it
 
@@ -149,10 +152,12 @@ name your site (Wikimedia asks every client to identify itself), and
 | Name | Where | What it does |
 | --- | --- | --- |
 | `REACTOR_API_KEY` | secret | Exchanged in the Worker for a 30-minute token that can open one video session. It never reaches the browser. |
-| `PLAN_MODEL` | `wrangler.jsonc` | The planner's model. Default `google/gemini-3.5-flash-lite`. |
-| `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model. Same default. |
+| `PLAN_MODEL` | `wrangler.jsonc` | The planner's model, and the check for serious topics. Default `@cf/deepseek-ai/deepseek-v4.1-flash-1017`. |
+| `SCRIPT_MODEL` | `wrangler.jsonc` | The script editor's model. Same default. |
+| `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model, called once per chapter. Default `google/gemini-2.5-flash-lite`. |
 | `VISION_MODEL` | `wrangler.jsonc` | Finds the host's face in the video. Default `google/gemini-3.5-flash`. |
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
+| `EPISODES` | `wrangler.jsonc` | A Workers KV store that keeps each planned episode for a day, so the next viewer of the same article and show style starts without waiting for the planner. `npm run deploy` creates it the first time. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
 | `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |
 | `CANONICAL_HOST` | optional secret | Your own domain. Page visits on any other host (workers.dev, `www.`) are redirected there. |
@@ -173,8 +178,8 @@ When you press Watch:
 
 1. **Plan** (`/api/plan`). The Worker fetches the article's text and pictures.
    A quick check decides if the topic is serious. Then the planner returns the
-   episode: a show name, a host who stays the same in every chapter, and 6 to 20
-   chapters, more for a longer article, each with what we see, the line the host says, and an article
+   episode: a show name, a host who stays the same in every chapter, and 9 to 15
+   chapters (two to three minutes), more for a longer article, each with what we see, the line the host says, and an article
    picture to use, if any.
 2. **Direct** (`/api/director`). For each chapter, the director describes the
    shot: who is on screen, the action, the camera, the sounds, the music. The
@@ -198,7 +203,9 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | Path | What it is |
 | --- | --- |
 | `src/shared/config.ts` | Name, links and pacing: what a copy changes first. |
+| `src/shared/mark.ts` | The station mark, for the bar, the header logo and the recording. |
 | `src/shared/show.ts` | Show styles, the planner and director prompts, and the prompt assembly. |
+| `src/shared/schemas.ts` | The formats the language models answer in (zod). Only the Worker imports it. |
 | `src/worker/index.ts` | The Worker's routes. |
 | `src/worker/wiki.ts` | The Wikipedia proxy. |
 | `src/worker/api.ts` | The token, plan, director, picture and face routes. |
@@ -206,12 +213,15 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/worker/llm.ts` | Chooses the language model. |
 | `src/worker/analytics.ts` | Optional PostHog analytics: the browser's settings and the `/ingest` proxy. |
 | `src/client/App.tsx` | The bar and the Watch flow. |
-| `src/client/Episode.tsx` | The episode: the clip queue, the TV and the guide. |
+| `src/client/Episode.tsx` | The episode: the clip queue, the TV and the control room. |
+| `src/client/Player.tsx` | The chapter prints, the narration followed word by word, and the programme clock. |
+| `src/client/icons.tsx` | The symbols on the player's keys. |
 | `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
 | `src/client/recorder.ts` | Records the episode with the WikiTV mark on it, for Download. |
 | `src/client/Share.tsx` | The share panel: the device's share sheet with the video, and posts that save the video as they open. |
 | `src/client/signoff.ts` | Tells when the last clip has really finished playing, so the end card doesn't cut it off. |
 | `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |
+| `src/client/signal.ts` | The page tuning in like a weak analog channel while the episode is planned (snow drawn once and only moved, scanlines and a grey wash, so the GPU does it all). The TV's own snow (`Static.tsx`) uses the same snow. |
 | `src/client/Intro.tsx` | The welcome shown on a first visit. |
 | `src/client/Remix.tsx` | The Remix button and panel. |
 | `src/client/analytics.ts` | Loads PostHog when the Worker has a key, and the list of events. |
@@ -225,7 +235,10 @@ the prompts, the timings, and how to use another source than Wikipedia.
 ## Change it
 
 - **Show styles:** `VIBES` in `src/shared/show.ts`. Each style is a label, an
-  emoji and one sentence telling the planner what kind of show to make.
+  emoji, a `hint` (the format, its host and its moves: how it opens, turns and
+  signs off), a `frame` (how the format recasts the true story: a telenovela's
+  love story, a noir's case), the `broll` its crew shoots, and the host's
+  `delivery`.
 - **Pacing:** `EPISODE` in `src/shared/config.ts`. If clips take longer to film
   than to play, queue more ahead.
 - **Language model:** `PLAN_MODEL` and `DIRECTOR_MODEL` in `wrangler.jsonc`. An

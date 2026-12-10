@@ -3,6 +3,8 @@
 // with the Web Animations API, so it works in every modern browser.
 
 const EASE = "cubic-bezier(.77,0,.18,1)";
+/** Quick off the mark, soft landing: for a move that answers a tap. */
+const EASE_OUT = "cubic-bezier(.2,.8,.2,1)";
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function page(): HTMLElement {
@@ -10,6 +12,7 @@ function page(): HTMLElement {
 }
 
 let frozenAt = 0;
+let hiding = 0;
 
 /** Pin the page where it is so it can be animated as one picture. */
 export function freezePage() {
@@ -26,9 +29,22 @@ export function unfreezePage(y?: number) {
   const p = page();
   if (!p.dataset.frozen) return;
   delete p.dataset.frozen;
+  clearTimeout(hiding);
   p.classList.remove("wtv-frozen", "wtv-in-tv", "wtv-hidden");
   p.getAnimations().forEach((a) => a.cancel());
   window.scrollTo({ top: y ?? frozenAt, behavior: "instant" as ScrollBehavior });
+}
+
+/**
+ * Back from read-along: the frozen page is behind the theater again. Hide it
+ * once the backdrop has covered it, so the browser stops laying it out.
+ */
+export function hidePageBehind(after = 900) {
+  clearTimeout(hiding);
+  hiding = window.setTimeout(() => {
+    const p = page();
+    if (p.dataset.frozen && !p.classList.contains("wtv-in-tv")) p.classList.add("wtv-hidden");
+  }, after);
 }
 
 /** The transform that maps the full-viewport page onto a screen rectangle, cropping like object-fit: cover. */
@@ -46,12 +62,27 @@ function fit(rect: DOMRect, radius: number) {
 
 const FULL = { transform: "translate(0px, 0px) scale(1)", clipPath: "inset(0px 0px 0px 0px round 0px)" };
 
+/**
+ * Where an element rests on screen, leaving out any transform that is playing
+ * on it or around it. The TV scales in while the page moves into its screen, so
+ * getBoundingClientRect() would give a screen that is still too big.
+ */
+function restingRect(el: HTMLElement): DOMRect {
+  let x = 0;
+  let y = 0;
+  for (let e: HTMLElement | null = el; e; e = e.offsetParent as HTMLElement | null) {
+    x += e.offsetLeft + (e === el ? 0 : e.clientLeft);
+    y += e.offsetTop + (e === el ? 0 : e.clientTop);
+  }
+  return new DOMRect(x, y, el.offsetWidth, el.offsetHeight);
+}
+
 /** Shrink the frozen page into `screen`, then flash it out like a channel change. */
 export async function pageIntoScreen(screen: HTMLElement) {
   const p = page();
   freezePage();
   p.classList.add("wtv-in-tv");
-  const end = fit(screen.getBoundingClientRect(), 14);
+  const end = fit(restingRect(screen), 14);
   if (!reduced()) {
     await p.animate(
       [
@@ -78,10 +109,11 @@ export async function pageIntoScreen(screen: HTMLElement) {
 export async function pageOutOfScreen(screen: HTMLElement, scrollTo?: number) {
   const p = page();
   freezePage();
-  if (scrollTo !== undefined) p.scrollTop = scrollTo;
+  // Show the page first: while it is hidden the browser skips its layout, so it has nowhere to scroll to.
   p.classList.remove("wtv-hidden");
   p.classList.add("wtv-in-tv");
-  const start = fit(screen.getBoundingClientRect(), 14);
+  p.scrollTop = scrollTo ?? frozenAt;
+  const start = fit(restingRect(screen), 14);
   if (!reduced()) {
     await p.animate(
       [
@@ -89,7 +121,7 @@ export async function pageOutOfScreen(screen: HTMLElement, scrollTo?: number) {
         { ...start, opacity: 1, filter: "brightness(1.4) saturate(.6)", offset: 0.18 },
         { ...FULL, opacity: 1, filter: "brightness(1) saturate(1)" },
       ],
-      { duration: 900, easing: EASE, fill: "forwards" },
+      { duration: 720, easing: EASE, fill: "forwards" },
     ).finished;
   }
   unfreezePage(scrollTo);
@@ -136,63 +168,20 @@ export function flip(el: HTMLElement, from: DOMRect, duration = 520) {
 }
 
 /**
- * The "reading" sweep: a highlighter beam runs down the page while the
- * planner works, and pictures it passes get a camera flash.
- * Returns a stop function that resolves once the current sweep finishes.
+ * Carry the picture from where it was to where it is now. The video's box is
+ * as large as it must be to cover its screen (see .wtv-video in client.css),
+ * so when the screen changes size the picture only moves and, if the crop
+ * changed, scales. Both are transforms, which the browser animates without
+ * laying anything out again.
  */
-export function startReading(): () => Promise<void> {
-  const scan = document.createElement("div");
-  scan.className = "wtv-scan";
-  scan.innerHTML = `<div class="wtv-scan-band"></div><div class="wtv-scan-line"></div>`;
-  document.getElementById("wtv-root")!.append(scan);
-  const SWEEP = 1700;
-  let running = true;
-  let sweeps = 0;
-  let timers: number[] = [];
-  let resolveDone: (() => void) | null = null;
-  const done = new Promise<void>((r) => (resolveDone = r));
-
-  const sweep = () => {
-    if (!running) {
-      scan.classList.add("wtv-scan-out");
-      setTimeout(() => {
-        scan.remove();
-        resolveDone?.();
-      }, 350);
-      return;
-    }
-    sweeps += 1;
-    scan.style.setProperty("--wtv-sweep", `${SWEEP}ms`);
-    scan.classList.remove("wtv-sweeping");
-    void scan.offsetWidth; // restart the CSS animation
-    scan.classList.add("wtv-sweeping");
-    // Flash the pictures the beam passes over.
-    const vh = window.innerHeight;
-    timers.forEach(clearTimeout);
-    timers = [];
-    document.querySelectorAll<HTMLElement>("#wtv-page .mw-parser-output img, #wtv-page .mw-parser-output p").forEach((el) => {
-      const r = el.getBoundingClientRect();
-      if (r.bottom < 0 || r.top > vh || r.height < 8) return;
-      const at = (Math.max(0, r.top) / vh) * SWEEP;
-      timers.push(
-        window.setTimeout(() => {
-          el.classList.remove("wtv-read", "wtv-snap");
-          void el.offsetWidth;
-          el.classList.add(el.tagName === "IMG" ? "wtv-snap" : "wtv-read");
-        }, at),
-      );
-    });
-    window.setTimeout(sweep, SWEEP);
-  };
-  sweep();
-
-  return async () => {
-    running = false;
-    await done;
-    timers.forEach(clearTimeout);
-    document.querySelectorAll(".wtv-read, .wtv-snap").forEach((el) => el.classList.remove("wtv-read", "wtv-snap"));
-    void sweeps;
-  };
+export function glide(video: HTMLElement, from: DOMRect, duration = 360) {
+  const to = video.getBoundingClientRect();
+  if (reduced() || !to.width || !from.width) return;
+  const dx = from.left + from.width / 2 - (to.left + to.width / 2);
+  const dy = from.top + from.height / 2 - (to.top + to.height / 2);
+  const scale = from.width / to.width;
+  if (Math.abs(dx) < 1 && Math.abs(dy) < 1 && Math.abs(scale - 1) < 0.002) return;
+  video.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${scale})` }, { transform: "none" }], { duration, easing: EASE_OUT });
 }
 
 /** Mark the section of the page that is on air, and optionally scroll to it. */

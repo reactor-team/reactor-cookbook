@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PikaH3FlexMainVideoView, usePikaH3Flex, usePikaH3FlexMessage, usePikaH3FlexTrack } from "@reactor-models/pika-h3-flex";
 import { VIBES, applyScript, musicBed, spokenLine, type ScriptEdit, type ClipFormat, type MusicCue, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
 import { Static } from "./Static";
-import { MakeYourOwn, PoweredBy, ReactorBadge } from "./PoweredBy";
-import { crtOff, crtOn, flip, highlightSection } from "./transitions";
+import { MakeYourOwn, PoweredBy } from "./PoweredBy";
+import { Icon } from "./icons";
+import { FilmStrip, Narration, ProgramTime, chapterStart, timecode, type Clock, type StripState as ChapterState } from "./Player";
+import { crtOff, crtOn, flip, glide, highlightSection } from "./transitions";
 import { HostCatcher, type HostCrop } from "./host";
 import { EpisodeRecorder } from "./recorder";
 import { SharePanel, watchUrl } from "./Share";
@@ -22,7 +24,6 @@ const RECENT_PROMPTS = EPISODE.recentPrompts;
 type Plan = PlanResponse["plan"];
 type Model = ReturnType<typeof usePikaH3Flex>;
 type FileRef = Awaited<ReturnType<Model["uploadFile"]>>;
-type ChapterState = "waiting" | "writing" | "building" | "ready" | "onair" | "aired" | "failed";
 type Prepared = { index: number; format: ClipFormat; text: string; picture: string | null; from: string | null; host: FileRef | null };
 export type Mode = "reading" | "opening" | "theater" | "pip" | "closing";
 export type OnAir = { show: string; chapter: number; total: number; title: string } | null;
@@ -76,7 +77,10 @@ export function Episode(props: {
   const [captions, setCaptions] = useState(true);
   const [joke, setJoke] = useState(0);
   const [waitingForReel, setWaitingForReel] = useState(false);
-  const [log, setLog] = useState<string[]>([]);
+  // Skip was pressed and the next clip has not started yet.
+  const [skipping, setSkipping] = useState(false);
+  const skipTimer = useRef(0);
+  const [log] = useState(createLog);
   const [ahead, setAhead] = useState<string[]>([]);
   const [enqueuing, setEnqueuing] = useState(false);
   const [tick, setTick] = useState(0);
@@ -104,7 +108,23 @@ export function Episode(props: {
   const hostCatcher = useRef<HostCatcher | null>(null);
   const hostRef = useRef<{ ref: FileRef; clarity: number } | null>(null);
   const [hostThumb, setHostThumb] = useState<string | null>(null);
-  const lastClip = useRef<string | null>(null);
+  // The player: where the broadcast is, a frame from each chapter that has aired, and the viewer's settings.
+  const [clock, setClock] = useState<Clock | null>(null);
+  const [frames, setFrames] = useState<Record<number, string>>({});
+  // The control room (every chapter's prompt, the script, the log) is a drawer on wide
+  // screens, where the film strip carries the chapters; narrower, it is the list under the picture.
+  const [guideOpen, setGuideOpen] = useState(() => !matchMedia("(min-width: 1001px)").matches);
+  const [stripOpen, setStripOpen] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const chaptersRef = useRef<HTMLOListElement>(null);
+  /** Clips the model has been sent that have not finished, been skipped or failed. With every chapter sent and none left here, the episode is over. */
+  const pending = useRef(new Set<string>());
+  /** Clips that failed to build: a chapter scripted to continue one is scripted again. */
+  const lostReels = useRef(new Set<string>());
+  /** The clip on air, from its first frames until the model has sent its last. */
+  const airing = useRef<string | null>(null);
+  const over = useRef(false);
   const started = useRef(false);
   // For analytics: when Watch was pressed, and when the first picture came up.
   const watchedAt = useRef(performance.now());
@@ -118,7 +138,7 @@ export function Episode(props: {
   const latest = useRef({ model, props });
   latest.current = { model, props };
 
-  const say = (line: string) => setLog((l) => [`${new Date().toLocaleTimeString()}  ${line}`, ...l].slice(0, 120));
+  const say = log.add;
   const step = (text: string) => setSteps((s) => [...s.map((x) => ({ ...x, done: true })), { text, done: false }]);
   const setState = (i: number, s: ChapterState) => setStates((all) => all.map((x, j) => (j === i ? s : x)));
 
@@ -140,7 +160,7 @@ export function Episode(props: {
       }).then(async (res) => {
         const data = (await res.json()) as Partial<PlanResponse> & { error?: string };
         if (!res.ok || !data.plan) throw new Error(data.error ?? "The showrunner failed.");
-        say(`plan (${((data.ms ?? 0) / 1000).toFixed(1)}s): ${data.plan.show}, ${data.plan.chapters.length} chapters${data.serious ? ", played straight" : ""}`);
+        say(`plan (${((data.ms ?? 0) / 1000).toFixed(1)}s${data.cached ? ", from the cache" : ""}): ${data.plan.show}, ${data.plan.chapters.length} chapters${data.serious ? ", played straight" : ""}`);
         seriousRef.current = Boolean(data.serious);
         setSerious(Boolean(data.serious));
         return data.plan;
@@ -197,12 +217,19 @@ export function Episode(props: {
   phaseRef.current = phase;
   useEffect(() => {
     if (model.status === "disconnected" && phaseRef.current === "live") {
-      const message = latest.current.model.lastError?.message ?? "We lost the signal.";
-      track("episode_failed", { message, stage: "live", seconds: secondsSince(pictureAt.current) });
-      setError(message);
-      setPhase("error");
+      // A refused command (a full queue, say) is also in lastError, and stays there
+      // until the next error: it is not why the signal went.
+      const last = latest.current.model.lastError;
+      fail((last?.operation !== "sendCommand" && last?.message) || "We lost the signal.");
     }
   }, [model.status]);
+
+  /** The broadcast broke after the TV came on: say why on the screen. */
+  function fail(message: string) {
+    track("episode_failed", { message, stage: "live", seconds: secondsSince(pictureAt.current) });
+    setError(message);
+    setPhase("error");
+  }
 
   usePikaH3FlexMessage((m) => {
     if (m.type === "queue_update") {
@@ -220,9 +247,12 @@ export function Episode(props: {
       say(`built   ch${(i ?? -1) + 1}  ${t ? ((performance.now() - t) / 1000).toFixed(1) : "?"}s after enqueue`);
       setTick((n) => n + 1);
     } else if (m.type === "clip_started") {
-      const i = chapterOf.current.get(m.clip.clip_id);
-      setAhead((a) => a.filter((id) => id !== m.clip.clip_id));
+      const id = m.clip.clip_id;
+      const i = chapterOf.current.get(id);
+      airing.current = id;
+      setAhead((a) => a.filter((x) => x !== id));
       setWaitingForReel(false);
+      setSkipping(false);
       setSteps((st) => st.map((x) => ({ ...x, done: true })));
       record();
       if (pictureAt.current === null) {
@@ -230,6 +260,9 @@ export function Episode(props: {
         track("episode_on_air", { seconds_to_picture: secondsSince(watchedAt.current), chapters: planRef.current?.chapters.length, serious: seriousRef.current });
       }
       if (i !== undefined) {
+        setClock({ chapter: i, startedAt: performance.now(), done: false });
+        // A frame for the chapter's print, unless it was skipped before then: the frame would be the next chapter's.
+        setTimeout(() => airing.current === id && grabFrame(i), 3000);
         const video = pictureEl.current?.querySelector("video");
         if (planRef.current?.chapters[i]?.host && video) hostCatcher.current?.watch(video);
         else hostCatcher.current?.stop();
@@ -240,26 +273,63 @@ export function Episode(props: {
         setStates((all) => all.map((x, j) => (j === i ? "onair" : j < i && x !== "failed" ? "aired" : x)));
       }
       say(`on air  ch${(i ?? -1) + 1}`);
-    } else if (m.type === "clip_finished") {
-      const i = chapterOf.current.get(m.clip.clip_id);
+    } else if (m.type === "clip_finished" || m.type === "clip_stopped") {
+      // Played to its end, or skipped (Skip is the model's stop, which answers
+      // clip_stopped): either way the model has sent all it will of this clip.
+      const id = m.clip.clip_id;
+      const i = chapterOf.current.get(id);
+      pending.current.delete(id);
+      if (airing.current === id) airing.current = null;
       if (i !== undefined) setState(i, "aired");
+      setClock((c) => (c && c.chapter === i ? { ...c, done: true } : c));
       hostCatcher.current?.stop();
-      if (m.clip.clip_id === lastClip.current) void signOff();
-      else if (readyRef.current === 0) {
-        setWaitingForReel(true);
-        recorder.current?.pause();
-      }
+      if (!wrapUp() && readyRef.current === 0) void lateReel();
     } else if (m.type === "clip_failed") {
-      const i = chapterOf.current.get(m.clip.clip_id);
-      setAhead((a) => a.filter((id) => id !== m.clip.clip_id));
-      if (tip.current === m.clip.clip_id) tip.current = m.clip.continue_from_clip_id ?? null;
-      if (prepared.current?.from === m.clip.clip_id) prepared.current = null;
+      const id = m.clip.clip_id;
+      const i = chapterOf.current.get(id);
+      pending.current.delete(id);
+      lostReels.current.add(id);
+      if (airing.current === id) airing.current = null;
+      setAhead((a) => a.filter((x) => x !== id));
+      // The next chapter continues from the last clip there is.
+      if (tip.current === id) tip.current = m.clip.continue_from_clip_id ?? null;
       if (i !== undefined) setState(i, "failed");
       say(`FAILED  ch${(i ?? -1) + 1}: ${m.reason}`);
-      if (m.clip.clip_id === lastClip.current) lastClip.current = tip.current;
+      wrapUp();
       setTick((n) => n + 1);
     }
   });
+
+  /**
+   * The episode is over once every chapter has been sent, or given up on, and no
+   * clip is left to build or play. This is asked whenever a clip ends, fails or
+   * can't be sent, because the last thing to happen is not always the last
+   * chapter finishing: its clip can fail, or be refused, after the one before it
+   * has played. True if the episode is over.
+   */
+  function wrapUp(): boolean {
+    const p = planRef.current;
+    if (over.current) return true;
+    // Not after the signal was lost or the TV was closed: then the screen already says why it stopped.
+    if (!p || unmounted.current || phaseRef.current !== "live") return false;
+    if (nextIndex.current < p.chapters.length || pending.current.size > 0) return false;
+    over.current = true;
+    void signOff();
+    return true;
+  }
+
+  /**
+   * A clip ended with no built clip waiting behind it. The model has sent the
+   * clip, but the network still holds its last second or two. So only when the
+   * picture has really stopped, and the next clip still hasn't started: say the
+   * reel is late, and hold the recording until it comes.
+   */
+  async function lateReel() {
+    await untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current);
+    if (unmounted.current || airing.current || over.current || phaseRef.current !== "live") return;
+    setWaitingForReel(true);
+    recorder.current?.pause();
+  }
 
   // Tell the bar what's on, and follow along on the page.
   useEffect(() => {
@@ -268,6 +338,10 @@ export function Episode(props: {
     const c = p.chapters[onAir];
     latest.current.props.onAir({ show: p.show, chapter: onAir + 1, total: p.chapters.length, title: c.title });
     lastScroll.current = highlightSection(c.heading, latest.current.props.mode === "pip");
+    // Keep the chapter on air in view in the guide, a row's height from the top.
+    const list = chaptersRef.current;
+    const row = list?.children[onAir] as HTMLElement | undefined;
+    if (list && row) list.scrollTo({ top: Math.max(0, row.offsetTop - list.offsetTop - row.offsetHeight), behavior: guideOpen ? "smooth" : "auto" });
   }, [onAir]);
 
   // The production line: script the next chapter while earlier clips build,
@@ -277,7 +351,9 @@ export function Episode(props: {
     if (phase !== "live" || !p || model.status !== "ready" || enqueuing) return;
     if (nextIndex.current >= p.chapters.length) return;
     const next = prepared.current;
-    if (!next || next.index !== nextIndex.current) {
+    // Not scripted yet, or scripted to continue a clip that has since failed (its
+    // prompt and format name that clip's tail): script it, from where things stand now.
+    if (!next || next.index !== nextIndex.current || (next.from && lostReels.current.has(next.from))) {
       if (!preparing.current) void prepare(nextIndex.current);
       return;
     }
@@ -296,32 +372,32 @@ export function Episode(props: {
    */
   async function editScript(p: Plan): Promise<ScriptEdit | null> {
     const t0 = performance.now();
-    const request = fetch("/api/script", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: page.title,
-        serious: seriousRef.current,
-        vibe,
-        show: p.show,
-        format: p.format,
-        voice: p.voice,
-        story: p.story,
-        chapters: p.chapters.map((c, i) => ({ title: c.title, beat: c.beat, line: c.line, dark: c.dark, host: c.host, fact: p.facts?.[i] })),
-      }),
-    })
-      .then(async (res) => {
-        const data = (await res.json()) as Partial<ScriptEdit> & { error?: string };
-        if (!res.ok || !data.order || !data.lines) throw new Error(data.error ?? String(res.status));
-        say(`script edited (${((performance.now() - t0) / 1000).toFixed(1)}s): order ${data.order.map((i) => i + 1).join(" ")}`);
-        return { order: data.order, lines: data.lines };
-      })
-      .catch((e: unknown) => {
-        say(`script editor: ${e instanceof Error ? e.message : e}; keeping the plan's script`);
-        return null;
+    try {
+      const res = await fetch("/api/script", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: page.title,
+          lang: page.lang,
+          serious: seriousRef.current,
+          vibe,
+          show: p.show,
+          format: p.format,
+          voice: p.voice,
+          story: p.story,
+          chapters: p.chapters.map((c, i) => ({ title: c.title, beat: c.beat, line: c.line, dark: c.dark, host: c.host, fact: p.facts?.[i] })),
+        }),
+        // Giving up also drops the request, so the Worker stops paying for an edit nobody will use.
+        signal: AbortSignal.timeout(SCRIPT_WAIT_MS),
       });
-    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), SCRIPT_WAIT_MS));
-    return Promise.race([request, late]);
+      const data = (await res.json()) as Partial<ScriptEdit> & { error?: string };
+      if (!res.ok || !data.order || !data.lines) throw new Error(data.error ?? String(res.status));
+      say(`script edited (${((performance.now() - t0) / 1000).toFixed(1)}s): order ${data.order.map((i) => i + 1).join(" ")}`);
+      return { order: data.order, lines: data.lines };
+    } catch (e) {
+      say(`script editor: ${e instanceof Error ? e.message : e}; keeping the plan's script`);
+      return null;
+    }
   }
 
   /** Before chapter 2 is scripted, put the editor's running order and lines into the plan, once. */
@@ -360,6 +436,7 @@ export function Episode(props: {
         body: JSON.stringify({
           serious: seriousRef.current,
           title: page.title,
+          lang: page.lang,
           show: p.show,
           format: p.format,
           bible: p.bible,
@@ -379,7 +456,7 @@ export function Episode(props: {
     } catch {
       say("director: request failed; improvising");
     }
-    if (!text) text = fallbackPrompt(chapter, p, format);
+    if (!text) text = fallbackPrompt(chapter, p, format, page.lang);
     say(`script  ch${index + 1} (${((performance.now() - t0) / 1000).toFixed(1)}s, ${format.kind}${from ? " +tail" : ""}${host ? " +host" : ""}${pic ? " +picture" : ""})`);
     prepared.current = { index, format, text, picture: pic, from, host };
     preparing.current = false;
@@ -412,11 +489,29 @@ export function Episode(props: {
 
   const unmounted = useRef(false);
 
+  /** Keep a frame of a chapter while it is on air, for its row in the guide. */
+  function grabFrame(index: number) {
+    const video = pictureEl.current?.querySelector("video");
+    if (unmounted.current || !video || !video.videoWidth) return;
+    const canvas = document.createElement("canvas");
+    canvas.width = 248;
+    canvas.height = Math.round((248 * video.videoHeight) / video.videoWidth);
+    canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const url = canvas.toDataURL("image/jpeg", 0.75);
+    setFrames((f) => ({ ...f, [index]: url }));
+  }
+
   /**
    * The last clip has been sent, but the network may still be playing the end
    * of it. Wait until the picture and sound have really stopped, then sign off.
    */
   async function signOff() {
+    // No clip ever played (each one failed or was refused): there is no episode to end.
+    if (pictureAt.current === null) {
+      fail("None of this episode's clips could be filmed. Try again in a moment.");
+      void latest.current.model.disconnect();
+      return;
+    }
     const t0 = performance.now();
     await untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current);
     if (unmounted.current) return;
@@ -505,13 +600,13 @@ export function Episode(props: {
       }
     }
     if (next.format.kind === "ref2va" && !params.reference_images && !next.from) {
-      params.prompt = fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" });
+      params.prompt = fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" }, page.lang);
     }
     let reply = await m.enqueue(params as Parameters<Model["enqueue"]>[0]).catch(() => undefined);
     let record = describeSent(params);
     if (!reply) {
       say(`enqueue refused for ch${next.index + 1}; retrying as a plain clip`);
-      const plain = { prompt: fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" }), seconds: CLIP_SECONDS };
+      const plain = { prompt: fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" }, page.lang), seconds: CLIP_SECONDS };
       reply = await m.enqueue(plain).catch(() => undefined);
       record = describeSent(plain);
     }
@@ -519,19 +614,20 @@ export function Episode(props: {
     if (reply) {
       const id = reply.clip.clip_id;
       tip.current = id;
+      pending.current.add(id);
       chapterOf.current.set(id, next.index);
       queuedAt.current.set(id, t0);
       recent.current = [...recent.current, next.text].slice(-RECENT_PROMPTS);
       setAhead((a) => [...a, id]);
       setState(next.index, "building");
-      if (next.index === p.chapters.length - 1) lastClip.current = id;
       say(`queued  ch${next.index + 1}`);
     } else {
       setState(next.index, "failed");
-      if (next.index === p.chapters.length - 1) lastClip.current = tip.current;
     }
     nextIndex.current = next.index + 1;
     setEnqueuing(false);
+    // If that was the last chapter and it couldn't be sent, no later clip will end the episode.
+    wrapUp();
   }
 
   // Audio arrives as its own track.
@@ -566,29 +662,71 @@ export function Episode(props: {
     setMuted(el.muted);
   }
 
+  /**
+   * Skip the clip on air. The model first plays out what the network already
+   * holds (a second or two), so say at once that the tap was heard, and let the
+   * key go again if nothing starts.
+   */
+  function skip() {
+    if (skipping) return;
+    setSkipping(true);
+    void model.stop();
+    window.clearTimeout(skipTimer.current);
+    skipTimer.current = window.setTimeout(() => setSkipping(false), 6000);
+  }
+  useEffect(() => () => window.clearTimeout(skipTimer.current), []);
+
+  // Full screen is the whole page, so the guide and the bar come along.
+  const canFullscreen = typeof document !== "undefined" && document.fullscreenEnabled;
+  useEffect(() => {
+    const sync = () => setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    };
+  }, []);
+  function toggleFullscreen() {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+    else void document.documentElement.requestFullscreen().catch(() => {});
+  }
+
+  // Crossing the width where the control room turns from a drawer into the chapter list opens or closes it to match.
+  useEffect(() => {
+    const wide = matchMedia("(min-width: 1001px)");
+    const follow = () => setGuideOpen(!wide.matches);
+    wide.addEventListener("change", follow);
+    return () => wide.removeEventListener("change", follow);
+  }, []);
+
   // Place the TV: in the theater it fills the stage slot; in read-along it sits in the corner.
+  const placed = useRef("");
   const place = useCallback(() => {
     const tv = tvRef.current;
     if (!tv) return;
-    const m = latest.current.props.mode;
-    if (m === "pip") {
+    let box: Partial<CSSStyleDeclaration>;
+    if (latest.current.props.mode === "pip") {
       // Phones: a bit over half the width, clear of the home indicator. Desktop: a corner TV.
       const narrow = window.innerWidth < 700;
       const gap = narrow ? 10 : 20;
       const w = narrow ? Math.round(window.innerWidth * 0.62) : Math.min(420, Math.max(280, window.innerWidth * 0.32));
-      Object.assign(tv.style, { left: `${window.innerWidth - w - gap}px`, top: "", bottom: `calc(${gap}px + env(safe-area-inset-bottom, 0px))`, width: `${w}px` });
-      return;
+      box = { left: `${window.innerWidth - w - gap}px`, top: "", bottom: `calc(${gap}px + env(safe-area-inset-bottom, 0px))`, width: `${w}px`, height: "" };
+    } else {
+      const slot = slotRef.current?.getBoundingClientRect();
+      if (!slot) return;
+      // In the theater the picture fills the stage edge to edge, whatever its shape.
+      box = { left: `${slot.left}px`, top: `${slot.top}px`, bottom: "", width: `${slot.width}px`, height: `${slot.height}px` };
     }
-    const slot = slotRef.current?.getBoundingClientRect();
-    if (!slot) return;
-    Object.assign(tv.style, { left: `${slot.left}px`, top: `${slot.top}px`, bottom: "", width: `${slot.width}px` });
-    // The guide stands beside the set, top to top and no taller, so the two read as a pair.
-    const stage = slotRef.current?.parentElement;
-    const theater = stage?.parentElement;
-    if (stage && theater) {
-      theater.style.setProperty("--wtv-tv-top", `${Math.max(0, slot.top - stage.getBoundingClientRect().top)}px`);
-      theater.style.setProperty("--wtv-tv-h", `${tv.offsetHeight}px`);
-    }
+    const key = JSON.stringify(box);
+    if (key === placed.current) return;
+    placed.current = key;
+    // The TV takes its new size in one step. Much inside it is sized from its
+    // width, and anything there with a transition would ease after it, laying the
+    // player out on every frame: hold transitions off until the new layout is in.
+    tv.classList.add("wtv-snap");
+    Object.assign(tv.style, box);
+    void tv.offsetWidth;
+    tv.classList.remove("wtv-snap");
   }, []);
 
   useLayoutEffect(() => {
@@ -597,6 +735,17 @@ export function Episode(props: {
     place();
     if (tv && before && (mode === "pip" || mode === "theater")) flip(tv, before);
   }, [mode, place]);
+
+  // The control room opens and closes without animating the layout. Its drawer
+  // slides over (a transform), the TV takes its new size in one step, and only
+  // the picture glides across the gap. Animating the size instead lays out the
+  // whole player, type and all, on every frame of the move.
+  useLayoutEffect(() => {
+    const video = pictureEl.current?.querySelector("video");
+    const before = video?.getBoundingClientRect();
+    place();
+    if (video && before && latest.current.props.mode === "theater") glide(video, before);
+  }, [guideOpen, place]);
 
   useEffect(() => {
     const ro = new ResizeObserver(() => place());
@@ -611,6 +760,11 @@ export function Episode(props: {
   // Esc closes, P toggles read-along.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && mode === "theater") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        return;
+      }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === "Escape") void close();
       if ((e.key === "p" || e.key === "P") && (mode === "theater" || mode === "pip")) props.onMode(mode === "pip" ? "theater" : "pip", lastScroll.current);
@@ -624,10 +778,29 @@ export function Episode(props: {
     };
   });
 
+  /** Open the control room at a chapter, with its prompt showing. */
+  const openChapter = useCallback((i: number) => {
+    setGuideOpen(true);
+    requestAnimationFrame(() => {
+      const row = chaptersRef.current?.children[i] as HTMLElement | undefined;
+      const details = row?.querySelector("details");
+      if (details) details.open = true;
+      row?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  }, []);
+
+  const closing = useRef(false);
   async function close() {
-    if (mode === "closing" || mode === "reading") return;
+    // Once, and only from a settled screen: a second Esc part-way would run the whole exit again.
+    if (closing.current || (mode !== "theater" && mode !== "pip")) return;
+    closing.current = true;
     track("episode_closed", { chapters_aired: states.filter((s) => s === "aired" || s === "onair").length, chapters: plan?.chapters.length, seconds: secondsSince(pictureAt.current), ended: phase === "ended" });
-    if (pictureEl.current) await crtOff(pictureEl.current);
+    if (pictureEl.current) {
+      const off = crtOff(pictureEl.current);
+      // In the theater the page starts back while the picture is still closing to a
+      // line. Read-along has no page to bring back, so there the picture goes out in full.
+      await (mode === "pip" ? off : Promise.race([off, new Promise((r) => setTimeout(r, 240))]));
+    }
     props.onClose(lastScroll.current);
   }
 
@@ -637,20 +810,28 @@ export function Episode(props: {
   const canSave = recording && (phase === "ended" || phase === "error");
   const showTuning = phase === "tuning" || (phase === "live" && onAir === null && !waitingForReel);
 
+  const wikipedia = `https://${page.lang}.wikipedia.org/wiki/${encodeURIComponent(page.slug.replace(/ /g, "_"))}`;
+  const live = phase === "live";
+
   return (
     <>
       <div className={`wtv-backdrop wtv-mode-${mode}`} aria-hidden="true" />
-      <div className={`wtv-theater wtv-mode-${mode}`}>
+      <div className={`wtv-theater wtv-mode-${mode}${guideOpen ? "" : " wtv-guide-off"}`}>
         <div className="wtv-stage">
           <div className="wtv-tv-slot" ref={slotRef} />
         </div>
-        <aside className="wtv-guide" aria-label="Episode guide">
+        <aside className="wtv-guide" aria-label="Episode guide" inert={!guideOpen}>
+          <div className="wtv-guide-top">
+            <h2>Control room</h2>
+            <button type="button" className="wtv-round" onClick={() => setGuideOpen(false)} title="Hide the control room" aria-label="Hide the control room">
+              <Icon name="panelClose" size={19} />
+            </button>
+          </div>
           <div className="wtv-guide-head">
-            <span className="wtv-kicker">Now showing</span>
-            <h2>
+            <div className="wtv-guide-show">
               {hostThumb && <img className="wtv-host-thumb" src={hostThumb} alt="" title="The host's face, kept the same in every chapter" />}
-              {plan?.show ?? "Planning…"}
-            </h2>
+              <span>{plan?.show ?? "Planning…"}</span>
+            </div>
             <span className="wtv-guide-meta">
               {plan ? (
                 <span className="wtv-meta-list">
@@ -660,49 +841,64 @@ export function Episode(props: {
               ) : (
                 `${VIBES[vibe].emoji} ${VIBES[vibe].label}`
               )}
-              {serious && <span className="wtv-straight" title="This topic is serious, so WikiTV ignores the show style and makes a respectful documentary."> · played straight</span>}
+              {serious && <span className="wtv-straight" title={`This topic is serious, so ${APP.name} ignores the show style and makes a respectful documentary.`}> · played straight</span>}
             </span>
           </div>
           {plan ? (
-            <ol className="wtv-chapters">
-              {plan.chapters.map((c, i) => (
-                <li key={i} className={`wtv-chapter wtv-${states[i]}`}>
-                  {/* Open a chapter to read the prompt its clip was filmed from. */}
-                  <details className="wtv-ch-details">
-                    <summary className="wtv-ch-row" title="Show the prompt sent to the video model">
-                      <span className="wtv-ch-num">{String(i + 1).padStart(2, "0")}</span>
-                      <div className="wtv-ch-body">
-                        <strong>{c.title}</strong>
-                        <span>{c.heading ? `§ ${c.heading}` : "Introduction"}</span>
+            <ol className="wtv-chapters" ref={chaptersRef}>
+              {plan.chapters.map((c, i) => {
+                const still = frames[i] ?? (c.pictureSrc ? `/api/image?src=${encodeURIComponent(c.pictureSrc)}` : null);
+                return (
+                  <li key={i} className={`wtv-chapter wtv-${states[i]}`}>
+                    {/* Open a chapter to read the prompt its clip was filmed from. */}
+                    <details className="wtv-ch-details">
+                      <summary className="wtv-ch-row" title="Show the prompt sent to the video model">
+                        <span className="wtv-ch-num">{String(i + 1).padStart(2, "0")}</span>
+                        <span className="wtv-ch-still">
+                          {still ? <img src={still} alt="" loading="lazy" /> : <span className="wtv-ch-still-blank" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>}
+                          {states[i] === "onair" && (
+                            <span className="wtv-ch-eq" aria-hidden="true">
+                              <i /><i /><i /><i /><i />
+                            </span>
+                          )}
+                        </span>
+                        <span className="wtv-ch-body">
+                          <strong>{c.title}</strong>
+                          <span className="wtv-ch-meta">
+                            <span className="wtv-ch-time">{timecode(chapterStart(i))}</span>
+                            <span className="wtv-ch-state">{STATE_LABEL[states[i] ?? "waiting"]}</span>
+                          </span>
+                        </span>
+                      </summary>
+                      <div className="wtv-ch-prompt">
+                        <span className="wtv-ch-prompt-label">{c.heading ? `From § ${c.heading} · ` : ""}Prompt sent to Pika H3 Flex</span>
+                        <pre>{sent[i] ?? "Not written yet: the director writes it shortly before the clip is filmed."}</pre>
                       </div>
-                      <span className="wtv-ch-state">{STATE_LABEL[states[i] ?? "waiting"]}</span>
-                    </summary>
-                    <div className="wtv-ch-prompt">
-                      <span className="wtv-ch-prompt-label">Prompt sent to Pika H3 Flex</span>
-                      <pre>{sent[i] ?? "Not written yet: the director writes it shortly before the clip is filmed."}</pre>
-                    </div>
-                  </details>
-                </li>
-              ))}
+                    </details>
+                  </li>
+                );
+              })}
             </ol>
           ) : (
             <p className="wtv-guide-empty">The showrunner is reading the article…</p>
           )}
-          {plan && (
-            <details className="wtv-bible">
-              <summary>The script</summary>
-              <p>{plan.bible}</p>
+          <div className="wtv-guide-foot">
+            {plan && (
+              <details className="wtv-bible">
+                <summary>The script</summary>
+                <p>{plan.bible}</p>
+              </details>
+            )}
+            <details className="wtv-log">
+              <summary>Control room log</summary>
+              <ControlRoomLog log={log} />
             </details>
-          )}
-          <div className="wtv-guide-credit">
-            <span>Filmed live with Pika H3 Flex on</span>
-            <PoweredBy placement="guide" label={null} />
-            <MakeYourOwn placement="guide" />
+            <div className="wtv-guide-credit">
+              <span>Filmed live with Pika H3 Flex on</span>
+              <PoweredBy placement="guide" label={null} />
+              <MakeYourOwn placement="guide" />
+            </div>
           </div>
-          <details className="wtv-log">
-            <summary>Control room log</summary>
-            <pre>{log.join("\n") || "Nothing yet."}</pre>
-          </details>
         </aside>
       </div>
 
@@ -717,26 +913,27 @@ export function Episode(props: {
           <div className="wtv-picture" ref={pictureEl}>
             {/* The view sets object-fit inline (contain), which letterboxes a frame that isn't quite 16:9. */}
             <PikaH3FlexMainVideoView className="wtv-video" muted videoObjectFit="cover" />
-            {phase === "live" && chapter && (
+            {live && chapter && (
               <>
-                <div className="wtv-osd-bug">
-                  <span className="wtv-rec" /> LIVE · WIKI-TV
-                </div>
-                <div className="wtv-osd-show">{plan?.show}</div>
-                <div className="wtv-bottom">
-                  <div className="wtv-lower-third" key={onAir}>
-                    <span className="wtv-lt-kicker">
-                      Chapter {onAir! + 1}/{total}
+                <div className="wtv-shade" aria-hidden="true" />
+                <div className={`wtv-now${stripOpen ? "" : " wtv-now-low"}`}>
+                  <div className="wtv-now-kicker" key={`k-${onAir}`}>
+                    <span className="wtv-now-eq" aria-hidden="true">
+                      <i /><i /><i /><i /><i />
                     </span>
-                    <span className="wtv-lt-title">{chapter.title}</span>
+                    <b>Chapter {String(onAir! + 1).padStart(2, "0")}</b>
+                    <span className="wtv-now-rule" aria-hidden="true" />
+                    <button type="button" className="wtv-now-ch" onClick={() => setStripOpen((o) => !o)} aria-expanded={stripOpen} title={stripOpen ? "Hide the chapters" : "Show the chapters"}>
+                      {chapter.title}
+                      <span className="wtv-strip-chevron">
+                        <Icon name="chevron" size={18} />
+                      </span>
+                    </button>
                   </div>
-                  {captions && (
-                    <p className="wtv-captions" key={`cc-${onAir}`}>
-                      {chapter.line}
-                    </p>
-                  )}
+                  <h1 className="wtv-now-title">{page.title}</h1>
+                  {captions && <Narration key={`cc-${onAir}`} line={chapter.line} clock={clock} />}
                 </div>
-                {waitingForReel && <div className="wtv-osd-wait">⏳ Rolling the next reel…</div>}
+                {(waitingForReel || skipping) && <div className="wtv-osd-wait">{waitingForReel ? "Rolling the next reel…" : "Skipping to the next chapter…"}</div>}
               </>
             )}
             {showTuning && (
@@ -797,46 +994,103 @@ export function Episode(props: {
                 </div>
               </div>
             )}
-            {phase === "live" && soundBlocked && (
+            {live && soundBlocked && (
               <button type="button" className="wtv-unmute" onClick={toggleSound}>🔊 Tap for sound</button>
             )}
           </div>
-          <div className="wtv-scanlines" aria-hidden="true" />
-        </div>
-        <div className="wtv-tv-controls">
-          {/* A power light that's lit while on air and a speaker grille (neither is a control),
-              then the maker's nameplate, which links to Reactor. */}
-          <div className="wtv-tv-left">
-            <span className={`wtv-power${phase === "live" ? " on" : ""}`} aria-hidden="true" />
-            <span className="wtv-speaker" aria-hidden="true" />
-            <ReactorBadge />
+          <div className="wtv-top">
+            <a className="wtv-source" href={wikipedia} target="_blank" rel="noopener">
+              <span className="wtv-source-w" aria-hidden="true">W</span>
+              Read on Wikipedia
+              <Icon name="out" size={17} />
+            </a>
+            <form className="wtv-search" action="/w/index.php" method="get" role="search">
+              <Icon name="search" size={19} />
+              <input ref={searchRef} name="search" type="search" placeholder="Search Wikipedia" aria-label="Search Wikipedia" autoComplete="off" />
+              {page.lang !== "en" && <input type="hidden" name="lang" value={page.lang} />}
+              <kbd className="wtv-kbd" aria-hidden="true">⌘K</kbd>
+            </form>
+            {!guideOpen && (
+              <button
+                type="button"
+                className="wtv-round wtv-top-guide"
+                onClick={() => setGuideOpen(true)}
+                title="Control room: every chapter's prompt, the script and the log"
+                aria-label="Show the control room"
+              >
+                <Icon name="panelOpen" size={21} />
+              </button>
+            )}
           </div>
-          <div className="wtv-tv-buttons">
-            <button type="button" className="wtv-chip" onClick={toggleSound} disabled={phase !== "live"} title="Sound">
-              {soundBlocked || muted ? "🔇" : "🔊"}
-            </button>
-            <button type="button" className={`wtv-chip wtv-chip-cc${captions ? " on" : ""}`} onClick={() => setCaptions((c) => !c)} title="Captions">CC</button>
-            <button
-              type="button"
-              className="wtv-chip wtv-chip-save"
-              onClick={() => void download()}
-              disabled={!canSave || saving}
-              title={canSave ? "Download the episode" : "Download the episode (ready when it ends)"}
-              aria-label="Download the episode"
-            >
-              ⬇
-            </button>
-            <button type="button" className="wtv-chip wtv-chip-skip" disabled={phase !== "live" || readyCount === 0} onClick={() => void model.stop()} title="Skip to the next chapter">⏭</button>
-            <button
-              type="button"
-              className="wtv-chip"
-              onClick={() => props.onMode(mode === "pip" ? "theater" : "pip", lastScroll.current)}
-              disabled={mode !== "pip" && mode !== "theater"}
-              title={mode === "pip" ? "Back to the big screen (P)" : "Read along with the article (P)"}
-            >
-              {mode === "pip" ? "⤢ Theater" : "📖 Read along"}
-            </button>
-            <button type="button" className="wtv-chip" onClick={() => void close()} title="Turn off (Esc)">✕</button>
+        </div>
+        <div className={`wtv-tv-controls${stripOpen ? "" : " wtv-strip-off"}`}>
+          {plan && live && (
+            <FilmStrip
+              id={`${page.slug}:${plan.show}`}
+              titles={plan.chapters.map((c) => c.title)}
+              notes={plan.chapters.map((c) => c.line)}
+              states={states}
+              stills={plan.chapters.map((c, i) => frames[i] ?? (c.pictureSrc ? `/api/image?src=${encodeURIComponent(c.pictureSrc)}` : null))}
+              clock={clock}
+              onOpen={openChapter}
+            />
+          )}
+          <div className="wtv-transport">
+            <div className="wtv-transport-left">
+              <span className="wtv-timecode">
+                {plan ? <ProgramTime clock={phase === "ended" ? { chapter: total - 1, startedAt: 0, done: true } : clock} chapters={total} /> : <span className="wtv-time"><b>00:00</b></span>}
+              </span>
+              <Volume audio={props.audio} muted={muted} onMuted={setMuted} />
+            </div>
+            <div className="wtv-transport-mid">
+              <button
+                type="button"
+                className="wtv-key wtv-key-round wtv-key-read"
+                onClick={() => props.onMode(mode === "pip" ? "theater" : "pip", lastScroll.current)}
+                disabled={mode !== "pip" && mode !== "theater"}
+                title={mode === "pip" ? "Back to the big screen (P)" : "Read along with the article (P)"}
+                aria-label={mode === "pip" ? "Back to the big screen" : "Read along with the article"}
+              >
+                <Icon name={mode === "pip" ? "theater" : "read"} size={22} />
+              </button>
+              {/* A live broadcast can't pause, so the big key is the sound. */}
+              <button
+                type="button"
+                className={`wtv-key-main${soundBlocked ? " wtv-key-call" : ""}`}
+                onClick={toggleSound}
+                disabled={!live}
+                title={soundBlocked ? "Tap for sound" : muted ? "Sound on" : "Sound off"}
+                aria-label={soundBlocked || muted ? "Turn the sound on" : "Turn the sound off"}
+              >
+                <Icon name={soundBlocked || muted ? "muted" : "sound"} size={28} />
+              </button>
+              <button type="button" className="wtv-key wtv-key-round" disabled={!live || readyCount === 0 || skipping} onClick={skip} title="Skip to the next chapter" aria-label="Skip to the next chapter">
+                <Icon name="next" size={22} />
+              </button>
+            </div>
+            <div className="wtv-transport-right">
+              <button type="button" className={`wtv-key wtv-key-cc${captions ? " on" : ""}`} onClick={() => setCaptions((c) => !c)} title="Captions" aria-pressed={captions}>
+                <span>CC</span>
+              </button>
+              <button
+                type="button"
+                className="wtv-key wtv-key-save"
+                onClick={() => void download()}
+                disabled={!canSave || saving}
+                title={canSave ? "Download the episode" : "Download the episode (ready when it ends)"}
+                aria-label="Download the episode"
+              >
+                <Icon name="download" size={24} />
+              </button>
+              {canFullscreen && (
+                <button type="button" className="wtv-key wtv-key-full" onClick={toggleFullscreen} title={fullscreen ? "Leave full screen" : "Full screen"} aria-label={fullscreen ? "Leave full screen" : "Full screen"}>
+                  <Icon name={fullscreen ? "windowed" : "fullscreen"} size={24} />
+                </button>
+              )}
+              <button type="button" className="wtv-key wtv-key-close" onClick={() => void close()} title="Turn off (Esc)" aria-label="Turn off">
+                <Icon name="close" size={24} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -852,12 +1106,66 @@ export function Episode(props: {
   );
 }
 
+/**
+ * The control room's log. It lives outside React state, so a new line redraws
+ * the log and nothing else: the episode writes several lines per chapter.
+ */
+function createLog() {
+  let lines: string[] = [];
+  const listeners = new Set<() => void>();
+  return {
+    add(line: string) {
+      lines = [`${new Date().toLocaleTimeString()}  ${line}`, ...lines].slice(0, 120);
+      listeners.forEach((tell) => tell());
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+    lines: () => lines,
+  };
+}
+
+function ControlRoomLog({ log }: { log: ReturnType<typeof createLog> }) {
+  const lines = useSyncExternalStore(log.subscribe, log.lines);
+  return <pre>{lines.join("\n") || "Nothing yet."}</pre>;
+}
+
+/** The volume fader. It keeps its own level, so dragging it redraws the fader and not the whole episode. */
+function Volume({ audio, muted, onMuted }: { audio: HTMLAudioElement; muted: boolean; onMuted: (muted: boolean) => void }) {
+  const [level, setLevel] = useState(() => audio.volume);
+  const shown = muted ? 0 : level;
+  function change(v: number) {
+    setLevel(v);
+    audio.volume = v;
+    if (audio.muted !== (v === 0)) {
+      audio.muted = v === 0;
+      onMuted(audio.muted);
+    }
+  }
+  return (
+    <label className="wtv-volume" title="Volume">
+      <Icon name={shown === 0 ? "muted" : "sound"} size={24} />
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={shown}
+        onChange={(e) => change(Number(e.target.value))}
+        aria-label="Volume"
+        style={{ "--wtv-level": `${shown * 100}%` } as React.CSSProperties}
+      />
+    </label>
+  );
+}
+
 const STATE_LABEL: Record<ChapterState, string> = {
   waiting: "up next",
   writing: "✍️ scripting",
   building: "🎬 filming",
   ready: "✅ in the can",
-  onair: "🔴 on air",
+  onair: "on air",
   aired: "aired",
   failed: "😵 lost reel",
 };
@@ -881,8 +1189,8 @@ function describeSent(params: Record<string, unknown>): string {
 }
 
 /** A plain prompt for when the director is unavailable. */
-function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat): string {
-  const line = spokenLine({ line: c.line, voice: p.voice ?? "", onScreen: c.host, subject: format.kind === "ref2va" && Boolean(format.host) && c.host });
+function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat, lang: string): string {
+  const line = spokenLine({ line: c.line, voice: p.voice ?? "", onScreen: c.host, subject: format.kind === "ref2va" && Boolean(format.host) && c.host, lang });
   if (format.kind === "t2va") {
     return `integrated_multimodal_description:\n[Shot 1] ${c.beat} ${p.bible} ${musicBed(fallbackMusic(c))}${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
   }

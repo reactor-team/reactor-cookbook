@@ -15,6 +15,10 @@
   "dependencies": {
     "@ai-sdk/google": "^4.0.133",
     "@ai-sdk/openai": "^4.0.130",
+    "@fontsource-variable/caveat": "^5.3.1",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/newsreader": "^5.3.1",
     "@fontsource/vt323": "^5.3.1",
     "@reactor-models/pika-h3-flex": "3.1.0",
     "ai": "^7.1.1",

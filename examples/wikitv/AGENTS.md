@@ -34,10 +34,10 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
    cp .dev.vars.example .dev.vars   # then set REACTOR_API_KEY=rk_…
    ```
 
-   No language-model key is needed: the planner and director run on the user's
-   Cloudflare account. For fast planning, the account needs AI Gateway credits
-   (Cloudflare dashboard, AI → AI Gateway); without them the app still works,
-   more slowly.
+   No language-model key is needed: every model runs on the user's Cloudflare
+   account. The planner and the script editor run on Workers AI. The director
+   and the picture checks need AI Gateway credits (Cloudflare dashboard,
+   AI → AI Gateway); without them the app still works, with plainer shots.
 
 4. **Cloudflare login.** Local dev calls Workers AI and AI Gateway on the user's
    account, so the user must be logged in:
@@ -67,26 +67,35 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
    npm run smoke -- https://<worker>.<subdomain>.workers.dev
    ```
 
-7. **Make it theirs.** Set `APP.name`, `APP.sourceUrl`, `APP.degitPath` and
-   `APP.userAgent` in `src/shared/config.ts` (Wikimedia requires a User-Agent that
-   names the site), and change the Worker `name` in `wrangler.jsonc`.
+7. **Make it theirs.** Set `APP.name`, `APP.station`, `APP.sourceUrl`,
+   `APP.degitPath` and `APP.userAgent` in `src/shared/config.ts` (Wikimedia
+   requires a User-Agent that names the site), and change the Worker `name` in
+   `wrangler.jsonc`. `APP.station` is the name spelled out beside the mark in the
+   bar, the header and the recording; the mark is drawn in `src/shared/mark.ts`.
 
 ## Where to change things
 
 | The user wants | Change |
 | --- | --- |
 | A different name, links, pacing | `src/shared/config.ts` |
-| New show styles | `VIBES` in `src/shared/show.ts` (each has a `hint` and the host's `delivery`) |
-| Different planning or tone | `PLAN_INTRO`, `PLAN_FUNNY`, `PLAN_SERIOUS`, `PLAN_RULES`, `PlanSchema` in `src/shared/show.ts` |
-| How the voiceover flows from chapter to chapter | `SCRIPT_SYSTEM`, `ScriptSchema`, `scriptMessage()`, `checkScript()` in `src/shared/show.ts` |
-| Different shots | `DIRECTOR_SYSTEM`, `ShotSchema`, `assemblePrompt()` in `src/shared/show.ts` |
+| A different mark (the logo in the bar, the header and the recording) | `MARK_LINES` in `src/shared/mark.ts`, and `public/favicon.svg` |
+| New show styles | `VIBES` in `src/shared/show.ts` (each has a `hint` with the format's moves, a `frame` that recasts the true story in the format's terms, the `broll` its crew shoots, and the host's `delivery`) |
+| Different planning or tone | `PLAN_INTRO`, `PLAN_FUNNY`, `PLAN_SERIOUS`, `PLAN_RULES` in `src/shared/show.ts`; `PlanSchema` in `src/shared/schemas.ts` |
+| How the voiceover flows from chapter to chapter | `SCRIPT_SYSTEM`, `scriptMessage()`, `checkScript()` in `src/shared/show.ts`; `ScriptSchema` in `src/shared/schemas.ts` |
+| Different shots | `DIRECTOR_SYSTEM`, `assemblePrompt()` in `src/shared/show.ts`; `ShotSchema` in `src/shared/schemas.ts` |
+| Different B-roll (maps, flyovers, archive film) | the B-roll rules in `PLAN_RULES` and each style's `broll` in `src/shared/show.ts` |
+| Richer or plainer pictures (depth, light, weather, crowds, set pieces) | the rich-picture rule in `PLAN_RULES` and the cinematographer rule in `DIRECTOR_SYSTEM` in `src/shared/show.ts` |
+| What the host does on screen, and what is behind them | the host-chapter rule in `PLAN_RULES`, the host rule in `DIRECTOR_SYSTEM`, and the reminders at the end of `planMessage()` and `directorMessage()` |
+| Which language an episode is spoken in | `languageName()`, `inLanguage()` and `spokenLine()` in `src/shared/show.ts` |
 | Another content source (news, recipes, docs) | `fetchArticle()` and `digest()` in `src/worker/article.ts`; keep the `Article` shape. See `docs/EPISODES.md`. |
+| How long planned episodes are reused, or what they are keyed on | `CACHE_SECONDS`, `cached()` and the key in `plan()` in `src/worker/api.ts`; the `EPISODES` store in `wrangler.jsonc`. See "The cache" in `docs/EPISODES.md`. |
 | Another LLM or provider | `src/worker/llm.ts`, and `PLAN_MODEL` / `DIRECTOR_MODEL` / `VISION_MODEL` in `wrangler.jsonc` |
-| How the host's face is kept the same | `src/client/host.ts`, `face()` in `src/worker/api.ts`, `FaceSchema` in `src/shared/show.ts` |
+| How the host's face is kept the same | `src/client/host.ts`, `face()` in `src/worker/api.ts`, `FaceSchema` in `src/shared/schemas.ts` |
 | The page-to-TV animation | `src/client/transitions.ts` |
+| The page tuning in like an analog TV while the episode is planned | `src/client/signal.ts` |
 | The downloaded file or its watermark | `src/client/recorder.ts` (`drawBug()` draws the mark) |
-| Where the episode can be shared, or the post text | `src/client/Share.tsx` (`NETWORKS`, `caption()`) |
-| The look of the bar, TV and guide | `src/client/client.css` (all classes start with `wtv-`) |
+| Where the episode can be shared, or the post text | `src/client/Share.tsx` (`NETWORKS`, `POST`) |
+| The look of the bar, TV, chapter prints and control room | `src/client/client.css` (all classes start with `wtv-`) |
 | Which Wikipedia parts are kept or replaced | the `HTMLRewriter` handlers in `src/worker/wiki.ts` |
 | Usage analytics (PostHog): turn on, add events, or remove | `POSTHOG_KEY` secret; `track()` and the event list in `src/client/analytics.ts`; the `/ingest` proxy in `src/worker/analytics.ts` |
 
@@ -99,11 +108,12 @@ Keep these when you change the app. Each one has a reason.
 
 - **Keys stay on the server.** `REACTOR_API_KEY` is a Worker secret (`.dev.vars` locally) and only code in `src/worker/` reads it. Never send it to the browser or commit `.dev.vars`.
 - **One way to get a video session.** `token()` in `src/worker/api.ts` swaps the key for a short-lived token that allows one `reactor/pika-h3-flex` session, limited by `TOKEN_LIMIT`. Don't add another path.
-- **One place picks the language model:** `src/worker/llm.ts`. Route every text call through `llmCall()` and every picture call through `visionCall()`; both fall back to Workers AI if the gateway fails, so the app keeps working.
+- **One place picks the language model:** `src/worker/llm.ts`. Route every text call through `llmCall()` and every picture call through `visionCall()`; both fall back to Workers AI if the provider fails, so the app keeps working.
 - **The facts come from the planner.** The script editor (`/api/script`) may reorder chapters and reword their lines once, before filming, but keeps each chapter's facts; after that, the director only fills in shot fields and `assemblePrompt()` adds the line as written. Don't let any other model rewrite a line, and don't make chapter 1 wait for the editor.
 - **No pictures of people go to the video model.** It copies faces. `checkPictures()` in `src/worker/api.ts` checks every article picture, in parallel with planning so it adds no time; the only face sent is the host's own, caught from an earlier clip.
 - **Serious topics are decided first.** `isSerious()` runs before planning, and a serious topic gets planner instructions with no comedy in them. Don't merge this into one prompt: small models ignore "be funny, except when…".
 - **Respect Wikipedia.** `src/worker/wiki.ts` keeps `/wiki/` links in the app, sends everything else to wikipedia.org, and keeps Wikimedia's logos off the page. The text is CC BY-SA: keep the attribution in the footer and in the README.
 - **Keep the credits.** Keep the "powered by Reactor" credit (`src/client/PoweredBy.tsx` and the footer in `src/worker/wiki.ts`) and the Remix panel (`src/client/Remix.tsx`) unless the user asks you to remove them. Add the user's names to `APP.credits` in `src/shared/config.ts` if they want; keep the original ones. Keep `NOTICE`.
 - **Analytics are the owner's, and off by default.** PostHog loads only when the Worker has a `POSTHOG_KEY` secret. Never put a key in a tracked file: a copy of the code would send its visitors' events to someone else's project. Send events with `track()`, list each one at the top of `src/client/analytics.ts`, and never put an API key, a session token or anything a visitor typed in an event.
+- **Schemas stay out of the page's script.** The zod schemas are in `src/shared/schemas.ts`, and only code in `src/worker/` imports it. The browser imports `src/shared/show.ts`: a schema written there sends zod and every field's instructions to each visitor (about 95 kB of script).
 - **Check before you finish.** Run `npm run check` and `npm run smoke`.

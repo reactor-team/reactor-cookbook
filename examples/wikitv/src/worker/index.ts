@@ -1,5 +1,6 @@
 import { analyticsConfig, ingest } from "./analytics";
 import { director, face, image, plan, script, token } from "./api";
+import { cleanLang } from "./article";
 import { proxyWiki } from "./wiki";
 
 export default {
@@ -28,7 +29,9 @@ export default {
     if (pathname.startsWith("/ingest/")) return ingest(req, url, env);
     if (pathname.startsWith("/w/")) {
       // Other MediaWiki paths (edit, history, load.php) belong on Wikipedia itself.
-      return Response.redirect(`https://${url.searchParams.get("lang") ?? "en"}.wikipedia.org${pathname}${url.search}`, 302);
+      // cleanLang() keeps the host on wikipedia.org: `lang` is the visitor's text, and
+      // "evil.example/" in its place would make this a redirect to any site.
+      return Response.redirect(`https://${cleanLang(url.searchParams.get("lang"))}.wikipedia.org${pathname}${url.search}`, 302);
     }
     return env.ASSETS.fetch(req);
   },

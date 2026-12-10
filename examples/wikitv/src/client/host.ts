@@ -28,13 +28,28 @@ type Box = { top: number; left: number; bottom: number; right: number };
 type Answer = { found: boolean; box?: Box; clarity?: number };
 export type HostCrop = { blob: Blob; clarity: number; url: string };
 
+/**
+ * A canvas as a base64 JPEG. toBlob() encodes between frames; toDataURL() would
+ * hold the page still while it works, every sample, and the picture would stutter.
+ */
+async function jpegBase64(canvas: HTMLCanvasElement, quality: number): Promise<string> {
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+  if (!blob) throw new Error("The frame could not be encoded.");
+  return new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+    reader.onerror = () => reject(reader.error ?? new Error("The frame could not be read."));
+    reader.readAsDataURL(blob);
+  });
+}
+
 async function ask(canvas: HTMLCanvasElement, host: string): Promise<Answer> {
   const scale = Math.min(1, CHECK_WIDTH / canvas.width);
   const small = document.createElement("canvas");
   small.width = Math.round(canvas.width * scale);
   small.height = Math.round(canvas.height * scale);
   small.getContext("2d")!.drawImage(canvas, 0, 0, small.width, small.height);
-  const image = small.toDataURL("image/jpeg", 0.85).split(",")[1];
+  const image = await jpegBase64(small, 0.85);
   const res = await fetch("/api/face", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

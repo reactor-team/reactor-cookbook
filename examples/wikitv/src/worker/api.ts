@@ -1,33 +1,28 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { MODEL_NAME } from "@reactor-models/pika-h3-flex/core";
-import { UA, digest, digestBudget, episodeLength, fetchArticle } from "./article";
+import { UA, cleanLang, digest, digestBudget, episodeLength, fetchArticle } from "./article";
 import { llmCall, visionCall } from "./llm";
 import {
   assemblePrompt,
-  ChapterSchema,
   checkScript,
   DIRECTOR_SYSTEM,
   directorMessage,
   facePrompt,
-  FaceSchema,
   FILMABLE_KINDS,
   fitLine,
   isVibe,
   looksSerious,
   PICTURE_CHECK_PROMPT,
-  PictureCheckSchema,
   planMessage,
-  PlanSchema,
   planSystem,
   SCRIPT_SYSTEM,
   scriptMessage,
-  ScriptSchema,
   SENSITIVITY_SYSTEM,
-  SensitivitySchema,
-  ShotSchema,
   type PlanResponse,
+  type Vibe,
 } from "../shared/show";
+import { ChapterSchema, FaceSchema, PictureCheckSchema, PlanSchema, ScriptSchema, SensitivitySchema, ShotSchema } from "../shared/schemas";
 
 const json = (data: unknown, status = 200, extra: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
@@ -51,19 +46,57 @@ export async function token(req: Request, env: Env): Promise<Response> {
   return json({ jwt });
 }
 
+/** How long a planned episode is reused: one day. */
+const CACHE_SECONDS = 86400;
+
+/** A short fingerprint of some text, for a cache key. */
+async function fingerprint(...parts: string[]): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(parts.join("\u0000")));
+  return [...new Uint8Array(hash)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Answer from the EPISODES store when `key` is in it. Otherwise run `make`, and keep a good
+ * answer for a day. Without a key or the store, or if the store fails, `make` runs as before.
+ */
+async function cached(env: Env, key: string | null, make: () => Promise<Response>): Promise<Response> {
+  const store = key && key.length <= 480 ? env.EPISODES : undefined;
+  if (!store || !key) return make();
+  const started = Date.now();
+  const hit = await store.get(key).catch(() => null);
+  if (hit) return json({ ...(JSON.parse(hit) as object), cached: true, ms: Date.now() - started });
+  const res = await make();
+  if (res.ok) await store.put(key, await res.clone().text(), { expirationTtl: CACHE_SECONDS }).catch((e) => console.warn("cache: not stored", e));
+  return res;
+}
+
 /** At most `max` chapters. Over that, drop the ones just before the sign-off, keeping the cold open and the sign-off. */
 function fitLength<T>(chapters: T[], max: number): T[] {
   return chapters.length <= max ? chapters : [...chapters.slice(0, max - 1), chapters[chapters.length - 1]];
 }
 
-/** The planner: one quick language-model call that turns the article into an episode plan. */
+/**
+ * The planner. An article that was planned in the last day, in the same language and show
+ * style, gets that plan again: it costs no language-model call and comes back at once.
+ */
 export async function plan(req: Request, env: Env): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; model?: unknown } | null;
-  // Local dev only: try another model per request ({"model": "@cf/…"}).
+  const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; model?: unknown; fresh?: unknown } | null;
+  // Local dev only: try another model per request ({"model": "@cf/…"}), or plan again ({"fresh": true}).
+  const trying = import.meta.env.DEV && (typeof body?.model === "string" || body?.fresh === true);
   if (import.meta.env.DEV && typeof body?.model === "string") env = { ...env, PLAN_MODEL: body.model as Env["PLAN_MODEL"] };
   if (typeof body?.slug !== "string" || !body.slug.trim()) return json({ error: "Missing article." }, 400);
+  const slug = body.slug.trim().replace(/ /g, "_");
   const vibe = isVibe(body.vibe) ? body.vibe : "auto";
-  const article = await fetchArticle(body.slug, typeof body.lang === "string" ? body.lang : "en");
+  const lang = cleanLang(typeof body.lang === "string" ? body.lang : null);
+  // The key changes with the planner's instructions and its model, so a plan written by older ones is never reused.
+  const blank = { title: "", description: "", digest: "", pictures: "", vibe, length: { min: 0, max: 0 }, lang };
+  const version = await fingerprint(env.PLAN_MODEL, planSystem(false), planSystem(true), planMessage({ ...blank, serious: false }), planMessage({ ...blank, serious: true }), JSON.stringify(z.toJSONSchema(PlanSchema)));
+  return cached(env, trying ? null : `plan/${version}/${lang}/${vibe}/${slug}`, () => planFresh(env, slug, vibe, lang));
+}
+
+/** One quick language-model call that turns the article into an episode plan. */
+async function planFresh(env: Env, slug: string, vibe: Vibe, lang: string): Promise<Response> {
+  const article = await fetchArticle(slug, lang);
   if (!article) return json({ error: "That article wandered off." }, 404);
 
   const length = episodeLength(article);
@@ -79,7 +112,7 @@ export async function plan(req: Request, env: Env): Promise<Response> {
     const { output } = await llmCall(env, env.PLAN_MODEL, (model) => generateText({
       model,
       system: planSystem(serious),
-      prompt: planMessage({ title: article.title, description: article.description, digest: digest(article, digestBudget(length.max)), pictures, vibe, serious, length }),
+      prompt: planMessage({ title: article.title, description: article.description, digest: digest(article, digestBudget(length.max)), pictures, vibe, serious, length, lang }),
       output: Output.object({ schema: PlanSchema }),
       // About 250 tokens a chapter, plus the bible.
       maxOutputTokens: 1500 + length.max * 350,
@@ -100,9 +133,13 @@ export async function plan(req: Request, env: Env): Promise<Response> {
         pictureCaption: pic ? (pic.caption || pic.file).slice(0, 400) : null,
       };
     });
+    // The script editor checks chapter i's line against fact i, so the facts are cut exactly as the
+    // chapters were. A list of another length would pair every line with a neighbour's fact: drop it,
+    // and the editor works from the drafts alone.
+    const facts = output.facts?.length === output.chapters.length ? fitLength(output.facts, length.max) : [];
     // A voice under five words ("host") says nothing about it: leave it out rather than repeat it in every clip.
     const voice = (output.voice ?? "").trim().split(/\s+/).length >= 5 ? output.voice.trim() : "";
-    const response: PlanResponse = { plan: { ...output, voice, chapters }, serious, model: trace.model ?? env.PLAN_MODEL, ms: Date.now() - started };
+    const response: PlanResponse = { plan: { ...output, voice, facts, chapters }, serious, model: trace.model ?? env.PLAN_MODEL, ms: Date.now() - started };
     return json(response);
   } catch (error) {
     console.error("plan failed", error);
@@ -129,24 +166,35 @@ async function isSerious(env: Env, title: string, description: string, lead: str
   }
 }
 
+/**
+ * Text of at most `max` characters, cut if it is longer. The director's and the
+ * script editor's requests carry the planner's own words back (the bible, the
+ * story, the titles), and a small model overruns what it was asked for: a title
+ * of 300 characters, a story of 3000. Refusing the request for that would lose
+ * the whole edit, or every shot of the episode; the cut only bounds the prompt.
+ */
+const upTo = (max: number) => z.string().transform((s) => s.slice(0, max));
+
 const DirectorBody = z.object({
   serious: z.boolean().optional(),
-  title: z.string().max(300),
-  show: z.string().max(300),
-  format: z.string().max(300),
-  bible: z.string().max(4000),
+  title: upTo(300),
+  show: upTo(300),
+  format: upTo(300),
+  bible: upTo(4000),
   /** The plan's voice. Optional, so an open page from before it existed still works. */
-  voice: z.string().max(400).optional(),
+  voice: upTo(400).optional(),
   chapter: ChapterSchema,
   number: z.number().int().positive(),
   total: z.number().int().positive(),
-  picture: z.string().max(400).optional(),
-  recent: z.array(z.string().max(3000)).max(4),
+  picture: upTo(400).optional(),
+  recent: z.array(upTo(3000)).max(4),
   clip: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("t2va") }),
     z.object({ kind: z.literal("ref2va"), pictures: z.number().int().min(0).max(9), tail: z.number().int().min(1).max(4).nullable(), host: z.boolean().optional() }),
   ]),
-  nextBeat: z.string().max(2000).optional(),
+  nextBeat: upTo(2000).optional(),
+  /** The article's Wikipedia language code. Optional, so an open page from before it existed still works. */
+  lang: z.string().max(20).optional().transform(cleanLang),
 });
 
 /** The director: describes one chapter as shot fields, which become a Pika H3 Flex prompt. */
@@ -166,7 +214,7 @@ export async function director(req: Request, env: Env): Promise<Response> {
       maxOutputTokens: 4000,
     }));
     if (!output?.shot) return json({ error: "The director returned no shot." }, 502);
-    return json({ prompt: assemblePrompt(output, { line: parsed.data.chapter.line, voice: parsed.data.voice ?? "", onScreen: parsed.data.chapter.host }, parsed.data.clip) });
+    return json({ prompt: assemblePrompt(output, { line: parsed.data.chapter.line, voice: parsed.data.voice ?? "", onScreen: parsed.data.chapter.host, lang: parsed.data.lang }, parsed.data.clip) });
   } catch (error) {
     console.error("director failed", error);
     return json({ error: "Director failed." }, 502);
@@ -174,15 +222,16 @@ export async function director(req: Request, env: Env): Promise<Response> {
 }
 
 const ScriptBody = z.object({
-  title: z.string().max(300),
+  title: upTo(300),
   serious: z.boolean(),
   vibe: z.string().max(40).optional().transform((v) => (isVibe(v) ? v : undefined)),
-  show: z.string().max(300),
-  format: z.string().max(300),
-  voice: z.string().max(400).optional(),
-  story: z.string().max(2000).optional(),
+  show: upTo(300),
+  format: upTo(300),
+  voice: upTo(400).optional(),
+  story: upTo(2000).optional(),
+  lang: z.string().max(20).optional().transform(cleanLang),
   chapters: z
-    .array(z.object({ title: z.string().max(200), beat: z.string().max(1500), line: z.string().max(600), dark: z.boolean(), host: z.boolean(), fact: z.string().max(600).optional() }))
+    .array(z.object({ title: upTo(200), beat: upTo(1500), line: upTo(600), dark: z.boolean(), host: z.boolean(), fact: upTo(600).optional() }))
     .min(3)
     .max(40),
 });
@@ -199,18 +248,25 @@ export async function script(req: Request, env: Env): Promise<Response> {
   if (import.meta.env.DEV && typeof raw?.model === "string") env = { ...env, SCRIPT_MODEL: raw.model as Env["SCRIPT_MODEL"] };
   const parsed = ScriptBody.safeParse(raw);
   if (!parsed.success) return json({ error: "Bad script request." }, 400);
+  const model = env.SCRIPT_MODEL || env.PLAN_MODEL;
+  // The same plan gets the same edit: a plan from the cache finds its script there too.
+  const key = import.meta.env.DEV && typeof raw?.model === "string" ? null : `script/${await fingerprint(model, SCRIPT_SYSTEM, scriptMessage(parsed.data), JSON.stringify(z.toJSONSchema(ScriptSchema)))}`;
+  return cached(env, key, () => scriptFresh(env, model, parsed.data));
+}
+
+async function scriptFresh(env: Env, model: string, request: z.infer<typeof ScriptBody>): Promise<Response> {
   const started = Date.now();
   try {
     const trace: { model?: string } = {};
-    const { output } = await llmCall(env, env.SCRIPT_MODEL || env.PLAN_MODEL, (model) => generateText({
-      model,
+    const { output } = await llmCall(env, model, (m) => generateText({
+      model: m,
       system: SCRIPT_SYSTEM,
-      prompt: scriptMessage(parsed.data),
+      prompt: scriptMessage(request),
       output: Output.object({ schema: ScriptSchema }),
       // About 100 tokens a chapter, plus room for the fallback model, which reasons before it answers.
-      maxOutputTokens: 2000 + parsed.data.chapters.length * 150,
+      maxOutputTokens: 2000 + request.chapters.length * 150,
     }), trace);
-    const edit = checkScript(output, parsed.data.chapters.map((c) => c.line));
+    const edit = checkScript(output, request.chapters.map((c) => c.line));
     if (!edit) return json({ error: "The script came back out of order." }, 502);
     return json({ ...edit, model: trace.model, ms: Date.now() - started });
   } catch (error) {
