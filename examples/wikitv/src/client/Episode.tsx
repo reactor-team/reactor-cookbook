@@ -378,6 +378,7 @@ export function Episode(props: {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title: page.title,
+          lang: page.lang,
           serious: seriousRef.current,
           vibe,
           show: p.show,
@@ -435,6 +436,7 @@ export function Episode(props: {
         body: JSON.stringify({
           serious: seriousRef.current,
           title: page.title,
+          lang: page.lang,
           show: p.show,
           format: p.format,
           bible: p.bible,
@@ -454,7 +456,7 @@ export function Episode(props: {
     } catch {
       say("director: request failed; improvising");
     }
-    if (!text) text = fallbackPrompt(chapter, p, format);
+    if (!text) text = fallbackPrompt(chapter, p, format, page.lang);
     say(`script  ch${index + 1} (${((performance.now() - t0) / 1000).toFixed(1)}s, ${format.kind}${from ? " +tail" : ""}${host ? " +host" : ""}${pic ? " +picture" : ""})`);
     prepared.current = { index, format, text, picture: pic, from, host };
     preparing.current = false;
@@ -598,13 +600,13 @@ export function Episode(props: {
       }
     }
     if (next.format.kind === "ref2va" && !params.reference_images && !next.from) {
-      params.prompt = fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" });
+      params.prompt = fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" }, page.lang);
     }
     let reply = await m.enqueue(params as Parameters<Model["enqueue"]>[0]).catch(() => undefined);
     let record = describeSent(params);
     if (!reply) {
       say(`enqueue refused for ch${next.index + 1}; retrying as a plain clip`);
-      const plain = { prompt: fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" }), seconds: CLIP_SECONDS };
+      const plain = { prompt: fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" }, page.lang), seconds: CLIP_SECONDS };
       reply = await m.enqueue(plain).catch(() => undefined);
       record = describeSent(plain);
     }
@@ -1187,8 +1189,8 @@ function describeSent(params: Record<string, unknown>): string {
 }
 
 /** A plain prompt for when the director is unavailable. */
-function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat): string {
-  const line = spokenLine({ line: c.line, voice: p.voice ?? "", onScreen: c.host, subject: format.kind === "ref2va" && Boolean(format.host) && c.host });
+function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat, lang: string): string {
+  const line = spokenLine({ line: c.line, voice: p.voice ?? "", onScreen: c.host, subject: format.kind === "ref2va" && Boolean(format.host) && c.host, lang });
   if (format.kind === "t2va") {
     return `integrated_multimodal_description:\n[Shot 1] ${c.beat} ${p.bible} ${musicBed(fallbackMusic(c))}${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
   }

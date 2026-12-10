@@ -19,7 +19,8 @@ and the later chapters are filmed while the earlier ones play.
 - **It is Wikipedia.** The app shows the real Wikipedia page, with Wikipedia's
   own layout, on your domain. `/wiki/Octopus` here is `/wiki/Octopus` on
   Wikipedia, so you can swap the domain in any article link. Links, search and
-  other languages (`?lang=fr`) stay in the app. Phones get Wikipedia's mobile
+  other languages (`?lang=fr`) stay in the app, and an article in another
+  language gets an episode spoken in that language. Phones get Wikipedia's mobile
   layout.
 - **Press Watch.** While the episode is planned, the page turns into an old TV
   tuning in a weak channel: light snow and wavering rows that clear as the
@@ -175,8 +176,8 @@ When you press Watch:
 
 1. **Plan** (`/api/plan`). The Worker fetches the article's text and pictures.
    A quick check decides if the topic is serious. Then the planner returns the
-   episode: a show name, a host who stays the same in every chapter, and 6 to 20
-   chapters, more for a longer article, each with what we see, the line the host says, and an article
+   episode: a show name, a host who stays the same in every chapter, and 9 to 15
+   chapters (two to three minutes), more for a longer article, each with what we see, the line the host says, and an article
    picture to use, if any.
 2. **Direct** (`/api/director`). For each chapter, the director describes the
    shot: who is on screen, the action, the camera, the sounds, the music. The
@@ -232,7 +233,8 @@ the prompts, the timings, and how to use another source than Wikipedia.
 ## Change it
 
 - **Show styles:** `VIBES` in `src/shared/show.ts`. Each style is a label, an
-  emoji and one sentence telling the planner what kind of show to make.
+  emoji, a `hint` (the format, its host and its moves: how it opens, turns and
+  signs off), the `broll` its crew shoots, and the host's `delivery`.
 - **Pacing:** `EPISODE` in `src/shared/config.ts`. If clips take longer to film
   than to play, queue more ahead.
 - **Language model:** `PLAN_MODEL` and `DIRECTOR_MODEL` in `wrangler.jsonc`. An

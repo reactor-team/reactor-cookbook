@@ -58,6 +58,7 @@ and `planMessage()` in `src/shared/show.ts`, and `PlanSchema` in
 | `format` | The kind of show, for example "nature documentary". |
 | `bible` | The look and sound that stay the same all episode: the host's name, looks, clothes and voice, the set, the style, the music. The video model remembers nothing between clips, so every clip repeats it. |
 | `voice` | The host's voice as one phrase: who speaks (gender, age), their role in the show ("a West Coast rapper"), pitch, timbre, pace, accent, and the delivery: how they perform every line ("rapping every line in a laid-back, rhythmic flow that rides the beat"). Each show style in `VIBES` has its own `delivery`, which the planner ends the voice with; a serious episode always gets a calm, measured one. The app puts the voice in every clip word for word, so neither the voice nor the performance drifts. |
+| `hook` | The most surprising true thing in the article, and the question it raises. Written first: chapter 1 opens on it, the episode is its answer, and the close lands it. The app doesn't use this field itself. |
 | `facts` | The facts the episode teaches, one per chapter, as plain statements with no style, written before any narration. The first says what the subject is, where and when. Each line then tells its fact in the host's voice, so a style can change how a fact is said but not drop it. The script editor checks each rewritten line against its chapter's fact, so `/api/plan` keeps the list only when it has exactly one fact per chapter. |
 | `story` | The episode's through-line in a sentence or two: the hook, how it builds, the payoff. Written before the chapters so the lines read as one story, not a list. |
 | `narration` | The whole voiceover as one paragraph, one passage per chapter, written before the chapters. Each chapter's `line` is its passage copied: a small model writing one line per chapter makes separate soundbites, but a paragraph written in one go flows as a story. The app doesn't use this field itself. |
@@ -70,7 +71,7 @@ Each chapter (`ChapterSchema`):
 | `section` | The article section it covers (0 is the introduction). |
 | `dark` | `true` for a war, a dictatorship, a disaster, deaths and the like. Those chapters get a plain title and no jokes, even in a funny episode. |
 | `title` | The chapter title shown on screen. |
-| `beat` | What we see: the thing the line explains, as one action that fits in one clip. |
+| `beat` | What we see: the thing the line explains, as one action that fits in one clip. When the host is off screen it is B-roll, and it starts with the kind of shot: a drone flyover, an unlabeled map with a push in, a macro close-up, a time-lapse, archive-style film, a reenactment. |
 | `line` | What the host says: this chapter's passage of the narration. It picks up from the previous line, tells one true fact from that section, and ends by rounding off its scene (what the fact meant or led to). The last chapter rounds off the episode: it answers the cold open and ends on the host's own goodbye. It is spoken as written and shown as captions. `fitLine()` shortens a line over 34 words at a clause end, since the Workers AI fallback often writes 30 or more, and makes sure it ends with `.`, `?` or `!`. |
 | `picture` | An article picture to use, or `null`. Never a picture of a person. |
 | `host` | `true` if the host is on screen in this chapter (the first, and about a third of the rest); `false` if we only hear them over the subject. |
@@ -80,13 +81,23 @@ Each chapter (`ChapterSchema`):
 The episode's length follows the article. `episodeLength()` in
 `src/worker/article.ts` allows about three chapters per four sections with real
 text (400 characters or more), between `EPISODE.minChapters` and
-`EPISODE.maxChapters` (9 and 30). The planner is asked for a range ending at
-that number, reads more of a longer article (`digestBudget()`, 9,000 to 24,000
-characters), and a plan that runs over is cut before its sign-off. A stub
-makes a two-minute episode (nine 12-second clips); a long article, up to six. Planning a long
-episode takes a few seconds more (about 9 s for 20 chapters on Gemini).
+`EPISODE.maxChapters` (9 and 15). The planner is asked for a range ending at
+that number, reads more of a longer article (`digestBudget()`), and a plan
+that runs over is cut before its sign-off. A stub makes a two-minute episode
+(nine 12-second clips); a long article, three minutes. The cap is on purpose:
+asked for 20 or 30 chapters, the planner stops telling a story and tours the
+article's sections, transport and twin towns included.
 
-The show style reaches the planner as one sentence, `VIBES[vibe].hint`. The style
+The planner is told to think like someone who makes short videos for a living:
+find the hook, open on it, tell the article as a story with a set-up, a build,
+a turn and a payoff, skip what is dry however much room the article gives it,
+and close on the one thing a viewer would tell a friend.
+
+The show style reaches the planner as three parts of `VIBES[vibe]`: the `hint`
+(the format, its host, and its moves: how it opens, hands over, reveals and
+signs off), the `broll` (the footage that format's crew shoots) and the
+`delivery`. The moves give the episode its shape, each used once and each
+carrying a real fact; a move in every line stops being one. The style
 shapes the host and the staging, never the content: every episode's job is to
 explain the subject. The planner is told to teach one concrete thing per line
 (a mechanism, a cause, a number, a comparison), to avoid hype words and filler,
@@ -102,6 +113,36 @@ logos are dropped. The checks run in parallel with planning, so they add no
 time: a picture that isn't checked when the plan is ready is skipped. A
 portrait is the worst case: the video model copies the face, and a dictator's
 photo in a history chapter can turn the host into the dictator.
+
+### B-roll
+
+Every chapter without the host on screen is B-roll, and `PLAN_RULES` gives the
+planner an editor's kit for it: where it is (an unlabeled map or globe, a view
+from orbit), the place itself (a drone flyover, a top-down aerial), time
+passing (a time-lapse), the detail (a macro close-up), the past (a
+reenactment, archive-style film), how it works (a demonstration, a scale
+model) and the scale. An episode uses at least five kinds, never the same one
+twice in a row, plus the kinds its show style lists. The director then writes
+each kind by its craft: an aerial's height and flight path, a film stock, a
+macro's sliver of focus.
+
+Maps are filmed as real things with no lettering on them, because the video
+model garbles text. Charts, diagrams, overlays, tickers and screens are still
+out, and so are map *pictures* from the article as references.
+
+### Language
+
+An article from another Wikipedia (`?lang=cs`) gets an episode in its own
+language. `languageName()` turns the edition's code into the language's English
+name. The planner and the script editor write everything that is said or shown
+as text (show name, titles, lines) in that language, and keep `format`,
+`bible`, `voice` and every `beat` in English, because those are instructions
+for the video model. The director writes its fields in English too, and
+`spokenLine()` tags the line with the language, `<d>[Czech] …</d>`, which is
+how MiniMax H3 is told what to speak. Its model card lists Arabic, Chinese,
+English, French, German, Italian, Japanese, Korean, Portuguese, Russian and
+Spanish as stable and other languages as supported "to varying degrees".
+`spokenWords()` measures a line in a language written without spaces.
 
 ## 3b. The script editor
 

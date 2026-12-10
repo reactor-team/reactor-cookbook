@@ -32,10 +32,11 @@ export const EPISODE = {
    * Fewest and most chapters in an episode. Each chapter is one clip of
    * `clipSeconds`. A short article gets the fewest; a longer one gets six, plus
    * three for every four sections with real text, up to the most (see
-   * `episodeLength()` in src/worker/article.ts).
+   * `episodeLength()` in src/worker/article.ts). The most is three minutes:
+   * past that the planner stops telling a story and tours the article's sections.
    */
   minChapters: 9,
-  maxChapters: 30,
+  maxChapters: 15,
   /** Clips kept queued (being built or built) ahead of the one on air. */
   clipsAhead: 2,
   /** Seconds per chapter. Pika H3 Flex accepts whole seconds from 5 to 15. The planner's prompt (src/shared/show.ts) asks for lines that fit this length: change both together. */

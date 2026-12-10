@@ -1,7 +1,7 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { MODEL_NAME } from "@reactor-models/pika-h3-flex/core";
-import { UA, digest, digestBudget, episodeLength, fetchArticle } from "./article";
+import { UA, cleanLang, digest, digestBudget, episodeLength, fetchArticle } from "./article";
 import { llmCall, visionCall } from "./llm";
 import {
   assemblePrompt,
@@ -57,7 +57,8 @@ export async function plan(req: Request, env: Env): Promise<Response> {
   if (import.meta.env.DEV && typeof body?.model === "string") env = { ...env, PLAN_MODEL: body.model as Env["PLAN_MODEL"] };
   if (typeof body?.slug !== "string" || !body.slug.trim()) return json({ error: "Missing article." }, 400);
   const vibe = isVibe(body.vibe) ? body.vibe : "auto";
-  const article = await fetchArticle(body.slug, typeof body.lang === "string" ? body.lang : "en");
+  const lang = cleanLang(typeof body.lang === "string" ? body.lang : null);
+  const article = await fetchArticle(body.slug, lang);
   if (!article) return json({ error: "That article wandered off." }, 404);
 
   const length = episodeLength(article);
@@ -73,7 +74,7 @@ export async function plan(req: Request, env: Env): Promise<Response> {
     const { output } = await llmCall(env, env.PLAN_MODEL, (model) => generateText({
       model,
       system: planSystem(serious),
-      prompt: planMessage({ title: article.title, description: article.description, digest: digest(article, digestBudget(length.max)), pictures, vibe, serious, length }),
+      prompt: planMessage({ title: article.title, description: article.description, digest: digest(article, digestBudget(length.max)), pictures, vibe, serious, length, lang }),
       output: Output.object({ schema: PlanSchema }),
       // About 250 tokens a chapter, plus the bible.
       maxOutputTokens: 1500 + length.max * 350,
@@ -154,6 +155,8 @@ const DirectorBody = z.object({
     z.object({ kind: z.literal("ref2va"), pictures: z.number().int().min(0).max(9), tail: z.number().int().min(1).max(4).nullable(), host: z.boolean().optional() }),
   ]),
   nextBeat: upTo(2000).optional(),
+  /** The article's Wikipedia language code. Optional, so an open page from before it existed still works. */
+  lang: z.string().max(20).optional().transform(cleanLang),
 });
 
 /** The director: describes one chapter as shot fields, which become a Pika H3 Flex prompt. */
@@ -173,7 +176,7 @@ export async function director(req: Request, env: Env): Promise<Response> {
       maxOutputTokens: 4000,
     }));
     if (!output?.shot) return json({ error: "The director returned no shot." }, 502);
-    return json({ prompt: assemblePrompt(output, { line: parsed.data.chapter.line, voice: parsed.data.voice ?? "", onScreen: parsed.data.chapter.host }, parsed.data.clip) });
+    return json({ prompt: assemblePrompt(output, { line: parsed.data.chapter.line, voice: parsed.data.voice ?? "", onScreen: parsed.data.chapter.host, lang: parsed.data.lang }, parsed.data.clip) });
   } catch (error) {
     console.error("director failed", error);
     return json({ error: "Director failed." }, 502);
@@ -188,6 +191,7 @@ const ScriptBody = z.object({
   format: upTo(300),
   voice: upTo(400).optional(),
   story: upTo(2000).optional(),
+  lang: z.string().max(20).optional().transform(cleanLang),
   chapters: z
     .array(z.object({ title: upTo(200), beat: upTo(1500), line: upTo(600), dark: z.boolean(), host: z.boolean(), fact: upTo(600).optional() }))
     .min(3)
