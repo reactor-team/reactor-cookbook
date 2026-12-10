@@ -88,6 +88,12 @@ For the model, set `REACTOR_RUNTIME_URL=http://<gpu machine>:8080` (or `http://1
 `REACTOR_API_KEY` and `REACTOR_MODEL` (`owner/name`) for Reactor, never both. Check
 `curl -s http://127.0.0.1:3000/api/status`: it names the model, the LiveKit host and the agent.
 
+Each portrait the page ships has a description in `client/lib/presets.ts` (the person and the place), which the page's
+server sends with the portrait in the starting `set_avatar`; AURA renders under it. When the user adds or replaces a
+portrait there, write its description from the image, in the plain caption style of the others: a description that
+does not match its portrait pulls the face toward the person it describes. An uploaded portrait goes without one, and
+AURA uses its configured `prompt`.
+
 ## 5. Hand over
 
 Tell the user to open `http://localhost:3000` (through the port forward if remote), pick a face and a voice, and press

@@ -21,6 +21,7 @@ from aura_model import (
     BLOCK_FRAMES,
     BLOCK_SAMPLES,
     SAMPLE_RATE,
+    TALKING,
     AuraModel,
     NoAvatar,
     feature_positions,
@@ -33,13 +34,17 @@ class FakeAura:
     """AURA by shape: 16 frames per 1.0 s chunk, 13 on the first chunk of a clip."""
 
     def __init__(self) -> None:
-        self.calls: list[tuple[np.ndarray, np.ndarray | None]] = []
+        self.calls: list[tuple[np.ndarray, np.ndarray | None, str | None]] = []
         self.resets = 0
 
     def generate(
-        self, audio: np.ndarray, *, portrait: np.ndarray | None = None
+        self,
+        audio: np.ndarray,
+        *,
+        portrait: np.ndarray | None = None,
+        description: str | None = None,
     ) -> np.ndarray:
-        self.calls.append((audio, portrait))
+        self.calls.append((audio, portrait, description))
         return np.zeros(
             (13 if portrait is not None else BLOCK_FRAMES, 8, 8, 3), dtype=np.uint8
         )
@@ -48,7 +53,9 @@ class FakeAura:
         self.resets += 1
 
 
-def _input(*, portrait: np.ndarray | None) -> AvatarInput:
+def _input(
+    *, portrait: np.ndarray | None, description: str | None = None
+) -> AvatarInput:
     return AvatarInput(
         call=0,
         audio=np.full(BLOCK_SAMPLES, 100, dtype=np.int16),
@@ -56,6 +63,7 @@ def _input(*, portrait: np.ndarray | None) -> AvatarInput:
         kind="speech",
         portrait=portrait,
         controls=AvatarControls(),
+        portrait_description=description,
     )
 
 
@@ -93,8 +101,35 @@ def test_a_call_hands_its_speech_and_portrait_to_aura() -> None:
     later = app.generate(_input(portrait=None))
 
     assert first.frames.shape[0] == 13 and later.frames.shape[0] == BLOCK_FRAMES
-    (audio, given), (_, none) = app.aura.calls
+    (audio, given, _), (_, none, _) = app.aura.calls
     assert audio.shape == (BLOCK_SAMPLES,) and given is portrait and none is None
+
+
+def test_the_portraits_description_reaches_aura_with_the_portrait() -> None:
+    app = AuraAvatar()
+    app.aura = FakeAura()
+    portrait = np.zeros((4, 4, 3), dtype=np.uint8)
+
+    app.generate(_input(portrait=portrait, description="A woman in a navy sweater."))
+
+    assert app.aura.calls[0][2] == "A woman in a navy sweater."
+
+
+def test_a_clip_renders_under_its_description_or_the_configured_prompt() -> None:
+    model = AuraModel()
+    model.prompt = "A person talks."
+    encoded: list[str] = []
+    model._encode = lambda text: encoded.append(text) or text  # type: ignore[method-assign]
+
+    assert (
+        model._context(" A woman in a navy sweater. ")
+        == f"A woman in a navy sweater. {TALKING}"
+    )
+    assert model._context(None) == "A person talks."
+    assert model._context("") == "A person talks."
+    model._context("A woman in a navy sweater.")
+
+    assert encoded == [f"A woman in a navy sweater. {TALKING}", "A person talks."]
 
 
 def test_a_session_start_forgets_the_last_sessions_portrait() -> None:

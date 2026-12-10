@@ -24,7 +24,7 @@ sequenceDiagram
   participant R as This model (Reactor)
   P->>L: create the room, dispatch the agent
   L->>G: the agent joins
-  P->>R: start a session, starting input set_avatar(portrait)
+  P->>R: start a session, starting input set_avatar(portrait, description)
   P->>R: join the room with the avatar's token
   R->>L: joins as the avatar, publishing on behalf of the agent
   Note over G,R: speech on lk.audio_stream; the avatar's video and voice to the user
@@ -42,7 +42,7 @@ the room with the avatar's token. [`../client/lib/reactor.ts`](../client/lib/rea
 | --- | --- | --- |
 | Input track | `agent_audio` | Speech to say, 24 kHz mono, one LiveKit byte stream (`lk.audio_stream`) per utterance |
 | Output tracks | `main_video`, `main_audio` | The avatar's frames, and the speech as it plays with them (24 kHz) |
-| Command | `set_avatar` | The portrait; only the session's starting input can send it |
+| Command | `set_avatar` | The portrait, and optionally its description (the person and the place), which the clip renders under; only the session's starting input can send it |
 | Command | `clear_buffer` | Stop the utterance playing and drop the speech not yet played (the `lk.clear_buffer` RPC) |
 | Command | `user_speaking_state` | `speaking` or `idle` (data packets on `avatar.user_speaking_state`) |
 | Command | `get_state` | Answers with `avatar_state` for what the avatar shows now |
@@ -58,7 +58,7 @@ model lists every field.
 
 ## What you need
 
-- Linux, one NVIDIA B200 (the model holds about 36 GB), Docker and the NVIDIA Container Toolkit, and the
+- Linux, one NVIDIA B200 (the model holds about 46 GB), Docker and the NVIDIA Container Toolkit, and the
   [Reactor CLI](https://docs.reactor.inc/deploy/platform/installation).
 - About 18 GB for the weights.
 
@@ -121,6 +121,13 @@ documented in place. The default portrait (`default_portrait`) is a setting of t
 - **Speech that arrives during the session.** AURA reads the Mimi features of a whole file. Here each chunk's features
   come from Mimi run on the chunk's speech plus up to 4 s before it (`audio_context_s`), sampled at the positions AURA
   samples a whole file at (`feature_positions`).
+- **The portrait's description.** AURA renders under a text prompt. When the starting input's `set_avatar` gives a
+  description with the portrait, the session's clip renders under that description followed by "The person is
+  talking to the camera, with natural facial expressions and head movements." (`TALKING`); without one it renders
+  under `prompt` in `config.yml`. The text encoder stays on the GPU (about 11 GB) so a new description encodes in
+  tens of milliseconds when the clip starts. The page sends one for each portrait it ships
+  ([`../client/lib/presets.ts`](../client/lib/presets.ts)); a description that does not match its portrait pulls
+  the face toward the person it describes.
 - **Failures stop the session, not the runtime.** A portrait that cannot be decoded is refused at `set_avatar`, so the
   call does not start. An error from the model during a call stops that call's video and sends `avatar_failed`; the
   runtime keeps serving.

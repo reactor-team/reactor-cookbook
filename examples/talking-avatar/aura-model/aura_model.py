@@ -29,6 +29,10 @@ MIMI_RATE = 12.5
 FEATURE_RATE = 25
 
 DEFAULT_PROMPT = "A person is talking to the camera, with natural facial expressions and head movements."
+#: What follows a portrait's description in the prompt: what the person does.
+TALKING = "The person is talking to the camera, with natural facial expressions and head movements."
+#: Encoded prompts kept, one per description seen; the oldest goes first.
+PROMPT_CACHE = 16
 
 
 class NoAvatar(Exception):
@@ -57,6 +61,7 @@ class AuraModel:
         self.aura: Any = None
         self.bound = False
         self.timing: dict[str, float] = {}
+        self._contexts: dict[str, Any] = {}
 
     def load(
         self,
@@ -72,8 +77,9 @@ class AuraModel:
         """Load AURA-1.3B on the GPU from the weights folder, encode the prompt, and render warm-up chunks.
 
         Builds the reference pipeline from the files under ``weights_root`` (see ``aura_assets``) as AURA's own
-        ``Aura("aura-1.3b")`` builds it from the Hugging Face hub. The text encoder moves to the CPU once the prompt
-        is encoded. With ``compile_dit``, each transformer block compiles; the warm-up chunks pay that cost here.
+        ``Aura("aura-1.3b")`` builds it from the Hugging Face hub. The text encoder stays on the GPU (about 11 GB), so
+        a portrait's description encodes in tens of milliseconds when its clip starts. With ``compile_dit``, each
+        transformer block compiles; the warm-up chunks pay that cost here.
         """
         import torch
         from aura.configs import CONFIGS
@@ -117,10 +123,9 @@ class AuraModel:
         self.history_samples = (
             int(audio_context_s * SAMPLE_RATE) // MIMI_FRAME * MIMI_FRAME
         )
-        with torch.no_grad():
-            self.context = aura.text_encoder([prompt], device)[0]
-        aura.text_encoder.model.cpu()
-        torch.cuda.empty_cache()
+        self.prompt = prompt
+        self._contexts.clear()
+        self.context = self._context(None)
         if warmup_blocks:
             if warmup_portrait is None:
                 raise ValueError("warm-up chunks need a portrait")
@@ -139,13 +144,19 @@ class AuraModel:
             self.reset()
 
     def generate(
-        self, audio: np.ndarray, *, portrait: np.ndarray | None = None
+        self,
+        audio: np.ndarray,
+        *,
+        portrait: np.ndarray | None = None,
+        description: str | None = None,
     ) -> np.ndarray:
         """Render one chunk from its speech, on AURA's four denoising steps.
 
         Args:
             audio: The chunk's speech, int16 mono at 24 kHz, :data:`BLOCK_SAMPLES` long.
             portrait: A portrait to bind first, ``(height, width, 3)`` uint8 RGB, which starts a new clip.
+            description: What the portrait shows, the person and the place, read with ``portrait``: the clip
+                renders under it followed by :data:`TALKING`; ``None`` for the configured prompt.
 
         Returns:
             The frames, ``(N, height, width, 3)`` uint8 RGB: 16, or 13 for the first chunk of a clip.
@@ -154,6 +165,7 @@ class AuraModel:
             NoAvatar: No portrait is bound and none is given.
         """
         if portrait is not None:
+            self.context = self._context(description)
             self._bind(portrait)
         elif not self.bound:
             raise NoAvatar("no portrait to start a clip from")
@@ -206,6 +218,27 @@ class AuraModel:
     def reset(self) -> None:
         """Forget the bound portrait. The next ``generate`` needs one, and starts a fresh clip."""
         self.bound = False
+
+    def _context(self, description: str | None) -> Any:
+        """The encoded prompt of a clip: the description followed by :data:`TALKING`, or the configured prompt."""
+        text = (
+            f"{description.strip()} {TALKING}"
+            if description and description.strip()
+            else self.prompt
+        )
+        context = self._contexts.pop(text, None)
+        if context is None:
+            context = self._encode(text)
+            while len(self._contexts) >= PROMPT_CACHE:
+                self._contexts.pop(next(iter(self._contexts)))
+        self._contexts[text] = context
+        return context
+
+    def _encode(self, text: str) -> Any:
+        import torch
+
+        with torch.no_grad():
+            return self.aura.text_encoder([text], self.device)[0]
 
     def _bind(self, portrait: np.ndarray) -> None:
         """Encode the portrait at its closest training size and start a clip: a fresh cache, VAE state and history."""

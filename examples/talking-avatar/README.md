@@ -43,7 +43,8 @@ When you press **Start call**, the page's server routes ([`client/app/api/calls/
 
 1. create a LiveKit room and dispatch the voice agent into it;
 2. mint the avatar's token: kind `agent`, publishing on behalf of the voice agent, so you see and hear one speaker;
-3. start the model's session with the portrait as its starting input (`set_avatar`), upload the portrait, and ask the
+3. start the model's session with the portrait and its description as its starting input (`set_avatar`; the
+   descriptions of the shipped portraits are in [`client/lib/presets.ts`](client/lib/presets.ts)), upload the portrait, and ask the
    session to join the room with that token ([`client/lib/reactor.ts`](client/lib/reactor.ts));
 4. hand your browser its own token, once the avatar is in the room.
 
@@ -83,7 +84,7 @@ messages itself ([`client/lib/wire.ts`](client/lib/wire.ts)): the Reactor client
 
 ## What you need
 
-- **For the model:** Linux with one NVIDIA B200 (the model holds about 36 GB), Docker with the NVIDIA Container
+- **For the model:** Linux with one NVIDIA B200 (the model holds about 46 GB), Docker with the NVIDIA Container
   Toolkit, the [Reactor CLI](https://docs.reactor.inc/deploy/platform/installation), and about 18 GB of disk for the
   weights. Or a deployment of the model on Reactor and a Reactor API key.
 - **For the LiveKit mode, a LiveKit project** whose URL the model can reach: [LiveKit Cloud](https://cloud.livekit.io)
@@ -157,6 +158,7 @@ participant joins and shows what flows between them.
 | `voice-agent/.env` | `AVATAR_AGENT_VOICE` | The voice when a call names none |
 | `aura-model/config.yml` | `prompt`, `audio_context_s`, `compile`, `warmup_blocks` | See the comments in the file |
 | `aura-model/aura_app.py` | `default_portrait` | The portrait a session starts from |
+| `client/lib/presets.ts` | `description` | What each shipped portrait shows, sent with it in the starting `set_avatar`; AURA renders under it. Keep it true to the image |
 
 Every secret stays on a server: the page's server holds the LiveKit secret, the OpenAI key and, for Reactor, the API
 key. The browser only gets a room token, or a short-lived OpenAI key for one WebRTC call.
@@ -184,7 +186,7 @@ same contract, with the same application code. Use it when you need commercial u
 | --- | --- | --- |
 | Output | 576x576, 16 FPS | 512x512, 25 FPS |
 | Model | [AURA-1.3B](https://huggingface.co/kyutai/AURA-1.3B), 1.3B parameters | [Live-Avatar](https://huggingface.co/Quark-Vision/Live-Avatar) on [Wan2.2-S2V-14B](https://huggingface.co/Wan-AI/Wan2.2-S2V-14B), 14B parameters |
-| On one B200 | About 36 GB; a 1.0 s chunk in 0.61 s | Needs about 80 GB free; a 0.48 s block in 0.46 s, with `fp8` |
+| On one B200 | About 46 GB; a 1.0 s chunk in 0.61 s | Needs about 80 GB free; a 0.48 s block in 0.46 s, with `fp8` |
 | Weights | About 18 GB | About 50 GB |
 | License | Non-commercial (code: Snap Inc. Non-Commercial License; weights: CC BY-NC 4.0) | Apache 2.0 |
 

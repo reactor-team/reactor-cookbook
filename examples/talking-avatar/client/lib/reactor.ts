@@ -15,6 +15,8 @@ export interface Portrait {
   name: string;
   type: string;
   bytes: Uint8Array;
+  /** What the portrait shows, sent with it in the starting `set_avatar`; none for an uploaded portrait. */
+  description?: string;
 }
 
 export interface AvatarStart {
@@ -70,9 +72,10 @@ async function expect(resp: Response, ok: number[], what: string): Promise<Recor
   }
 }
 
-/** The starting input that sets the portrait, referencing an upload by id. */
-function startingInput(uploadId: string) {
-  return { commands: [{ command: "set_avatar", data: { image: { upload_id: uploadId } } }] };
+/** The starting input that sets the portrait, referencing an upload by id, and its description when it has one. */
+function startingInput(uploadId: string, description?: string) {
+  const data = { image: { upload_id: uploadId }, ...(description ? { description } : {}) };
+  return { commands: [{ command: "set_avatar", data }] };
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -107,7 +110,7 @@ export async function startRuntimeSession(portrait: Portrait | null): Promise<st
   const base = runtimeBase();
   const uploadId = portrait ? crypto.randomUUID() : null;
   const started = await expect(
-    await call(`${base}/start_session`, { method: "POST", json: uploadId ? { starting_input: startingInput(uploadId) } : {} }),
+    await call(`${base}/start_session`, { method: "POST", json: uploadId ? { starting_input: startingInput(uploadId, portrait?.description) } : {} }),
     [200],
     "the runtime refused the session",
   );
@@ -198,7 +201,7 @@ async function startReactorSession(portrait: Portrait | null): Promise<string> {
       "the portrait upload failed",
     );
     extra.file_ids = JSON.stringify([file.file_id]);
-    extra.starting_input = JSON.stringify(startingInput(String(file.file_id)));
+    extra.starting_input = JSON.stringify(startingInput(String(file.file_id), portrait.description));
   }
   const created = await expect(
     await call(`${url}/sessions`, {

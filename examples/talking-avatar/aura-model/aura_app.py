@@ -48,9 +48,17 @@ class AuraAvatar(ReactorAvatarApp):
         logger.info("AURA-1.3B loaded", compile=bool(config.get("compile", True)))
 
     def generate(self, input: AvatarInput) -> AvatarOutput:
-        """Render one call: 16 frames, 1.0 s of video, or 13 on the first call of a session."""
+        """Render one call: 16 frames, 1.0 s of video, or 13 on the first call of a session.
+
+        The session's first call carries the portrait, and the description the starting input gave with it, which
+        the clip renders under.
+        """
         return AvatarOutput(
-            frames=self.aura.generate(input.audio, portrait=input.portrait)
+            frames=self.aura.generate(
+                input.audio,
+                portrait=input.portrait,
+                description=input.portrait_description,
+            )
         )
 
     @session_started

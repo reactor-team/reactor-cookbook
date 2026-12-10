@@ -38,7 +38,7 @@ the room with the avatar's token. [`../client/lib/reactor.ts`](../client/lib/rea
 | --- | --- | --- |
 | Input track | `agent_audio` | Speech to say, 24 kHz mono, one LiveKit byte stream (`lk.audio_stream`) per utterance |
 | Output tracks | `main_video`, `main_audio` | The avatar's frames, and the speech as it plays with them (24 kHz) |
-| Command | `set_avatar` | The portrait; only the session's starting input can send it |
+| Command | `set_avatar` | The portrait; only the session's starting input can send it. A description sent with it is not used: LiveAvatar renders under its `config.yml` prompts |
 | Command | `clear_buffer` | Stop the utterance playing and drop the speech not yet played (the `lk.clear_buffer` RPC) |
 | Command | `user_speaking_state` | `speaking` or `idle` (data packets on `avatar.user_speaking_state`) |
 | Command | `get_state` | Answers with `avatar_state` for what the avatar shows now |

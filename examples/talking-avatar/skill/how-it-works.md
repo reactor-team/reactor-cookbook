@@ -36,7 +36,9 @@ steps. It renders 576x576 at 16 FPS. Per chunk it reads:
 
 - the chunk's **speech**, as features from [Mimi](https://huggingface.co/kyutai/mimi), Kyutai's speech codec;
 - a **portrait**, encoded once per clip by the VAE;
-- a **text prompt**, encoded once at load by umT5 (`prompt` in `aura-model/config.yml`);
+- a **text prompt**, encoded by umT5 when a clip starts: the portrait's description from the starting input's
+  `set_avatar` followed by a sentence about talking, or `prompt` in `aura-model/config.yml` when there is none (the
+  page sends the descriptions in `client/lib/presets.ts`);
 - the **chunks before it**, through one rolling key/value cache.
 
 The code is AURA's own, installed from its repository at a pinned commit; `aura-model/aura_model.py` builds it from the
@@ -68,7 +70,7 @@ pairing moves the mouth with the sound: the frame shown at time *t* was generate
 ### Keeping real time
 
 A chunk is 1.0 s of video, so the model keeps real time while it renders a chunk in less than a second. On one B200 a
-chunk takes about 0.61 s with `compile: true`, and the model holds about 36 GB. AURA's own code runs as it is: each
+chunk takes about 0.61 s with `compile: true`, and the model holds about 46 GB. AURA's own code runs as it is: each
 transformer block is compiled, nothing else changes.
 
 ## The application (both models)
