@@ -19,8 +19,7 @@
     { "name": "TOKEN_LIMIT", "namespace_id": "4201", "simple": { "limit": 6, "period": 60 } }
   ],
   "vars": {
-    // Plans the episode: one call that decides the story, so it gets the stronger model.
-    "PLAN_MODEL": "google/gemini-4-hydrogen",
+    "PLAN_MODEL": "google/gemini-3.5-flash-lite",
     "DIRECTOR_MODEL": "google/gemini-2.5-flash-lite",
     // Rewrites the planned voiceover as one script, while chapter 1 builds (about 3 s).
     "SCRIPT_MODEL": "google/gemini-3.5-flash-lite",
