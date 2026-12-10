@@ -5,29 +5,23 @@ import { UA, digest, digestBudget, episodeLength, fetchArticle } from "./article
 import { llmCall, visionCall } from "./llm";
 import {
   assemblePrompt,
-  ChapterSchema,
   checkScript,
   DIRECTOR_SYSTEM,
   directorMessage,
   facePrompt,
-  FaceSchema,
   FILMABLE_KINDS,
   fitLine,
   isVibe,
   looksSerious,
   PICTURE_CHECK_PROMPT,
-  PictureCheckSchema,
   planMessage,
-  PlanSchema,
   planSystem,
   SCRIPT_SYSTEM,
   scriptMessage,
-  ScriptSchema,
   SENSITIVITY_SYSTEM,
-  SensitivitySchema,
-  ShotSchema,
   type PlanResponse,
 } from "../shared/show";
+import { ChapterSchema, FaceSchema, PictureCheckSchema, PlanSchema, ScriptSchema, SensitivitySchema, ShotSchema } from "../shared/schemas";
 
 const json = (data: unknown, status = 200, extra: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });

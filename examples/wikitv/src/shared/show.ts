@@ -1,8 +1,10 @@
-import { z } from "zod";
+import type { Chapter, Plan, Script, Shot } from "./schemas";
 
-// Prompts and answer formats for the two language-model steps: the planner
-// turns an article into a short TV episode, and the director describes each
-// chapter as one ~12 s Pika H3 Flex clip. docs/EPISODES.md explains both.
+// Prompts for the two language-model steps: the planner turns an article into
+// a short TV episode, and the director describes each chapter as one ~12 s
+// Pika H3 Flex clip. docs/EPISODES.md explains both. The formats the models
+// answer in (PlanSchema, ShotSchema and the rest) are in schemas.ts, which
+// only the Worker imports: this file also runs in the browser, so it has no zod.
 // Pika's prompt formats follow github.com/Pika-Labs/Pika-H3-Flex
 // docs/prompt-guidance.md, and the speech rules MiniMax H3's own prompt guides
 // (huggingface.co/MiniMaxAI/MiniMax-H3, docs/), which Pika H3 Flex is built on; the continuity rules for the director are adapted
@@ -33,41 +35,10 @@ export const isVibe = (v: unknown): v is Vibe => typeof v === "string" && v in V
 export const MUSIC_CUES = ["theme", "under", "build", "in-scene", "none"] as const;
 export type MusicCue = (typeof MUSIC_CUES)[number];
 
-export const ChapterSchema = z.object({
-  section: z.number().int().min(0).describe("The [section N] number of the article this chapter explains; 0 for the introduction."),
-  dark: z.boolean().describe("True if this chapter covers a war, a dictator or dictatorship, colonial rule, slavery, persecution, a massacre, a disaster, a disease, deaths or victims. Dark chapters are told straight: no jokes, puns or alliteration in their title or line."),
-  title: z.string().describe("Short on-screen chapter title, 2-5 words. Can be a pun, unless dark is true: then a plain factual title such as \"Fascist Rule\" or \"World War II\"."),
-  beat: z.string().describe("What we SEE in this ~12 second clip: the thing the line explains, shown so the picture helps it make sense (the object at work, the place, the process, the event reenacted). One clear visual action, who or what is on screen, where. 1-2 sentences, present tense."),
-  line: z.string().describe("What the host or narrator SAYS in this clip: this chapter's passage of the narration, copied word for word, never a standalone quote. It tells this chapter's fact (the same position in facts) in plain conversational English, so it still teaches that fact with every style word taken out. It picks up where the previous chapter's line left off (what happened next, why, what that meant), and ends by rounding off this scene: a closing clause that lands the thought, often a consequence or a small hint of what comes next. Wit lives in the telling, a wry word or aside now and then, never a punchline on every line (none when dark is true). No hype words (amazing, incredible, remarkable, epic...), no exclamation marks. one or two full sentences, 25-32 words, so it fills 12 seconds of unhurried speech; never a short fragment. Only the spoken words: no stage directions, gestures or sound cues, nothing in brackets or asterisks. No quotes inside."),
-  picture: z.number().int().nullable().describe("The [picture N] number from the article to use as the visual reference for this chapter, or null. Only photos that clearly show a place, an object, an animal or an artwork; never a picture of a person (a photo, painting or statue of a real human), and never diagrams, maps, charts or logos."),
-  cut: z.boolean().describe("True when this chapter starts with a hard cut to a new scene; false when it continues the previous shot."),
-  host: z.boolean().describe("True when the host is seen on screen in this clip; false when only their voice is heard over other footage."),
-  music: z.enum(MUSIC_CUES).optional().describe("How music is used in this clip, the way a TV editor scores a show: 'theme' plays the show's theme in full, for the opening and the closing chapter; 'under' plays the theme's instruments steadily beneath the narration, for most chapters, dark ones included; 'build' lets it rise toward a reveal, a turning point or a striking number; 'in-scene' is music we see being played in the scene (the band on stage, a street musician, a radio), with no score over it; 'none' leaves the scene to its own sounds, for at most one or two quiet moments in an episode. Never 'theme' or 'build' on a dark chapter."),
-});
-
-export const PlanSchema = z.object({
-  show: z.string().describe("The made-up name of this episode's TV show, 2-6 words, specific to the topic (funny unless the topic is serious). Never just 'WikiTV', and never a real person's name."),
-  format: z.string().describe("The TV format in a few words, e.g. 'nature documentary', 'breaking news'."),
-  bible: z.string().describe("The fixed look and sound of the episode, reused in every clip: the host or narrator (name, exact appearance and wardrobe, or 'off-screen narrator'), their voice (accent, pitch, manner), the set or locations, the visual style, lighting and palette, and the theme music, described only as sound: two or three named instruments, the part each plays (such as a plucked walking line, long held notes, a repeating arpeggio, an off-beat snare), and the tempo (slow, moderate or fast), with instruments chosen for this show's style and era. No mood words (mysterious, mournful, epic, playful, triumphant), no sound effects and no singing, so every clip can name the same instruments. 60-130 words."),
-  voice: z.string().describe("The host's or narrator's voice as one phrase, the same voice the bible describes, reused word for word in every clip so it never changes. Write it for this show's host and style, in this order: 'a [man or woman] in [their age], a [role], with a [pitch], [timbre], [pace] voice and a [strength] [accent] accent, [delivery]'. The role is what the host is in this show, in a few words (a West Coast rapper, a nature-documentary naturalist, a breaking-news anchor, a hard-boiled detective, a bedtime storyteller), never a name. The delivery is how they perform every line in this style: the request's host delivery, word for word, or when it gives none, a phrase starting with a verb that fits the style (e.g. 'rapping every line in a laid-back, rhythmic flow that rides the beat'). Pick each part to suit the host; don't default to a deep British narrator. In a funny show the accent is strong (thick, heavy or broad, never light or slight) and the delivery theatrical; in a serious one, a documentary narrator, plain and calm. 20-40 words, no name, no quotes."),
-  facts: z.array(z.string()).describe("Written first, before any wording: the facts this episode teaches, one per chapter, in the order the episode tells them. Each is one plain, specific statement taken from the article (what, where, when, who, how, why, how many), with no style, slang or jokes. The first says what the subject is, where and when. Each fact builds on the ones before it, so a newcomer can follow; no fact or event appears twice."),
-  story: z.string().describe("Written before the chapters: the episode's through-line in two or three sentences, as the narrator would tell it: the hook it opens with, the chain of events or causes that carries it from chapter to chapter, and how the ending rounds it off by answering the hook."),
-  narration: z.string().describe("Written before the chapters: the episode's whole voiceover, as ONE paragraph of flowing storytelling, the way the narrator reads it aloud from start to finish. It has one passage per chapter, in chapter order, each 25-32 words (one or two full sentences): passage N tells fact N, in the host's voice, and runs on from the passage before it. Each chapter's line is then its passage, copied word for word."),
-  chapters: z.array(ChapterSchema).describe("The episode in order, as many chapters as the request asks for: a cold open, the article's sections that explain it best, and a closing chapter that rounds the story off."),
-});
-
-export type Chapter = z.infer<typeof ChapterSchema>;
-export type Plan = z.infer<typeof PlanSchema>;
-
 // Some topics must never get the comedy treatment, whatever style the viewer
 // picked. A small model doesn't reliably follow an "except when serious"
 // clause, so seriousness is decided first (see /api/plan) and the comedy
 // instructions are left out of the prompt entirely for serious topics.
-export const SensitivitySchema = z.object({
-  serious: z.boolean().describe("True if the topic must be treated soberly, without any humor."),
-  why: z.string().describe("A few words on why."),
-});
-
 export const SENSITIVITY_SYSTEM = `You decide whether a Wikipedia article may be turned into a light-hearted, jokey TV episode, or must be treated soberly.
 
 Judge what the subject itself IS, not everything it touches. An episode plays its dark chapters straight one by one, so a subject that deals with wars, crises or disasters along the way can still be told with gentle humour.
@@ -220,16 +191,6 @@ export type ClipFormat =
   | { kind: "t2va" }
   /** `host`: <Picture 1> is a close-up of the host from an earlier clip; an article picture, if any, comes after it. */
   | { kind: "ref2va"; pictures: number; tail: number | null; host?: boolean };
-
-export const ShotSchema = z.object({
-  subject: z.string().describe("Only when the request gives a reference picture: what the picture shows and exactly what to keep, e.g. 'the emu, retaining its shaggy grey-brown plumage, long neck and red eyes'. Empty string otherwise."),
-  summary: z.string().describe("One sentence summarising the clip."),
-  shot: z.string().describe("The full visual description of the single 12-second shot, present tense, 3-5 sentences: who and what is on screen with the host's exact look from the bible, the setting, lighting, the one action, and exactly one named camera move. Real things only: no diagrams, maps, graphics, screens, labels or text. Do NOT include any spoken words."),
-  manner: z.string().describe("How the line is performed in this clip, as a few words that follow 'says', without the words and without describing the voice itself (the app adds the voice and its delivery): e.g. 'to camera, deadpan', 'quietly, with dry amusement' or 'to camera, rapping on the beat with a cool nod'. Keep to the delivery the voice describes: a rapper still raps, a whispering naturalist still whispers. When the host is heard but not seen, no camera direction: e.g. 'softly, with gentle wonder'. In a funny episode, perform it in character and a little over the top (a dramatic pause, a wink, a flex, a breathless rush), unless the chapter is dark or the topic serious. Always clear, so every word is understood."),
-  soundscape: z.string().describe("Ambience, physical sounds and non-verbal human sounds of the clip, one or two sentences. No speech and no music: music heard in the scene goes in shot."),
-  music: z.string().describe("Background music only the viewer hears, following this clip's music cue, in 1-3 sentences: name the instruments (the bible's theme instruments, so the show sounds like one show), the part each plays, the tempo and rhythm, and how the volume changes over the clip. It plays from the first second to the last; under speech, one phrase such as 'beneath the voice' is enough. Never write 'the show's theme' (the video model doesn't know it), mood words ('mysterious', 'triumphant', 'sad') or 'very low', 'faint' or 'barely audible': a faint score comes out as no score. Exactly 'N/A' when the cue is none or in-scene."),
-});
-export type Shot = z.infer<typeof ShotSchema>;
 
 export const DIRECTOR_SYSTEM = `You direct WikiTV, a live TV channel that explains a Wikipedia article as a short episode. A video model (Pika H3 Flex) turns each shot you describe into a ~12 second clip with picture and sound. You describe the next clip only, as structured fields; the app assembles the model's prompt.
 
@@ -406,14 +367,6 @@ export function assemblePrompt(shot: Shot, speech: Speech, clip: ClipFormat): st
 // the first so each one follows from the last. Chapter 1 is already being
 // filmed by then, so its line stays as it is.
 
-export const ScriptSchema = z.object({
-  order: z.array(z.number().int()).describe("The running order: every chapter number exactly once, in the order the episode airs them, chapter 1 first and the closing chapter last."),
-  voiceover: z
-    .string()
-    .describe("The whole voiceover in that order, as ONE continuous piece read aloud by the presenter from start to finish. Before each chapter's passage, put its marker [N] with the chapter's number, e.g. '[1] ... [3] ... [2] ...'. Each passage is one or two full sentences, 22-32 words, and runs on from the passage before it. Chapter 1's passage is its line, copied exactly."),
-});
-export type Script = z.infer<typeof ScriptSchema>;
-
 export const SCRIPT_SYSTEM = `You are the head writer of WikiTV, a TV channel that turns a Wikipedia article into a short episode. The showrunner has planned an episode: chapters of about 12 seconds, each with one fact to teach, a shot (what we see) and a first draft of the voiceover line. Read the voiceover aloud from start to finish with the shots in front of you, as a presenter would before recording it. The first draft was written one fact at a time and read like a list, so you get each chapter's fact and shot instead. Set the running order, then write the voiceover again from chapter 2 on, from scratch, as ONE continuous piece told by one presenter, from each chapter's fact and shot: write it the way you would say it, in one go, not line by line.
 
 1. Running order first. Decide the order a presenter would tell these chapters in: what the subject is; where it came from, in time order; how it works or how it is made; how it spread and what it became; where it stands today. Keep chapters on the same thread together, as three to five segments a viewer can feel (say: where it came from, how it works, how it lives, what people made of it). Time only moves forward within a segment, unless a line says why it goes back. Chapter 1 stays first. Any chapter can close the episode: pick the one that makes the best ending (often the one that answers what chapter 1 set up), not a leftover fact.
@@ -537,14 +490,6 @@ export const FACE_CLARITY = [
   "sharp, front-on, and unblocked",
 ];
 
-export const FaceSchema = z.object({
-  found: z.boolean().describe("True if the host's head is visible in the frame."),
-  // Gemini's own box format: [ymin, xmin, ymax, xmax], each from 0 to 1000.
-  box_2d: z.array(z.number()).describe("A tight box around just the host's head, as [ymin, xmin, ymax, xmax] scaled from 0 to 1000. Empty if not found."),
-  clarity: z.number().int().min(0).max(3).describe(`How clearly the frame shows the host's face: ${FACE_CLARITY.map((c, i) => `${i} = ${c}`).join("; ")}.`),
-});
-export type FaceAnswer = z.infer<typeof FaceSchema>;
-
 export function facePrompt(host: string): string {
   return `This is a frame from a TV show. The host is: ${host}
 
@@ -570,9 +515,5 @@ export const PICTURE_KINDS = [
 
 /** The kinds of picture the video model can work from. Everything else is skipped. */
 export const FILMABLE_KINDS: readonly string[] = PICTURE_KINDS.slice(0, 3);
-
-export const PictureCheckSchema = z.object({
-  kind: z.enum(PICTURE_KINDS).describe("What the picture mainly shows. People count only when they are a main subject, not small figures in a landscape or a crowd far away."),
-});
 
 export const PICTURE_CHECK_PROMPT = "What kind of picture is this, from a Wikipedia article? Pick the one kind that fits best.";

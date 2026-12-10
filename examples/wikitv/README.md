@@ -201,6 +201,7 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | --- | --- |
 | `src/shared/config.ts` | Name, links and pacing: what a copy changes first. |
 | `src/shared/show.ts` | Show styles, the planner and director prompts, and the prompt assembly. |
+| `src/shared/schemas.ts` | The formats the language models answer in (zod). Only the Worker imports it. |
 | `src/worker/index.ts` | The Worker's routes. |
 | `src/worker/wiki.ts` | The Wikipedia proxy. |
 | `src/worker/api.ts` | The token, plan, director, picture and face routes. |

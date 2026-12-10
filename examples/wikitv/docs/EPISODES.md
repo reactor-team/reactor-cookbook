@@ -48,8 +48,9 @@ says "be funny, except for serious topics" still made jokes about a real victim.
 
 ## 3. The plan
 
-The planner is one call with a fixed answer format (a schema): `planSystem()`,
-`planMessage()` and `PlanSchema` in `src/shared/show.ts`. It returns:
+The planner is one call with a fixed answer format (a schema): `planSystem()`
+and `planMessage()` in `src/shared/show.ts`, and `PlanSchema` in
+`src/shared/schemas.ts`. It returns:
 
 | Field | What it is |
 | --- | --- |
@@ -110,8 +111,9 @@ order, with links that aren't true ("Which brings us to...", "Long before
 that...") and teaser fragments to fill the word count ("Which led directly to
 the streets of Naples."). Read one after another, the lines sound like a list.
 
-So once the plan is ready, the client sends it to `/api/script`: `SCRIPT_SYSTEM`,
-`scriptMessage()` and `ScriptSchema` in `src/shared/show.ts`. The editor works
+So once the plan is ready, the client sends it to `/api/script`: `SCRIPT_SYSTEM`
+and `scriptMessage()` in `src/shared/show.ts`, and `ScriptSchema` in
+`src/shared/schemas.ts`. The editor works
 like a head writer reading the script aloud with the shots in front of them:
 
 - It gets each chapter's fact and shot, not its draft line: with the drafts in

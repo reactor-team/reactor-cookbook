@@ -77,12 +77,12 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | --- | --- |
 | A different name, links, pacing | `src/shared/config.ts` |
 | New show styles | `VIBES` in `src/shared/show.ts` (each has a `hint` and the host's `delivery`) |
-| Different planning or tone | `PLAN_INTRO`, `PLAN_FUNNY`, `PLAN_SERIOUS`, `PLAN_RULES`, `PlanSchema` in `src/shared/show.ts` |
-| How the voiceover flows from chapter to chapter | `SCRIPT_SYSTEM`, `ScriptSchema`, `scriptMessage()`, `checkScript()` in `src/shared/show.ts` |
-| Different shots | `DIRECTOR_SYSTEM`, `ShotSchema`, `assemblePrompt()` in `src/shared/show.ts` |
+| Different planning or tone | `PLAN_INTRO`, `PLAN_FUNNY`, `PLAN_SERIOUS`, `PLAN_RULES` in `src/shared/show.ts`; `PlanSchema` in `src/shared/schemas.ts` |
+| How the voiceover flows from chapter to chapter | `SCRIPT_SYSTEM`, `scriptMessage()`, `checkScript()` in `src/shared/show.ts`; `ScriptSchema` in `src/shared/schemas.ts` |
+| Different shots | `DIRECTOR_SYSTEM`, `assemblePrompt()` in `src/shared/show.ts`; `ShotSchema` in `src/shared/schemas.ts` |
 | Another content source (news, recipes, docs) | `fetchArticle()` and `digest()` in `src/worker/article.ts`; keep the `Article` shape. See `docs/EPISODES.md`. |
 | Another LLM or provider | `src/worker/llm.ts`, and `PLAN_MODEL` / `DIRECTOR_MODEL` / `VISION_MODEL` in `wrangler.jsonc` |
-| How the host's face is kept the same | `src/client/host.ts`, `face()` in `src/worker/api.ts`, `FaceSchema` in `src/shared/show.ts` |
+| How the host's face is kept the same | `src/client/host.ts`, `face()` in `src/worker/api.ts`, `FaceSchema` in `src/shared/schemas.ts` |
 | The page-to-TV animation | `src/client/transitions.ts` |
 | The page tuning in like an analog TV while the episode is planned | `src/client/signal.ts` |
 | The downloaded file or its watermark | `src/client/recorder.ts` (`drawBug()` draws the mark) |
@@ -107,4 +107,5 @@ Keep these when you change the app. Each one has a reason.
 - **Respect Wikipedia.** `src/worker/wiki.ts` keeps `/wiki/` links in the app, sends everything else to wikipedia.org, and keeps Wikimedia's logos off the page. The text is CC BY-SA: keep the attribution in the footer and in the README.
 - **Keep the credits.** Keep the "powered by Reactor" credit (`src/client/PoweredBy.tsx` and the footer in `src/worker/wiki.ts`) and the Remix panel (`src/client/Remix.tsx`) unless the user asks you to remove them. Add the user's names to `APP.credits` in `src/shared/config.ts` if they want; keep the original ones. Keep `NOTICE`.
 - **Analytics are the owner's, and off by default.** PostHog loads only when the Worker has a `POSTHOG_KEY` secret. Never put a key in a tracked file: a copy of the code would send its visitors' events to someone else's project. Send events with `track()`, list each one at the top of `src/client/analytics.ts`, and never put an API key, a session token or anything a visitor typed in an event.
+- **Schemas stay out of the page's script.** The zod schemas are in `src/shared/schemas.ts`, and only code in `src/worker/` imports it. The browser imports `src/shared/show.ts`: a schema written there sends zod and every field's instructions to each visitor (about 95 kB of script).
 - **Check before you finish.** Run `npm run check` and `npm run smoke`.
