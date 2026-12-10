@@ -9,7 +9,8 @@ import { PoweredBy } from "./PoweredBy";
 import { RemixButton, RemixPanel } from "./Remix";
 import { freezePage, hidePageBehind, pageIntoScreen, pageOutOfScreen, unfreezePage } from "./transitions";
 import { startTuning } from "./signal";
-import { MARK_H, MARK_LINES, MARK_W, STATION } from "../shared/mark";
+import { APP } from "../shared/config";
+import { MARK_H, MARK_LINES, MARK_W } from "../shared/mark";
 
 type Stage = "idle" | Mode;
 /** What started an episode, for analytics. */
@@ -210,9 +211,9 @@ export function App({ page }: { page: PageData }) {
   return (
     <>
       <header className={`wtv-bar wtv-bar-${stage}`}>
-        <a className="wtv-bar-logo" href="/" aria-label={`${STATION} home`}>
+        <a className="wtv-bar-logo" href="/" aria-label={`${APP.station} home`}>
           <Mark className="wtv-mark" />
-          <span className="wtv-bar-word">{STATION}</span>
+          <span className="wtv-bar-word">{APP.station}</span>
         </a>
         <PoweredBy placement="bar" />
 
@@ -244,7 +245,7 @@ export function App({ page }: { page: PageData }) {
 
         <div className="wtv-bar-actions">
           {stage === "idle" && (
-            <button type="button" className="wtv-help" onClick={() => setIntro(true)} aria-label="What is WikiTV?" title="What is this?">
+            <button type="button" className="wtv-help" onClick={() => setIntro(true)} aria-label={`What is ${APP.name}?`} title="What is this?">
               ?
             </button>
           )}

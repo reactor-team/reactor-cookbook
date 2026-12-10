@@ -15,7 +15,8 @@
 // picture size once, at the top, so a canvas that changed size mid-recording
 // would make every frame after the change undecodable.
 
-import { MARK_H, MARK_LINES, MARK_W, STATION } from "../shared/mark";
+import { APP } from "../shared/config";
+import { MARK_H, MARK_LINES, MARK_W } from "../shared/mark";
 
 const TYPES = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
 
@@ -190,7 +191,7 @@ function drawBug(frameHeight: number): HTMLCanvasElement {
   const siteFont = `500 ${siteSize}px ${FACE}`;
   ctx.font = nameFont;
   if ("letterSpacing" in ctx) ctx.letterSpacing = `${-0.04 * nameSize}px`;
-  const nameW = ctx.measureText(STATION).width;
+  const nameW = ctx.measureText(APP.station).width;
   ctx.font = siteFont;
   if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
   const siteW = ctx.measureText(site).width;
@@ -226,7 +227,7 @@ function drawBug(frameHeight: number): HTMLCanvasElement {
   ctx.fillStyle = "#FAFCFF";
   ctx.font = nameFont;
   if ("letterSpacing" in ctx) ctx.letterSpacing = `${-0.04 * nameSize}px`;
-  ctx.fillText(STATION, x, baseline);
+  ctx.fillText(APP.station, x, baseline);
   if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
   ctx.fillStyle = "rgba(250,252,255,.75)";
   ctx.font = siteFont;

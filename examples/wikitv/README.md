@@ -200,6 +200,7 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | Path | What it is |
 | --- | --- |
 | `src/shared/config.ts` | Name, links and pacing: what a copy changes first. |
+| `src/shared/mark.ts` | The station mark, for the bar, the header logo and the recording. |
 | `src/shared/show.ts` | Show styles, the planner and director prompts, and the prompt assembly. |
 | `src/shared/schemas.ts` | The formats the language models answer in (zod). Only the Worker imports it. |
 | `src/worker/index.ts` | The Worker's routes. |
@@ -210,6 +211,8 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/worker/analytics.ts` | Optional PostHog analytics: the browser's settings and the `/ingest` proxy. |
 | `src/client/App.tsx` | The bar and the Watch flow. |
 | `src/client/Episode.tsx` | The episode: the clip queue, the TV and the control room. |
+| `src/client/Player.tsx` | The chapter prints, the narration followed word by word, and the programme clock. |
+| `src/client/icons.tsx` | The symbols on the player's keys. |
 | `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
 | `src/client/recorder.ts` | Records the episode with the WikiTV mark on it, for Download. |
 | `src/client/Share.tsx` | The share panel: the device's share sheet with the video, and posts that save the video as they open. |

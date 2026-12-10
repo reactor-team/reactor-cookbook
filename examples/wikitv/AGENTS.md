@@ -67,15 +67,18 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
    npm run smoke -- https://<worker>.<subdomain>.workers.dev
    ```
 
-7. **Make it theirs.** Set `APP.name`, `APP.sourceUrl`, `APP.degitPath` and
-   `APP.userAgent` in `src/shared/config.ts` (Wikimedia requires a User-Agent that
-   names the site), and change the Worker `name` in `wrangler.jsonc`.
+7. **Make it theirs.** Set `APP.name`, `APP.station`, `APP.sourceUrl`,
+   `APP.degitPath` and `APP.userAgent` in `src/shared/config.ts` (Wikimedia
+   requires a User-Agent that names the site), and change the Worker `name` in
+   `wrangler.jsonc`. `APP.station` is the name spelled out beside the mark in the
+   bar, the header and the recording; the mark is drawn in `src/shared/mark.ts`.
 
 ## Where to change things
 
 | The user wants | Change |
 | --- | --- |
 | A different name, links, pacing | `src/shared/config.ts` |
+| A different mark (the logo in the bar, the header and the recording) | `MARK_LINES` in `src/shared/mark.ts`, and `public/favicon.svg` |
 | New show styles | `VIBES` in `src/shared/show.ts` (each has a `hint` and the host's `delivery`) |
 | Different planning or tone | `PLAN_INTRO`, `PLAN_FUNNY`, `PLAN_SERIOUS`, `PLAN_RULES` in `src/shared/show.ts`; `PlanSchema` in `src/shared/schemas.ts` |
 | How the voiceover flows from chapter to chapter | `SCRIPT_SYSTEM`, `scriptMessage()`, `checkScript()` in `src/shared/show.ts`; `ScriptSchema` in `src/shared/schemas.ts` |
@@ -86,7 +89,7 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | The page-to-TV animation | `src/client/transitions.ts` |
 | The page tuning in like an analog TV while the episode is planned | `src/client/signal.ts` |
 | The downloaded file or its watermark | `src/client/recorder.ts` (`drawBug()` draws the mark) |
-| Where the episode can be shared, or the post text | `src/client/Share.tsx` (`NETWORKS`, `caption()`) |
+| Where the episode can be shared, or the post text | `src/client/Share.tsx` (`NETWORKS`, `POST`) |
 | The look of the bar, TV, chapter prints and control room | `src/client/client.css` (all classes start with `wtv-`) |
 | Which Wikipedia parts are kept or replaced | the `HTMLRewriter` handlers in `src/worker/wiki.ts` |
 | Usage analytics (PostHog): turn on, add events, or remove | `POSTHOG_KEY` secret; `track()` and the event list in `src/client/analytics.ts`; the `/ingest` proxy in `src/worker/analytics.ts` |

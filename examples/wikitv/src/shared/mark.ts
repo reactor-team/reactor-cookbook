@@ -2,6 +2,7 @@
 // Shared by the bar (src/client/App.tsx), the header logo the Worker writes into
 // Wikipedia's page (src/worker/wiki.ts) and the watermark on a downloaded
 // episode (src/client/recorder.ts). public/favicon.svg is the same drawing.
+// The name spelled out beside it is APP.station in config.ts.
 
 /** The mark's own size, in its units. */
 export const MARK_W = 122.82;
@@ -21,6 +22,3 @@ export function markSvg(attrs = "", color = "currentColor"): string {
   const paths = MARK_LINES.map((l) => `<path transform="translate(${l.x} ${l.y})" d="${l.d}"/>`).join("");
   return `<svg viewBox="0 0 ${MARK_W} ${MARK_H}" fill="${color}" aria-hidden="true" ${attrs}>${paths}</svg>`;
 }
-
-/** The station's name, as the logo spells it. */
-export const STATION = "Wiki Television";

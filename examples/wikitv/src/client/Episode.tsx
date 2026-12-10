@@ -840,7 +840,7 @@ export function Episode(props: {
               ) : (
                 `${VIBES[vibe].emoji} ${VIBES[vibe].label}`
               )}
-              {serious && <span className="wtv-straight" title="This topic is serious, so WikiTV ignores the show style and makes a respectful documentary."> · played straight</span>}
+              {serious && <span className="wtv-straight" title={`This topic is serious, so ${APP.name} ignores the show style and makes a respectful documentary.`}> · played straight</span>}
             </span>
           </div>
           {plan ? (

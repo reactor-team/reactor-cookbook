@@ -5,8 +5,8 @@
 
 import { UA, cleanLang } from "./article";
 import { isVibe, type Analytics, type PageData } from "../shared/show";
-import { reactorUrl } from "../shared/config";
-import { STATION, markSvg } from "../shared/mark";
+import { APP, reactorUrl } from "../shared/config";
+import { markSvg } from "../shared/mark";
 
 /** Query parameters that belong to us, not to Wikipedia. */
 const OUR_PARAMS = ["lang", "watch", "vibe", "view"];
@@ -58,7 +58,7 @@ export async function proxyWiki(req: Request, url: URL, dev: boolean, analytics:
     .on("link[rel=canonical]", { element: (el) => void (page.canonical = el.getAttribute("href") ?? "") })
     .on("title", {
       text(t) {
-        if (t.text) t.replace(t.text.replace(/ [-–—] Wiki[a-zà-ÿ]*$/i, " · WikiTV"));
+        if (t.text) t.replace(t.text.replace(/ [-–—] Wiki[a-zà-ÿ]*$/i, ` · ${APP.name}`));
       },
     })
     .on("head", {
@@ -215,12 +215,12 @@ function headTags(dev: boolean): string {
 
 const FOOTER_CREDIT = `<div class="wtv-footer-credit">
   <a class="wtv-powered wtv-powered-footer" href="${reactorUrl("footer").replace(/&/g, "&amp;")}" target="_blank" rel="noopener">
-    <span class="wtv-powered-label">WikiTV is powered by</span><img class="wtv-r-symbol" src="/brand/reactor-symbol.svg" alt="" width="18" height="13"><span class="wtv-r-word" role="img" aria-label="Reactor"></span>
+    <span class="wtv-powered-label">${APP.name} is powered by</span><img class="wtv-r-symbol" src="/brand/reactor-symbol.svg" alt="" width="18" height="13"><span class="wtv-r-word" role="img" aria-label="Reactor"></span>
   </a>
   <span class="wtv-footer-note">Pages from Wikipedia (CC BY-SA). Not affiliated with the Wikimedia Foundation.</span>
 </div>`;
 
-const LOGO_MOBILE = `<span class="wtv-wiki-logo wtv-wiki-logo-mobile" aria-label="${STATION}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-word">${STATION}</span></span>`;
+const LOGO_MOBILE = `<span class="wtv-wiki-logo wtv-wiki-logo-mobile" aria-label="${APP.station}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-word">${APP.station}</span></span>`;
 
 // The header logo slot, sized like Wikipedia's wordmark: the station mark, the name, and the tag line.
-const LOGO = `<span class="wtv-wiki-logo" aria-label="${STATION}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-text"><span class="wtv-wiki-logo-word">${STATION}</span><span class="wtv-wiki-logo-tag">The free encyclopedia, now on TV</span></span></span>`;
+const LOGO = `<span class="wtv-wiki-logo" aria-label="${APP.station}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-text"><span class="wtv-wiki-logo-word">${APP.station}</span><span class="wtv-wiki-logo-tag">The free encyclopedia, now on TV</span></span></span>`;

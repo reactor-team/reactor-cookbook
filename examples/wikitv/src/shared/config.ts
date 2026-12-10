@@ -3,8 +3,13 @@
 // data: no secrets, nothing that only exists in one of the two runtimes.
 
 export const APP = {
-  /** Shown in the bar, the tab title and the welcome card. */
+  /** The app's name: in the tab title, the footer credit, the Remix panel and a downloaded episode's file name. */
   name: "WikiTV",
+  /**
+   * The station's name, spelled out beside the mark: in the bar, the header logo and
+   * the corner of a downloaded episode. The mark itself is drawn in src/shared/mark.ts.
+   */
+  station: "Wiki Television",
   /** Where "View the code" and the agent prompt point. Change it to your fork. */
   sourceUrl: "https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikitv",
   /** `npx degit <this> my-app` copies just this example out of the cookbook. */
