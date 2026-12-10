@@ -119,7 +119,13 @@ export function Episode(props: {
   const [fullscreen, setFullscreen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const chaptersRef = useRef<HTMLOListElement>(null);
-  const lastClip = useRef<string | null>(null);
+  /** Clips the model has been sent that have not finished, been skipped or failed. With every chapter sent and none left here, the episode is over. */
+  const pending = useRef(new Set<string>());
+  /** Clips that failed to build: a chapter scripted to continue one is scripted again. */
+  const lostReels = useRef(new Set<string>());
+  /** The clip on air, from its first frames until the model has sent its last. */
+  const airing = useRef<string | null>(null);
+  const over = useRef(false);
   const started = useRef(false);
   // For analytics: when Watch was pressed, and when the first picture came up.
   const watchedAt = useRef(performance.now());
@@ -212,12 +218,19 @@ export function Episode(props: {
   phaseRef.current = phase;
   useEffect(() => {
     if (model.status === "disconnected" && phaseRef.current === "live") {
-      const message = latest.current.model.lastError?.message ?? "We lost the signal.";
-      track("episode_failed", { message, stage: "live", seconds: secondsSince(pictureAt.current) });
-      setError(message);
-      setPhase("error");
+      // A refused command (a full queue, say) is also in lastError, and stays there
+      // until the next error: it is not why the signal went.
+      const last = latest.current.model.lastError;
+      fail((last?.operation !== "sendCommand" && last?.message) || "We lost the signal.");
     }
   }, [model.status]);
+
+  /** The broadcast broke after the TV came on: say why on the screen. */
+  function fail(message: string) {
+    track("episode_failed", { message, stage: "live", seconds: secondsSince(pictureAt.current) });
+    setError(message);
+    setPhase("error");
+  }
 
   usePikaH3FlexMessage((m) => {
     if (m.type === "queue_update") {
@@ -235,8 +248,10 @@ export function Episode(props: {
       say(`built   ch${(i ?? -1) + 1}  ${t ? ((performance.now() - t) / 1000).toFixed(1) : "?"}s after enqueue`);
       setTick((n) => n + 1);
     } else if (m.type === "clip_started") {
-      const i = chapterOf.current.get(m.clip.clip_id);
-      setAhead((a) => a.filter((id) => id !== m.clip.clip_id));
+      const id = m.clip.clip_id;
+      const i = chapterOf.current.get(id);
+      airing.current = id;
+      setAhead((a) => a.filter((x) => x !== id));
       setWaitingForReel(false);
       setSkipping(false);
       setSteps((st) => st.map((x) => ({ ...x, done: true })));
@@ -247,7 +262,8 @@ export function Episode(props: {
       }
       if (i !== undefined) {
         setClock({ chapter: i, startedAt: performance.now(), done: false });
-        setTimeout(() => grabFrame(i), 3000);
+        // A frame for the chapter's print, unless it was skipped before then: the frame would be the next chapter's.
+        setTimeout(() => airing.current === id && grabFrame(i), 3000);
         const video = pictureEl.current?.querySelector("video");
         if (planRef.current?.chapters[i]?.host && video) hostCatcher.current?.watch(video);
         else hostCatcher.current?.stop();
@@ -258,27 +274,63 @@ export function Episode(props: {
         setStates((all) => all.map((x, j) => (j === i ? "onair" : j < i && x !== "failed" ? "aired" : x)));
       }
       say(`on air  ch${(i ?? -1) + 1}`);
-    } else if (m.type === "clip_finished") {
-      const i = chapterOf.current.get(m.clip.clip_id);
+    } else if (m.type === "clip_finished" || m.type === "clip_stopped") {
+      // Played to its end, or skipped (Skip is the model's stop, which answers
+      // clip_stopped): either way the model has sent all it will of this clip.
+      const id = m.clip.clip_id;
+      const i = chapterOf.current.get(id);
+      pending.current.delete(id);
+      if (airing.current === id) airing.current = null;
       if (i !== undefined) setState(i, "aired");
       setClock((c) => (c && c.chapter === i ? { ...c, done: true } : c));
       hostCatcher.current?.stop();
-      if (m.clip.clip_id === lastClip.current) void signOff();
-      else if (readyRef.current === 0) {
-        setWaitingForReel(true);
-        recorder.current?.pause();
-      }
+      if (!wrapUp() && readyRef.current === 0) void lateReel();
     } else if (m.type === "clip_failed") {
-      const i = chapterOf.current.get(m.clip.clip_id);
-      setAhead((a) => a.filter((id) => id !== m.clip.clip_id));
-      if (tip.current === m.clip.clip_id) tip.current = m.clip.continue_from_clip_id ?? null;
-      if (prepared.current?.from === m.clip.clip_id) prepared.current = null;
+      const id = m.clip.clip_id;
+      const i = chapterOf.current.get(id);
+      pending.current.delete(id);
+      lostReels.current.add(id);
+      if (airing.current === id) airing.current = null;
+      setAhead((a) => a.filter((x) => x !== id));
+      // The next chapter continues from the last clip there is.
+      if (tip.current === id) tip.current = m.clip.continue_from_clip_id ?? null;
       if (i !== undefined) setState(i, "failed");
       say(`FAILED  ch${(i ?? -1) + 1}: ${m.reason}`);
-      if (m.clip.clip_id === lastClip.current) lastClip.current = tip.current;
+      wrapUp();
       setTick((n) => n + 1);
     }
   });
+
+  /**
+   * The episode is over once every chapter has been sent, or given up on, and no
+   * clip is left to build or play. This is asked whenever a clip ends, fails or
+   * can't be sent, because the last thing to happen is not always the last
+   * chapter finishing: its clip can fail, or be refused, after the one before it
+   * has played. True if the episode is over.
+   */
+  function wrapUp(): boolean {
+    const p = planRef.current;
+    if (over.current) return true;
+    // Not after the signal was lost or the TV was closed: then the screen already says why it stopped.
+    if (!p || unmounted.current || phaseRef.current !== "live") return false;
+    if (nextIndex.current < p.chapters.length || pending.current.size > 0) return false;
+    over.current = true;
+    void signOff();
+    return true;
+  }
+
+  /**
+   * A clip ended with no built clip waiting behind it. The model has sent the
+   * clip, but the network still holds its last second or two. So only when the
+   * picture has really stopped, and the next clip still hasn't started: say the
+   * reel is late, and hold the recording until it comes.
+   */
+  async function lateReel() {
+    await untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current);
+    if (unmounted.current || airing.current || over.current || phaseRef.current !== "live") return;
+    setWaitingForReel(true);
+    recorder.current?.pause();
+  }
 
   // Tell the bar what's on, and follow along on the page.
   useEffect(() => {
@@ -300,7 +352,9 @@ export function Episode(props: {
     if (phase !== "live" || !p || model.status !== "ready" || enqueuing) return;
     if (nextIndex.current >= p.chapters.length) return;
     const next = prepared.current;
-    if (!next || next.index !== nextIndex.current) {
+    // Not scripted yet, or scripted to continue a clip that has since failed (its
+    // prompt and format name that clip's tail): script it, from where things stand now.
+    if (!next || next.index !== nextIndex.current || (next.from && lostReels.current.has(next.from))) {
       if (!preparing.current) void prepare(nextIndex.current);
       return;
     }
@@ -451,6 +505,12 @@ export function Episode(props: {
    * of it. Wait until the picture and sound have really stopped, then sign off.
    */
   async function signOff() {
+    // No clip ever played (each one failed or was refused): there is no episode to end.
+    if (pictureAt.current === null) {
+      fail("None of this episode's clips could be filmed. Try again in a moment.");
+      void latest.current.model.disconnect();
+      return;
+    }
     const t0 = performance.now();
     await untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current);
     if (unmounted.current) return;
@@ -553,19 +613,20 @@ export function Episode(props: {
     if (reply) {
       const id = reply.clip.clip_id;
       tip.current = id;
+      pending.current.add(id);
       chapterOf.current.set(id, next.index);
       queuedAt.current.set(id, t0);
       recent.current = [...recent.current, next.text].slice(-RECENT_PROMPTS);
       setAhead((a) => [...a, id]);
       setState(next.index, "building");
-      if (next.index === p.chapters.length - 1) lastClip.current = id;
       say(`queued  ch${next.index + 1}`);
     } else {
       setState(next.index, "failed");
-      if (next.index === p.chapters.length - 1) lastClip.current = tip.current;
     }
     nextIndex.current = next.index + 1;
     setEnqueuing(false);
+    // If that was the last chapter and it couldn't be sent, no later clip will end the episode.
+    wrapUp();
   }
 
   // Audio arrives as its own track.

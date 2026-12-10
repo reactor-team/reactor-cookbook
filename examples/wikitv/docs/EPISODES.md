@@ -258,12 +258,24 @@ WebRTC; the app doesn't edit video.
 The app keeps `EPISODE.clipsAhead` clips in the queue ahead of the one playing,
 and has the director write the next chapter while earlier clips are filmed.
 
-The end of the episode is timed by what plays, not by the model's messages.
-`clip_finished` means the last clip has been *sent*, and the network can still
-hold a second or two of it. So `signOff()` waits, through `untilStill()` in
+A clip can also fail to build (`clip_failed`), and the viewer can skip one
+(Skip is the model's `stop`, which answers `clip_stopped`, not
+`clip_finished`). A chapter that was scripted to continue a failed clip is
+scripted again, because its prompt names that clip's tail.
+
+The episode is over when every chapter has been sent, or given up on, and no
+clip is left to build or play: `wrapUp()` asks this each time a clip ends,
+fails or can't be sent. It doesn't wait for the last chapter's clip to finish,
+because that clip may be the one that failed.
+
+The end is then timed by what plays, not by the model's messages.
+`clip_finished` means a clip has been *sent*, and the network can still hold a
+second or two of it. So `signOff()` waits, through `untilStill()` in
 `src/client/signoff.ts`, until the picture has stopped changing and the sound
 has gone quiet for half a second (at most 4 s). Only then does the TV go to
-snow and show the end card, and the session disconnects after that.
+snow and show the end card, and the session disconnects after that. A late
+reel is handled the same way: "Rolling the next reel…" comes up, and the
+recording is held, only once the picture has stopped.
 
 ## Timing
 
