@@ -6,6 +6,7 @@
 import { UA, cleanLang } from "./article";
 import { isVibe, type Analytics, type PageData } from "../shared/show";
 import { reactorUrl } from "../shared/config";
+import { STATION, markSvg } from "../shared/mark";
 
 /** Query parameters that belong to us, not to Wikipedia. */
 const OUR_PARAMS = ["lang", "watch", "vibe", "view"];
@@ -219,10 +220,7 @@ const FOOTER_CREDIT = `<div class="wtv-footer-credit">
   <span class="wtv-footer-note">Pages from Wikipedia (CC BY-SA). Not affiliated with the Wikimedia Foundation.</span>
 </div>`;
 
-const LOGO_MOBILE = `<span class="wtv-wiki-logo wtv-wiki-logo-mobile" aria-label="WikiTV"><span class="wtv-wiki-logo-word">Wiki<i>TV</i></span></span>`;
+const LOGO_MOBILE = `<span class="wtv-wiki-logo wtv-wiki-logo-mobile" aria-label="${STATION}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-word">${STATION}</span></span>`;
 
-// The header logo slot, sized like Wikipedia's wordmark.
-const LOGO = `<span class="wtv-wiki-logo" aria-label="WikiTV">
-  <svg viewBox="0 0 48 44" width="40" height="37" aria-hidden="true"><path class="wtv-logo-antenna" d="M14 3 24 11 34 3" stroke="#202122" stroke-width="2.5" fill="none" stroke-linecap="round"/><rect x="2" y="10" width="44" height="31" rx="7" fill="#202122"/><rect x="6" y="14" width="30" height="23" rx="4" fill="#0c0e0d"/><text x="21" y="31.5" text-anchor="middle" font-family="Georgia, serif" font-size="17" font-weight="700" fill="#f7f2e8">W</text><circle class="wtv-logo-led" cx="41" cy="19" r="2.2" fill="#e8472c"/><circle cx="41" cy="27" r="2.2" fill="#f7f2e8"/></svg>
-  <span class="wtv-wiki-logo-text"><span class="wtv-wiki-logo-word">Wiki<i>TV</i></span><span class="wtv-wiki-logo-tag">The free encyclopedia, now on TV</span></span>
-</span>`;
+// The header logo slot, sized like Wikipedia's wordmark: the station mark, the name, and the tag line.
+const LOGO = `<span class="wtv-wiki-logo" aria-label="${STATION}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-text"><span class="wtv-wiki-logo-word">${STATION}</span><span class="wtv-wiki-logo-tag">The free encyclopedia, now on TV</span></span></span>`;

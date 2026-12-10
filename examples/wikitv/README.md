@@ -21,10 +21,12 @@ and the later chapters are filmed while the earlier ones play.
   Wikipedia, so you can swap the domain in any article link. Links, search and
   other languages (`?lang=fr`) stay in the app. Phones get Wikipedia's mobile
   layout.
-- **Press Watch.** A highlighter sweeps down the page while the episode is
-  planned. Then the page shrinks into a TV and the episode starts. A guide lists
-  the chapters as they are written, filmed and shown. Open a chapter to read
-  the exact prompt its clip was filmed from.
+- **Press Watch.** While the episode is planned, the page turns into an old TV
+  tuning in a weak channel: light snow and wavering rows that clear as the
+  tuner homes in, until it locks on. Then the page shrinks into a TV and the episode
+  starts. A row of instant prints along the bottom shows the chapters as they
+  are written, filmed and shown. Open a chapter to read the exact prompt its clip
+  was filmed from in the control room.
 - **Read along.** The TV moves to a corner and the page follows the section on
   air.
 - **Turn it off.** The TV switches off like an old CRT, and the page comes back
@@ -206,12 +208,13 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/worker/llm.ts` | Chooses the language model. |
 | `src/worker/analytics.ts` | Optional PostHog analytics: the browser's settings and the `/ingest` proxy. |
 | `src/client/App.tsx` | The bar and the Watch flow. |
-| `src/client/Episode.tsx` | The episode: the clip queue, the TV and the guide. |
+| `src/client/Episode.tsx` | The episode: the clip queue, the TV and the control room. |
 | `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
 | `src/client/recorder.ts` | Records the episode with the WikiTV mark on it, for Download. |
 | `src/client/Share.tsx` | The share panel: the device's share sheet with the video, and posts that save the video as they open. |
 | `src/client/signoff.ts` | Tells when the last clip has really finished playing, so the end card doesn't cut it off. |
 | `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |
+| `src/client/signal.ts` | The page tuning in like a weak analog channel while the episode is planned (snow drawn once and only moved, scanlines and a grey wash, so the GPU does it all). The TV's own snow (`Static.tsx`) uses the same snow. |
 | `src/client/Intro.tsx` | The welcome shown on a first visit. |
 | `src/client/Remix.tsx` | The Remix button and panel. |
 | `src/client/analytics.ts` | Loads PostHog when the Worker has a key, and the list of events. |

@@ -84,9 +84,10 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | Another LLM or provider | `src/worker/llm.ts`, and `PLAN_MODEL` / `DIRECTOR_MODEL` / `VISION_MODEL` in `wrangler.jsonc` |
 | How the host's face is kept the same | `src/client/host.ts`, `face()` in `src/worker/api.ts`, `FaceSchema` in `src/shared/show.ts` |
 | The page-to-TV animation | `src/client/transitions.ts` |
+| The page tuning in like an analog TV while the episode is planned | `src/client/signal.ts` |
 | The downloaded file or its watermark | `src/client/recorder.ts` (`drawBug()` draws the mark) |
 | Where the episode can be shared, or the post text | `src/client/Share.tsx` (`NETWORKS`, `caption()`) |
-| The look of the bar, TV and guide | `src/client/client.css` (all classes start with `wtv-`) |
+| The look of the bar, TV, chapter prints and control room | `src/client/client.css` (all classes start with `wtv-`) |
 | Which Wikipedia parts are kept or replaced | the `HTMLRewriter` handlers in `src/worker/wiki.ts` |
 | Usage analytics (PostHog): turn on, add events, or remove | `POSTHOG_KEY` secret; `track()` and the event list in `src/client/analytics.ts`; the `/ingest` proxy in `src/worker/analytics.ts` |
 

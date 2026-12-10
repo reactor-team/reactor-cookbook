@@ -1,0 +1,28 @@
+// The player's line icons: 24-unit strokes in currentColor, drawn for WikiTV.
+
+const PATHS = {
+  search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+  panelClose: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M15 4v16M8.5 9.5 11 12l-2.5 2.5" /></>,
+  panelOpen: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M15 4v16M10.5 9.5 8 12l2.5 2.5" /></>,
+  sound: <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /></>,
+  muted: <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="m16 9.5 5 5M21 9.5l-5 5" /></>,
+  next: <><path d="M6 5.5v13l9.5-6.5z" fill="currentColor" /><path d="M18.5 5.5v13" strokeWidth="2.4" /></>,
+  download: <><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" /></>,
+  read: <><path d="M3.5 5.5h5.5a3 3 0 0 1 3 3v11a2.5 2.5 0 0 0-2.5-2.5h-6zM20.5 5.5H15a3 3 0 0 0-3 3v11a2.5 2.5 0 0 1 2.5-2.5h6z" /></>,
+  theater: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M7 15.5V8.5h10" /></>,
+  fullscreen: <><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" /></>,
+  windowed: <><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" /></>,
+  close: <><path d="M6 6l12 12M18 6 6 18" /></>,
+  out: <><path d="M7 17 17 7M8.5 7H17v8.5" /></>,
+  chevron: <><path d="m6.5 9.5 5.5 5.5 5.5-5.5" /></>,
+};
+
+export type IconName = keyof typeof PATHS;
+
+export function Icon({ name, size = 22 }: { name: IconName; size?: number }) {
+  return (
+    <svg className="wtv-icon" viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {PATHS[name]}
+    </svg>
+  );
+}

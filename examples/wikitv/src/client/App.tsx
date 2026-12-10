@@ -7,7 +7,9 @@ import { Episode, type Mode, type OnAir } from "./Episode";
 import { Intro, introSeen, markIntroSeen } from "./Intro";
 import { PoweredBy } from "./PoweredBy";
 import { RemixButton, RemixPanel } from "./Remix";
-import { freezePage, pageIntoScreen, pageOutOfScreen, startReading, unfreezePage } from "./transitions";
+import { freezePage, hidePageBehind, pageIntoScreen, pageOutOfScreen, unfreezePage } from "./transitions";
+import { startTuning } from "./signal";
+import { MARK_H, MARK_LINES, MARK_W, STATION } from "../shared/mark";
 
 type Stage = "idle" | Mode;
 /** What started an episode, for analytics. */
@@ -147,11 +149,11 @@ export function App({ page }: { page: PageData }) {
     setEpisode({ key: Date.now(), jwt: tokenSource() });
     setStage("reading");
     readingSince.current = performance.now();
-    stopReading.current = startReading();
+    stopReading.current = startTuning();
   }
 
   async function onReady() {
-    // Let the beam finish at least one full read of the page.
+    // Let the set hunt for the signal for a moment, even when planning is quick.
     const wait = Math.max(0, 1700 - (performance.now() - readingSince.current));
     await new Promise((r) => setTimeout(r, wait));
     await stopReading.current?.();
@@ -174,7 +176,10 @@ export function App({ page }: { page: PageData }) {
   function onMode(next: "theater" | "pip", scrollTo: number | null) {
     track("read_along_toggled", { mode: next === "pip" ? "read_along" : "theater" });
     if (next === "pip") unfreezePage(scrollTo ?? undefined);
-    else freezePage();
+    else {
+      freezePage();
+      hidePageBehind();
+    }
     setStage(next);
   }
 
@@ -205,16 +210,9 @@ export function App({ page }: { page: PageData }) {
   return (
     <>
       <header className={`wtv-bar wtv-bar-${stage}`}>
-        <a className="wtv-bar-logo" href="/" aria-label="WikiTV home">
-          <svg viewBox="0 0 48 44" width="30" height="28" aria-hidden="true">
-            <path className="wtv-logo-antenna" d="M14 3 24 11 34 3" stroke="#f7f2e8" strokeWidth="2.5" fill="none" strokeLinecap="round" />
-            <rect x="2" y="10" width="44" height="31" rx="7" fill="#f7f2e8" />
-            <rect x="6" y="14" width="30" height="23" rx="4" fill="#0c0e0d" />
-            <text x="21" y="31.5" textAnchor="middle" fontFamily="Georgia, serif" fontSize="17" fontWeight="700" fill="#f7f2e8">W</text>
-            <circle className="wtv-logo-led" cx="41" cy="19" r="2.2" fill="#e8472c" />
-            <circle cx="41" cy="27" r="2.2" fill="#171412" />
-          </svg>
-          <span className="wtv-bar-word">Wiki<i>TV</i></span>
+        <a className="wtv-bar-logo" href="/" aria-label={`${STATION} home`}>
+          <Mark className="wtv-mark" />
+          <span className="wtv-bar-word">{STATION}</span>
         </a>
         <PoweredBy placement="bar" />
 
@@ -327,5 +325,16 @@ export function App({ page }: { page: PageData }) {
         </PikaH3FlexProvider>
       )}
     </>
+  );
+}
+
+/** The station mark (src/shared/mark.ts), in the bar's colour. */
+function Mark({ className }: { className?: string }) {
+  return (
+    <svg className={className} viewBox={`0 0 ${MARK_W} ${MARK_H}`} fill="currentColor" aria-hidden="true">
+      {MARK_LINES.map((l, i) => (
+        <path key={i} transform={`translate(${l.x} ${l.y})`} d={l.d} />
+      ))}
+    </svg>
   );
 }
