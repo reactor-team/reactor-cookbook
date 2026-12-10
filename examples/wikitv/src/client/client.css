@@ -1234,6 +1234,9 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 /* Tablets and phones: no prints; the control room is the chapter list under the picture. */
 @media (max-width: 1000px) {
   .wtv-prints, .wtv-top, .wtv-transport::before, .wtv-transport::after, .wtv-now-rule, button.wtv-now-ch .wtv-strip-chevron { display: none; }
+  /* Here the control room is the chapter list under the picture, and the two ways back to it
+     (the key in .wtv-top, a tap on a print) are hidden just above: so it has no key to hide it. */
+  .wtv-guide-top .wtv-round { display: none; }
   .wtv-tv { --wtv-under: 76px; }
   .wtv-tv-controls::before { height: 86px; }
   .wtv-bar-opening, .wtv-bar-theater { height: 76px; }
