@@ -91,10 +91,10 @@ episode is prepared.
   director run on your account through its AI binding, so the app needs no LLM
   key.
 - AI Gateway credits on that account, for a fast start. With credits, the
-  planner uses Gemini 3.5 Flash-Lite and the director Gemini 2.5 Flash Lite,
-  through [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/),
-  and an episode is planned in about 7 to 16 seconds (up to 25 for a long
-  article). Without them, the app uses a model on
+  planner uses Gemini 4 Hydrogen and the director Gemini 2.5 Flash Lite,
+  through [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/).
+  On Gemini 3.5 Flash-Lite an episode was planned in about 7 to 16 seconds (up
+  to 25 for a long article); Hydrogen has not been timed yet. Without them, the app uses a model on
   Workers AI instead: it still works, but planning takes 20 to 40 seconds. A
   Google AI Studio key stored in the gateway works instead of credits.
 
@@ -152,8 +152,9 @@ name your site (Wikimedia asks every client to identify itself), and
 | Name | Where | What it does |
 | --- | --- | --- |
 | `REACTOR_API_KEY` | secret | Exchanged in the Worker for a 30-minute token that can open one video session. It never reaches the browser. |
-| `PLAN_MODEL` | `wrangler.jsonc` | The planner's model. Default `google/gemini-3.5-flash-lite`. |
-| `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model. Same default. |
+| `PLAN_MODEL` | `wrangler.jsonc` | The planner's model. Default `google/gemini-4-hydrogen`. |
+| `SCRIPT_MODEL` | `wrangler.jsonc` | The script editor's model, and the check for serious topics. Default `google/gemini-3.5-flash-lite`. |
+| `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model, called once per chapter. Default `google/gemini-2.5-flash-lite`. |
 | `VISION_MODEL` | `wrangler.jsonc` | Finds the host's face in the video. Default `google/gemini-3.5-flash`. |
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |

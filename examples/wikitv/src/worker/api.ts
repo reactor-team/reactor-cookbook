@@ -76,8 +76,10 @@ export async function plan(req: Request, env: Env): Promise<Response> {
       system: planSystem(serious),
       prompt: planMessage({ title: article.title, description: article.description, digest: digest(article, digestBudget(length.max)), pictures, vibe, serious, length, lang }),
       output: Output.object({ schema: PlanSchema }),
-      // About 250 tokens a chapter, plus the bible.
-      maxOutputTokens: 1500 + length.max * 350,
+      // Gemini 4 thinks at "high" unless told otherwise. The viewer is waiting for the first clip.
+      providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
+      // About 250 tokens a chapter, plus the bible, plus the model's thinking, which counts against the limit.
+      maxOutputTokens: 3500 + length.max * 350,
     }), trace);
     if (!output?.chapters?.length) return json({ error: "The showrunner came back empty-handed." }, 502);
     // Never send the video model a picture of a person (it would copy their face), or one it can't film from.
@@ -114,7 +116,8 @@ async function isSerious(env: Env, title: string, description: string, lead: str
   const summary = `${title}. ${description}. ${lead.slice(0, 2500)}`;
   if (looksSerious(summary)) return true;
   try {
-    const { output } = await llmCall(env, env.PLAN_MODEL, (model) => generateText({
+    // A yes or no the planner waits for: the quick model is enough.
+    const { output } = await llmCall(env, env.SCRIPT_MODEL || env.PLAN_MODEL, (model) => generateText({
       model,
       system: SENSITIVITY_SYSTEM,
       prompt: `Article: ${title}${description ? ` (${description})` : ""}\n\n${lead.slice(0, 2500)}`,

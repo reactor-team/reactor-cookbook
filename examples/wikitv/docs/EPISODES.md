@@ -324,7 +324,7 @@ Measured on the deployed app:
 
 | Step | Gemini via Cloudflare AI Gateway | Workers AI fallback (gpt-oss-20b) |
 | --- | --- | --- |
-| Seriousness check and plan (Gemini 3.5 Flash-Lite) | 7-16 s, up to 25 s for a long article (measured locally) | 17-39 s |
+| Seriousness check (Gemini 3.5 Flash-Lite) and plan (Gemini 4 Hydrogen) | 7-16 s, up to 25 s for a long article, when the planner was 3.5 Flash-Lite (measured locally); not yet re-measured | 17-39 s |
 | Script editor (Gemini 3.5 Flash-Lite) | 2-4 s, while chapter 1 films | 14-38 s (then the plan's script is kept) |
 | Director, each chapter (Gemini 2.5 Flash Lite) | about 1.5 s | about 3 s, sometimes much longer |
 | Filming a 10 s clip | 7-8 s | 7-8 s |
@@ -349,13 +349,20 @@ Workers AI, and once more if the answer can't be read. While `npm run dev` runs,
 send `"model"` in the body of `/api/plan`, `/api/script` or `/api/director` to
 try a model on one request.
 
-The planner runs on Gemini 3.5 Flash-Lite and the director on Gemini 2.5 Flash
-Lite. In tests on the same prompt, 2.5 Flash Lite planned faster but wrote vaguer
-lines with more filler; 3.5 Flash-Lite put more facts in each line. The director
-only fills in shot fields, so it keeps the faster model. The script editor runs
-on 3.5 Flash-Lite too: Gemini 3.5 Flash thinks for thousands of tokens first,
-runs out of output before the script is finished, and is too slow for the time
-chapter 1 gives it.
+The planner runs on Gemini 4 Hydrogen: it is one call that decides the whole
+story, so it gets the strongest of the three models. Hydrogen always thinks
+before it answers, and its thinking counts against the output limit, so the call
+asks for the lowest thinking level and leaves room for it. The switch has not
+been measured yet, neither the planning time nor the plans; to go back, set
+`PLAN_MODEL` to `google/gemini-3.5-flash-lite`, the planner before it. In tests
+on the same prompt, 2.5 Flash Lite planned faster than 3.5 Flash-Lite but wrote
+vaguer lines with more filler.
+
+The director only fills in shot fields, once per chapter, so it keeps the
+fastest model, Gemini 2.5 Flash Lite. The script editor and the check for
+serious topics run on 3.5 Flash-Lite: Gemini 3.5 Flash thinks for thousands of
+tokens first, runs out of output before the script is finished, and is too slow
+for the time chapter 1 gives it.
 
 ## Ideas for copies
 
