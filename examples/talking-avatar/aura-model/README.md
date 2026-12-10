@@ -43,13 +43,17 @@ the room with the avatar's token. [`../client/lib/reactor.ts`](../client/lib/rea
 | Input track | `agent_audio` | Speech to say, 24 kHz mono, one LiveKit byte stream (`lk.audio_stream`) per utterance |
 | Output tracks | `main_video`, `main_audio` | The avatar's frames, and the speech as it plays with them (24 kHz) |
 | Command | `set_avatar` | The portrait; only the session's starting input can send it |
-| Command | `clear_buffer` | Stop the utterance playing and return to idle (the `lk.clear_buffer` RPC) |
+| Command | `clear_buffer` | Stop the utterance playing and drop the speech not yet played (the `lk.clear_buffer` RPC) |
 | Command | `user_speaking_state` | `speaking` or `idle` (data packets on `avatar.user_speaking_state`) |
+| Command | `get_state` | Answers with `avatar_state` for what the avatar shows now |
+| Command | `set_action` | What the avatar does, in free text; this model ignores it |
 | Message | `playback_started` | The first frame of an utterance plays (the `lk.playback_started` RPC to the agent) |
-| Message | `playback_finished` | An utterance played to its end or was cut, with `playback_position` and `interrupted` |
+| Message | `playback_finished` | Once per utterance: it played to its end, or was cut (`interrupted`, with how far it played; 0 for one still queued) |
+| Message | `avatar_state` | What the avatar shows changed: `silent`, `listening` or `speaking` |
 | Message | `avatar_failed` | The model failed during the session, with the reason; no more frames follow in it |
 
-The `runtime.livekit` block in [`reactor.yaml`](reactor.yaml) maps them onto the room. `GET /schema` on a running
+The runtime's [`ReactorAvatarApp`](https://github.com/reactor-team/reactor-runtime/blob/main/skills/avatar-app/SKILL.md) maps them onto the room with LiveKit's avatar protocol, so
+[`reactor.yaml`](reactor.yaml) has no `runtime.livekit` block. `GET /schema` on a running
 model lists every field.
 
 ## What you need
@@ -99,14 +103,18 @@ python bench.py --weights /path/to/aura-weights --portrait portrait.jpg --audio 
 
 ## Configuration
 
-[`config.yml`](config.yml) sets the default portrait, the text prompt, the seed, the audio context, compilation, the
-warm-up, and how speech is paced into chunks. Each key is documented in place.
+[`config.yml`](config.yml) sets the text prompt, the seed, the audio context, compilation and the warm-up. Each key is
+documented in place. The default portrait and how far ahead of playout speech renders (`default_portrait`,
+`speech_lead_s`) are settings of the class in [`aura_app.py`](aura_app.py).
 
 ## Notes on the code
 
-- **The application half is shared.** [`avatar_app.py`](avatar_app.py) and [`avatar_contract.py`](avatar_contract.py)
-  are the same files as in [`../liveavatar-model/`](../liveavatar-model), and a test keeps them identical; the
-  application's behaviour is tested there. [`aura_app.py`](aura_app.py) only builds AURA's model half.
+- **The application is the runtime's.** [`aura_app.py`](aura_app.py) is a
+  [`ReactorAvatarApp`](https://github.com/reactor-team/reactor-runtime/blob/main/skills/avatar-app/SKILL.md): it declares AURA's pacing (16 FPS, 16 frames per call), loads the
+  model half, and hands each call's speech, and on a session's first call its portrait, to
+  [`aura_model.py`](aura_model.py), which imports nothing from the runtime. The runtime runs the rest: the replies
+  arriving on `agent_audio`, what each call renders, the playout clock, interrupts, the playback reports and the
+  portrait. [`../liveavatar-model/`](../liveavatar-model) is the same class over another model.
 - **AURA's code runs as it is.** [`aura_model.py`](aura_model.py) builds AURA's reference pipeline from the weights
   folder, as AURA's own `Aura("aura-1.3b")` builds it from the Hugging Face hub, and runs AURA's chunk loop one chunk
   per call: the rolling key/value cache, the four denoising steps, and the streaming VAE decode are AURA's.

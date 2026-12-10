@@ -1,6 +1,7 @@
-# CPU tests: the application half on a fake model, and the model half's CPU helpers.
-reactor-runtime==3.11.9
+# CPU tests: the app class on a fake model, and the model half's CPU helpers.
+reactor-runtime[avatar]==3.13.0
 numpy==2.2.6
 Pillow
+PyYAML
 pytest
 pytest-asyncio

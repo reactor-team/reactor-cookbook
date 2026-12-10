@@ -71,7 +71,10 @@ def main() -> None:
         warmup_blocks=0,
     )
     engine = model.engine
-    portrait = crop_portrait(args.portrait.read_bytes(), width, height)
+    from PIL import Image
+
+    with Image.open(args.portrait) as image:
+        portrait = crop_portrait(np.asarray(image.convert("RGB")), width, height)
     engine.bind(portrait)
 
     speech = read_audio(args.audio)

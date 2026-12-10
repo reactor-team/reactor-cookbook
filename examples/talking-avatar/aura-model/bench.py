@@ -12,7 +12,7 @@ import numpy as np
 
 from aura_assets import prepare_weights
 from aura_model import BLOCK_SAMPLES, SAMPLE_RATE, AuraModel
-from avatar_contract import AvatarInput
+from PIL import Image
 
 
 def read_speech(path: Path) -> np.ndarray:
@@ -32,13 +32,14 @@ def main() -> None:
     parser.add_argument("--no-compile", action="store_true")
     args = parser.parse_args()
 
-    portrait = args.portrait.read_bytes()
+    with Image.open(args.portrait) as image:
+        portrait = np.asarray(image.convert("RGB"), dtype=np.uint8)
     model = AuraModel()
     start = time.perf_counter()
     model.load(
         prepare_weights(args.weights),
         compile_dit=not args.no_compile,
-        warmup_avatar=portrait,
+        warmup_portrait=portrait,
     )
     print(f"loaded and warmed up in {time.perf_counter() - start:.1f} s")
 
@@ -47,11 +48,8 @@ def main() -> None:
     for n in range(args.chunks):
         audio = speech[n * BLOCK_SAMPLES : (n + 1) * BLOCK_SAMPLES]
         audio = np.pad(audio, (0, BLOCK_SAMPLES - audio.size))
-        input = AvatarInput(
-            audio=audio, silent=False, listening=False, avatar=portrait, avatar_id=1
-        )
         start = time.perf_counter()
-        model.generate(input)
+        model.generate(audio, portrait=portrait if n == 0 else None)
         times.append(time.perf_counter() - start)
     steady = times[1:]
     median = statistics.median(steady)
