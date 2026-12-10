@@ -100,9 +100,13 @@ export async function plan(req: Request, env: Env): Promise<Response> {
         pictureCaption: pic ? (pic.caption || pic.file).slice(0, 400) : null,
       };
     });
+    // The script editor checks chapter i's line against fact i, so the facts are cut exactly as the
+    // chapters were. A list of another length would pair every line with a neighbour's fact: drop it,
+    // and the editor works from the drafts alone.
+    const facts = output.facts?.length === output.chapters.length ? fitLength(output.facts, length.max) : [];
     // A voice under five words ("host") says nothing about it: leave it out rather than repeat it in every clip.
     const voice = (output.voice ?? "").trim().split(/\s+/).length >= 5 ? output.voice.trim() : "";
-    const response: PlanResponse = { plan: { ...output, voice, chapters }, serious, model: trace.model ?? env.PLAN_MODEL, ms: Date.now() - started };
+    const response: PlanResponse = { plan: { ...output, voice, facts, chapters }, serious, model: trace.model ?? env.PLAN_MODEL, ms: Date.now() - started };
     return json(response);
   } catch (error) {
     console.error("plan failed", error);
