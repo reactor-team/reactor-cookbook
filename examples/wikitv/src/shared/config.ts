@@ -26,15 +26,12 @@ export const APP = {
   ],
 } as const;
 
-/** The real-time model, on Reactor. The client SDK is @reactor-models/pika-h3-flex. */
-export const VIDEO_MODEL = "reactor/pika-h3-flex";
-
 /** Pacing of an episode. See docs/EPISODES.md for how these interact. */
 export const EPISODE = {
   /**
    * Fewest and most chapters in an episode. Each chapter is one clip of
-   * `clipSeconds`. A short article gets the fewest; a long one about one
-   * chapter per two sections with real text, up to the most (see
+   * `clipSeconds`. A short article gets the fewest; a longer one gets six, plus
+   * three for every four sections with real text, up to the most (see
    * `episodeLength()` in src/worker/article.ts).
    */
   minChapters: 9,

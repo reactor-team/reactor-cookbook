@@ -67,9 +67,6 @@ export function Narration({ line, clock }: { line: string; clock: Clock | null }
   const from = Math.max(0, reached - 3);
   return (
     <p className="wtv-captions">
-      <span className={`wtv-voice${clock && !clock.done ? " on" : ""}`} aria-hidden="true">
-        <i /><i /><i /><i /><i />
-      </span>
       <span className="wtv-cc-text">
         <span className="wtv-said">{words.slice(0, from).join(" ")} </span>
         <span className="wtv-saying">{words.slice(from, reached).join(" ")} </span>

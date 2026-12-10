@@ -4,7 +4,7 @@ import { VIBES, applyScript, musicBed, spokenLine, type ScriptEdit, type ClipFor
 import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy } from "./PoweredBy";
 import { Icon } from "./icons";
-import { FilmStrip, Narration, ProgramTime, chapterStart, timecode, type Clock } from "./Player";
+import { FilmStrip, Narration, ProgramTime, chapterStart, timecode, type Clock, type StripState as ChapterState } from "./Player";
 import { crtOff, crtOn, flip, glide, highlightSection } from "./transitions";
 import { HostCatcher, type HostCrop } from "./host";
 import { EpisodeRecorder } from "./recorder";
@@ -24,7 +24,6 @@ const RECENT_PROMPTS = EPISODE.recentPrompts;
 type Plan = PlanResponse["plan"];
 type Model = ReturnType<typeof usePikaH3Flex>;
 type FileRef = Awaited<ReturnType<Model["uploadFile"]>>;
-type ChapterState = "waiting" | "writing" | "building" | "ready" | "onair" | "aired" | "failed";
 type Prepared = { index: number; format: ClipFormat; text: string; picture: string | null; from: string | null; host: FileRef | null };
 export type Mode = "reading" | "opening" | "theater" | "pip" | "closing";
 export type OnAir = { show: string; chapter: number; total: number; title: string } | null;
@@ -997,7 +996,6 @@ export function Episode(props: {
               <button type="button" className="wtv-unmute" onClick={toggleSound}>🔊 Tap for sound</button>
             )}
           </div>
-          <div className="wtv-scanlines" aria-hidden="true" />
           <div className="wtv-top">
             <a className="wtv-source" href={wikipedia} target="_blank" rel="noopener">
               <span className="wtv-source-w" aria-hidden="true">W</span>
