@@ -1,0 +1,48 @@
+$schema: reactor/v2
+
+model:
+  name: your-org/waypoint-batched
+  version: v0.1.0
+  description: |
+    Waypoint 1.5: an explorable world seeded from an uploaded frame and driven
+    in real time by keyboard and mouse controls. Four frames per step at
+    1280x720. Four sessions per instance, stepped together in one batch.
+  resources:
+    sessions:
+      # No count: the CLI sets it to runtime.model_server.max_batch, so every
+      # session runtime has a row in the batch.
+      shared_memory:
+        input: 4Mi  # a step that carries the seed frame: 1280x720x3, 2.6 MiB
+        output: 16Mi  # a step's four 1280x720 frames: 10.5 MiB
+
+runtime:
+  import: waypoint:Waypoint
+  model_server:
+    import: waypoint_server:WaypointServer
+    # Worlds per step, one row each. Four keep 60 frames per second each on a
+    # B200; see the README to change it.
+    max_batch: 4
+    # A step closes as soon as every live session has a request waiting, so
+    # the window only runs out when a session is paused or has no client.
+    # Long enough for a session that just got its frames to ask again.
+    batch_window: 0.02
+  config: config.yml
+  # The folder prepare_weights.py builds. Nothing downloads at runtime.
+  weights_path: ./weights
+
+build:
+  runtime_version: "3.12.1"
+  python_requirements: requirements.txt
+  # The engine compiles kernels at load, so the image builds against the CUDA
+  # toolkit rather than the slim Python base.
+  cuda_version: "12.9.1"
+  # world_engine installs from its git commit.
+  system_packages: [git]
+  # world_engine's build backend needs setuptools>=80. With cuda_version set,
+  # uv reads the PyTorch index first, which carries an older setuptools, and by
+  # default takes a package only from the first index that has it. This lets
+  # the build-isolation resolve reach PyPI for the newer setuptools.
+  build_env:
+    UV_INDEX_STRATEGY: unsafe-best-match
+  runtime_env:
+    HF_HUB_OFFLINE: "1"

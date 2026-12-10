@@ -1,0 +1,32 @@
+$schema: reactor/v2
+
+model:
+  name: your-org/waypoint
+  version: v0.1.0
+  description: |
+    Waypoint 1.5: an explorable world seeded from an uploaded frame and driven
+    in real time by keyboard and mouse controls. Four frames per step at
+    1280x720. One session per instance.
+
+runtime:
+  import: waypoint:Waypoint
+  config: config.yml
+  # The folder prepare_weights.py builds. Nothing downloads at runtime.
+  weights_path: ./weights
+
+build:
+  runtime_version: "3.12.1"
+  python_requirements: requirements.txt
+  # The engine compiles kernels at load, so the image builds against the CUDA
+  # toolkit rather than the slim Python base.
+  cuda_version: "12.9.1"
+  # world_engine installs from its git commit.
+  system_packages: [git]
+  # world_engine's build backend needs setuptools>=80. With cuda_version set,
+  # uv reads the PyTorch index first, which carries an older setuptools, and by
+  # default takes a package only from the first index that has it. This lets
+  # the build-isolation resolve reach PyPI for the newer setuptools.
+  build_env:
+    UV_INDEX_STRATEGY: unsafe-best-match
+  runtime_env:
+    HF_HUB_OFFLINE: "1"
