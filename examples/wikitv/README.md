@@ -235,7 +235,9 @@ the prompts, the timings, and how to use another source than Wikipedia.
 
 - **Show styles:** `VIBES` in `src/shared/show.ts`. Each style is a label, an
   emoji, a `hint` (the format, its host and its moves: how it opens, turns and
-  signs off), the `broll` its crew shoots, and the host's `delivery`.
+  signs off), a `frame` (how the format recasts the true story: a telenovela's
+  love story, a noir's case), the `broll` its crew shoots, and the host's
+  `delivery`.
 - **Pacing:** `EPISODE` in `src/shared/config.ts`. If clips take longer to film
   than to play, queue more ahead.
 - **Language model:** `PLAN_MODEL` and `DIRECTOR_MODEL` in `wrangler.jsonc`. An

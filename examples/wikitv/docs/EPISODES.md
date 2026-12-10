@@ -93,13 +93,34 @@ find the hook, open on it, tell the article as a story with a set-up, a build,
 a turn and a payoff, skip what is dry however much room the article gives it,
 and close on the one thing a viewer would tell a friend.
 
-The show style reaches the planner as three parts of `VIBES[vibe]`: the `hint`
+The show style reaches the planner as four parts of `VIBES[vibe]`: the `hint`
 (the format, its host, and its moves: how it opens, hands over, reveals and
-signs off), the `broll` (the footage that format's crew shoots) and the
-`delivery`. The moves give the episode its shape, each used once and each
-carrying a real fact; a move in every line stops being one. The style
-shapes the host and the staging, never the content: every episode's job is to
-explain the subject. The planner is told to teach one concrete thing per line
+signs off), the `frame`, the `broll` (the footage that format's crew shoots)
+and the `delivery`. The moves give the episode its shape, each used once and
+each carrying a real fact; a move in every line stops being one.
+
+The `frame` is what keeps two styles from giving the same episode in two
+voices. It says how the format recasts the article's true story: a telenovela
+tells it as a love story, a noir as a case, sports coverage as a match, a
+cooking show as a recipe. The planner uses it three ways:
+
+- **The story.** It casts the article in the frame's roles, each played by a
+  real person, place or thing from the article, and says so in `story`. A role
+  with no true fact to fill it is left out.
+- **The words.** Every line and title speaks the frame's language and states
+  its true fact inside it, with the real names, dates and numbers. The script
+  editor is told the frame too, so it does not flatten the lines back into
+  documentary narration.
+- **The pictures.** Most chapters are filmed in the format's own world, with a
+  recurring cast named in the bible (two or three original characters besides
+  the host). The general B-roll is cut in where that format would use it, and
+  the director stages each fact as a scene of that kind.
+
+The cast are players in the pictures only. No line or fact names them or says
+what they did, because a small model given a cast invents a plot for it: in a
+test the Workers AI fallback had a made-up chef arrive in Naples to claim a
+title. The frame changes how a fact is told, never the fact: every episode's
+job is still to explain the subject. The planner is told to teach one concrete thing per line
 (a mechanism, a cause, a number, a comparison), to avoid hype words and filler,
 and to keep the irreverence in how a fact is put, with three example lines.
 Small models follow examples and the schema's field descriptions more closely
@@ -130,6 +151,33 @@ Maps are filmed as real things with no lettering on them, because the video
 model garbles text. Charts, diagrams, overlays and tickers are still out, and
 so are map *pictures* from the article as references. The one screen allowed
 is a studio's wall behind the host, below.
+
+### Rich pictures
+
+A plain picture of the right thing is still a dull clip, so both steps are told
+to fill the frame.
+
+- **The planner** shows each fact at its richest true moment (the forge with
+  the sparks flying, not the sword in a case) and gives every beat the hour and
+  its light, the life around the subject and something moving in the air. Two
+  or three chapters, at the story's turn and its payoff, are set pieces staged
+  at full scale. The world changes from chapter to chapter: day and night,
+  indoors and out, vast and intimate. The bible states the look the way a
+  cinematographer would pitch it: lens and format, a grade of three named
+  colours, the signature light.
+- **The director** builds the world around the beat's subject and action:
+  depth in three layers (something close to the lens, the subject, a far
+  background), a light with a source and an hour, air the light can catch,
+  at least two things moving besides the main action, and materials and
+  colours by name. It is still one action and one camera move: the richness
+  is in the world, not in more events.
+
+In a dark chapter the richness is in the place and its light. No weapon is
+fired or raised and nobody is seen hurt, even when the beat mentions it;
+`directorMessage()` repeats that for each dark chapter.
+
+Shots are longer for it: the director writes 4-6 sentences instead of 3-5, and
+in tests the assembled prompts grew by about a sixth to a half.
 
 ### The host on screen
 

@@ -10,19 +10,21 @@ import type { Chapter, Plan, Script, Shot } from "./schemas";
 // (huggingface.co/MiniMaxAI/MiniMax-H3, docs/), which Pika H3 Flex is built on; the continuity rules for the director are adapted
 // from DreamVerse Harness (MIT, see NOTICE).
 
-// A show style is three things the planner reads: `hint` is the format, its host and its moves
-// (how it opens, turns and signs off), `broll` is the footage its crew shoots between the host's
-// appearances, and `delivery` is how the host performs every line.
+// A show style is four things the planner reads: `hint` is the format, its host and its moves
+// (how it opens, turns and signs off), `frame` is how the format recasts the article's true story
+// (a telenovela's love story, a noir's case), `broll` is the footage its crew shoots, and
+// `delivery` is how the host performs every line.
 export const VIBES = {
   auto: {
     label: "Surprise me",
     emoji: "🎲",
-    hint: "Pick the TV format this article was born for and name it in format: a real genre with its own look and moves (a heist caper for a bank, a travel show for a city, a true-crime special for a famous theft, a space-race newsreel for a rocket), never a plain documentary. Play it big: a larger-than-life original host with a strong accent and a cheesy, irreverent edge, the genre's own way of opening, turning and signing off, and the cutaways that genre is known for.",
+    hint: "Pick the TV format this article was born for and name it in format: a real genre with its own look and moves (a heist caper for a bank, a travel show for a city, a true-crime special for a famous theft, a space-race newsreel for a rocket), never a plain documentary. Recast the article's story in that genre's terms (a heist has a crew, a plan and a vault; a travel show has a journey with stops), with real things from the article in every role. Play it big: a larger-than-life original host with a strong accent and a cheesy, irreverent edge, the genre's own way of opening, turning and signing off, and the cutaways that genre is known for.",
   },
   documentary: {
     label: "Nature doc",
     emoji: "🦎",
     hint: "A hushed, prestige nature documentary, played a little too seriously: a plummy, velvet-voiced elderly British naturalist crouched in the undergrowth, whispering about the subject as if it might bolt, even when it is a teapot or a tax law. Everything is wildlife to him: it has a habitat, a daily routine, rivals and a season, and the article's facts are its behaviour. Its moves, each used once at its own moment: 'Here, in its natural habitat...', 'Watch closely now.', 'But it is not alone.', a held breath before each reveal, and a murmured farewell as the subject slips out of sight. Long, dramatic pauses and deadpan understatement.",
+    frame: "The subject is the creature under observation, whatever it really is: the episode watches where it lives, how it gets through a day, its rivals, its courtship and its young, as a naturalist watches behaviour in the wild.",
     broll: "Wildlife-film footage: long-lens shots through leaves and grass, macro close-ups with a sliver of focus, slow motion of the one decisive movement, time-lapses of clouds, tides and seasons turning, sweeping aerials over the habitat at golden hour, and the naturalist peering out of a hide.",
     delivery: "whispering every line in a slow, hushed, conspiratorial cadence with long, dramatic pauses",
   },
@@ -30,6 +32,7 @@ export const VIBES = {
     label: "Breaking news",
     emoji: "📺",
     hint: "Cheesy 24-hour breaking news that treats the topic as the story of the century, even when it happened eight hundred years ago: a square-jawed anchor with a booming, over-enunciated American newsreader voice at a glossy desk, stern looks to camera, and a breathless, windswept reporter live at the scene. It runs like a bulletin, and its moves, each used once at its own moment, are: 'This just in', 'We go live to the scene', 'We can now confirm', 'Sources close to' the subject, 'Back to you in the studio' and 'More on this story as it develops'. Every update is a real fact from the article.",
+    frame: "The article's story is breaking tonight, however long ago it happened: every chapter is a development in a running story, with a correspondent at the scene, eyewitnesses in the dress of the time and an expert in the studio.",
     broll: "News footage: helicopter shots circling the scene, shaky handheld pictures from the ground, the reporter live on location clutching a foam microphone, an unlabeled map or a view from orbit showing where it happened, grainy archive-style film for the back story, and crowds, sirens and flashing cameras.",
     delivery: "booming every word in a clipped, over-enunciated newsreader cadence with stern, dramatic pauses",
   },
@@ -37,6 +40,7 @@ export const VIBES = {
     label: "3am infomercial",
     emoji: "📞",
     hint: "A cheesy 3am infomercial that sells the topic as if you could order it tonight: a grinning, fast-talking host with a big, brassy New Jersey accent, an amazed co-host who can't believe her eyes, and a whooping studio audience. It follows the pitch, and its moves, each used once at its own moment, are: 'Has this ever happened to you?' over a clumsy problem, the live demonstration, 'But that's not all', a stunned testimonial, and 'Operators are standing by' to close. Every selling point is a real fact from the article (how it works, what it does, real numbers), never empty hype.",
+    frame: "The subject is the product on sale tonight: its origin is the problem it solved, its features are live demonstrations, the people who took it up are testimonials, and the offer keeps getting better.",
     broll: "Infomercial footage: black-and-white 'before' scenes of hapless people struggling without it, the subject turning on a display stand under sparkling studio lights, extreme close-ups of the demonstration, slow-motion pours, slices and wipes, the audience gasping and leaping to their feet, and a row of operators answering ringing telephones.",
     delivery: "pitching every line in a fast, brassy, high-energy sales patter",
   },
@@ -44,6 +48,7 @@ export const VIBES = {
     label: "Kids' TV",
     emoji: "🧸",
     hint: "A sugary children's TV show on a bright, puppet-filled set: a wide-eyed, sing-song host with a bouncy, exaggerated voice who explains things simply and clearly, and a squeaky, fuzzy puppet sidekick whose questions set up each explanation. It runs like a kids' show, and its moves, each used once at its own moment, are: 'Today we're finding out about...', 'Can you guess?', counting things out together, the puppet getting it wrong before the host puts it right, 'That's right!', and a wave goodbye until next time. Simple words, real facts.",
+    frame: "The subject is today's special guest on the set: the puppet meets it, counts it, tries it, gets it wrong and is put right, and the episode is today's lesson, with a recap everyone can say together.",
     broll: "Kids'-show footage: handmade felt, cardboard and modelling-clay dioramas of the subject, stop-motion models that build themselves, a toy-box globe or painted map with a little toy travelling across it, bright close-ups of real things on a craft table, and friendly real-life footage shot from a child's height.",
     delivery: "bouncing through every line in a bright, sing-song lilt",
   },
@@ -51,6 +56,7 @@ export const VIBES = {
     label: "Movie trailer",
     emoji: "🎬",
     hint: "A cheesy blockbuster movie trailer for the article: a gravel-voiced, booming narrator who leans hard on every word, and the real story cut like a summer epic. Its moves, each used once at its own moment: it opens 'In a world...' (or 'In a time...', 'One city...'), raises the stakes act by act with 'But when...', 'Now...' and 'Only one...', drops to a whisper for the darkest hour, and ends on a 'This summer' tagline that says how the real story came out. Each line is one concrete event of the real story, in order (who did what, when, and what happened next), in short, punchy trailer cadence, never vague grandeur.",
+    frame: "The article is this summer's blockbuster: the subject is the hero, what stood against it is the villain, its turning points are the set pieces, and every chapter is a shot from the film.",
     broll: "Trailer footage, every shot a money shot: sweeping aerials over the real location at dawn, slow-motion hero shots, silhouettes against fire, storm or sunrise, a slow push in on one telling object, charging crowds and armies, a gloved hand sweeping across an old unlabeled map, and lens flares, dust and embers in the air.",
     delivery: "growling every word in a slow, booming trailer cadence that leans hard on each word",
   },
@@ -58,6 +64,7 @@ export const VIBES = {
     label: "History reenactment",
     emoji: "🏛️",
     hint: "A slightly hammy history-channel docudrama: an intense presenter in a tweed jacket with a rich, theatrical Received Pronunciation voice strides through overacted costumed reenactments, stopping to explain what happened and why while the scene carries on behind him. It tells history as a thriller in the present tense, and its moves, each used once at its own moment, are: 'The year is...' with the real year, 'Picture the scene.', 'What he does next changes everything.', 'But he has made one fatal mistake.', and a slow turn to camera for the verdict of history. Every twist is a real event from the article.",
+    frame: "Every chapter is a scene from the time, played in costume: the people who were there, in their rooms, workshops and streets, doing what the fact says they did.",
     broll: "Docudrama footage: candlelit reenactments with costumed actors, quills scratching and wax seals pressed in close-up, a finger tracing a route across an antique unlabeled map, slow moves over old paintings and engravings, museum objects turning in a spotlight, and drone shots over the real ruins, castles and battlefields as they stand today.",
     delivery: "declaiming every line with theatrical intensity in rolling, dramatic phrases",
   },
@@ -66,6 +73,7 @@ export const VIBES = {
     label: "West Coast rap",
     emoji: "🎤",
     hint: "A laid-back West Coast hip-hop video, cranked up: an original rapper character called Lil' Breeze, in sunglasses and a bucket hat, leaning back in a bouncing lowrider or a sunny backyard, rapping each fact in a laid-back, rhythmic flow that rides a mellow G-funk beat, in a heavy Californian drawl, stretching his vowels and landing a half-rhyme at the end of each line. It plays like a rap video, and its moves, each used once at its own moment, are: a shout-out to the subject and where it's from, verses that tell its come-up in order from humble start to the top, a line for the rivals it left behind, a little West Coast slang, and a peace-out sign-off. Rapped on the beat, never sung; clean language.",
+    frame: "The subject is the legend the track is about: where it came from, who doubted it, its rivals, its come-up and its crown, told the way a rapper tells his own rise.",
     broll: "Rap-video footage: low-angle fisheye shots, a lowrider bouncing on its hydraulics down a palm-lined boulevard, slow-motion walks toward the camera, golden-hour drone shots over the subject's home turf, the crew nodding along behind, and the subject itself filmed from below like a prized possession, gleaming.",
     delivery: "rapping every line in a laid-back, rhythmic flow that rides the beat",
   },
@@ -73,6 +81,7 @@ export const VIBES = {
     label: "Austrian bodybuilder",
     emoji: "💪",
     hint: "A cheesy 80s workout tape: an original Austrian bodybuilder character called Franz Flexmeister, with enormous muscles and a tank top, with a very thick, heavy Austrian-German accent (hard consonants, 'ja', clipped and deadpan). He explains every fact mid-workout in short, confident sentences, comparing it to reps, protein and pumping iron. It runs like a training session, and its moves, each used once at its own moment, are: a warm-up that says what the subject is, facts counted out like reps, 'No pain, no gain' at the hardest part of the story, the subject's rivals dismissed as puny, and a final pose and a cool-down to sign off.",
+    frame: "The subject is in training for greatness: its humble start is the 'before' picture, every stage of its history is a heavier set, and its peak is competition day.",
     broll: "80s workout-video footage with a soft videotape look: training montages, chalk dust bursting in slow motion, straining close-ups, the subject itself lifted, measured and admired like a trophy, an aerobics class in neon leotards and leg warmers keeping time behind, and heroic low-angle poses against a sunset.",
     delivery: "barking every line in short, clipped, deadpan bursts",
   },
@@ -80,6 +89,7 @@ export const VIBES = {
     label: "80s glam rock",
     emoji: "🎸",
     hint: "A cheesy 80s glam-metal music video: an original band with huge teased hair, spandex, leather and eyeliner on a smoky stage with lasers and pyrotechnics. The raspy, swaggering frontman, with a big Sunset Strip rocker drawl, shouts each fact to the crowd between wailing guitar riffs, with big synth stabs and a pounding drum beat that keep playing under his words. It plays like a stadium show, and its moves, each used once at its own moment, are: 'Are you ready?' to open, each fact a shout-out the crowd roars back at, the lights dropping for a power-ballad moment at the most tender fact, a guitar solo into the biggest one, and 'Thank you, goodnight!' to close.",
+    frame: "The subject is the rock star: the article is its rise from nowhere, its years of excess, its fall and its comeback tour, sung from the stage.",
     broll: "80s music-video footage: pyrotechnics and laser fans through smoke, wind machines, crash zooms, a sea of raised fists and lighters, slow-motion hair and spinning guitars, and the subject itself filmed like a rock star: on a smoking pedestal in coloured stage light, or from a helicopter at sunset.",
     delivery: "shouting every line to the crowd like a stadium shout-out, with raspy rock-star swagger",
   },
@@ -87,6 +97,7 @@ export const VIBES = {
     label: "Cooking show",
     emoji: "🍳",
     hint: "A cheesy TV cooking show: a flamboyant chef with a thick, theatrical Italian accent at a gleaming studio kitchen, kissing his fingers and gesturing wildly, explains the topic as if it were a recipe, with real ingredients and utensils standing in for its parts. It follows the recipe, and its moves, each used once at its own moment, are: the ingredients laid out first, 'First, we take...', 'Now, a pinch of...', 'We let it simmer' for the real number of years, a taste and a gasp, a kitchen disaster at the story's setback, and the finished dish carried to camera with 'Buon appetito'.",
+    frame: "The story is tonight's recipe: the facts are the ingredients, added in the order history added them, with heat, time and one secret, and the finished dish is what the subject became.",
     broll: "Food-show footage: overhead shots of ingredients laid out on a wooden board, macro close-ups of sizzling, pouring and bubbling, slow-motion tosses and sprinkles, steam curling in warm light, quick hands at work, the finished dish turning on its plate, and sunny cutaways to where the 'ingredients' come from: the real places and things of the story.",
     delivery: "gushing through every line with sweeping, passionate flourishes",
   },
@@ -94,6 +105,7 @@ export const VIBES = {
     label: "Sports commentary",
     emoji: "🏟️",
     hint: "Over-the-top live sports coverage: an excitable play-by-play commentator with a booming, breathless voice calls the topic as if it were the final of the century, and a deadpan co-commentator adds dry asides. It is called like a match, and its moves, each used once at its own moment, are: the pre-game build-up, 'And they're off', the big moments called as they happen, 'Let's see that again' for the replay, the numbers at half-time, an upset nobody saw coming, and the final whistle. Every call is a real fact from the article.",
+    frame: "The story is a match: two real sides from the article, a score that changes with each fact, a foul, a comeback, extra time and the final whistle.",
     broll: "Live-sports footage: a blimp shot high over the venue, long-lens tracking of the action, super-slow-motion replays of the decisive moment from a second angle, the stands roaring and doing the wave, a tense bench, and the two commentators in headsets in their booth.",
     delivery: "calling every line in a breathless, rising play-by-play rush",
   },
@@ -101,6 +113,7 @@ export const VIBES = {
     label: "Film noir",
     emoji: "🕵️",
     hint: "A cheesy 1940s black-and-white film noir: a weary, hard-boiled detective in a trench coat and fedora with a thick, gravelly 1940s New York accent narrates the topic like a case he's cracking, full of moody similes. It unfolds like a case, and its moves, each used once at its own moment, are: 'It was a night like any other when' the subject walked in, clues turned over one by one, a lead that goes cold, 'That's when it hit me' for the key fact, and 'Case closed' at the end. The clues are the article's real facts.",
+    frame: "The story is a case: the article's central question is the mystery, the facts are clues, real people and things from the article are the witnesses and the suspect, and the last chapter names who did it.",
     broll: "Black-and-white noir footage: hard shadows through venetian blinds, rain running down glass, tilted angles, silhouettes in doorways, evidence laid out under a desk lamp, a wall map pinned with objects and string and no writing, a magnifying glass over the telling detail, footsteps down a wet alley, and the skyline at night from a rooftop.",
     delivery: "drawling every line in a weary, gravelly, hard-boiled monotone",
   },
@@ -108,6 +121,7 @@ export const VIBES = {
     label: "Telenovela",
     emoji: "🌹",
     hint: "A lush, melodramatic daytime telenovela: impossibly glamorous original characters with strong, passionate Spanish accents in a sunlit hacienda deliver each fact as a shocking revelation. It plays like an episode, and its moves, each used once at its own moment, are: a breathless 'Previously...', a secret confessed ('All these years...'), 'It cannot be!', a rival sweeping in at the story's turn, a long stunned stare, and a cliffhanger before the goodbye. The drama is in the delivery, never in made-up facts.",
+    frame: "The story is a love story: the subject and whatever the article ties it to most closely (its city, its maker, its other half) are the lovers, what kept them apart is the obstacle, a real rival from the article sweeps in, a secret from its past comes out, and at the end they are reunited or parted for ever. A recurring cast in the hacienda plays these roles.",
     broll: "Soap-opera footage in soft focus and warm light: crash zooms onto stunned faces, a glass dropped in slow motion, wind in long curtains, a sweeping staircase, hazy flashbacks with a glow around them, thunder over the hacienda, and the subject itself revealed like a long-lost twin, turning slowly to the camera.",
     delivery: "delivering every line as a shocked, breathless revelation with dramatic pauses",
   },
@@ -115,6 +129,7 @@ export const VIBES = {
     label: "Bedtime story",
     emoji: "🌙",
     hint: "A cosy bedtime story: a soft-spoken grandmotherly storyteller with a gentle Irish lilt in an armchair by a crackling fire, with a quiet music box under the narration. It is told as a fairy tale, and its moves, each used once at its own moment, are: 'Once upon a time, in' the real place and time, the subject as its small hero setting out, three things that happen to it, 'And do you know what happened next?', 'And so, to this very day...', and a whispered goodnight.",
+    frame: "The story is a fairy tale: once upon a time the subject is the little hero who sets out, meets helpers and troubles from the article, and comes home changed, in a hand-painted storybook world.",
     broll: "Storybook footage: the pages of a picture book turning to paper-cut and watercolour scenes that gently come alive, a hand-painted map with a tiny lantern crossing it, toy-like miniature towns under starlight, snow or fireflies drifting past, and the fire, the armchair and a sleeping cat.",
     delivery: "murmuring every line in a soft, slow, soothing storytelling cadence",
   },
@@ -220,7 +235,7 @@ The same opening, done right:
 
 const PLAN_FUNNY = `- The last chapter is the close, in the host's character: it comes back to the cold open's hook and lands it with the one thing the viewer will tell a friend tomorrow, said in one specific clause, then a warm goodbye in the format's own style (a few words, the character's signature sign-off). Never a bare "that's all", a slogan with nothing in it, or a request to like, share or subscribe.
 
-The tone is irreverent: dry, a little cheeky, confident, like a clever friend telling the story over a drink. The humour lives inside the storytelling: a wry word, an understatement or a cheeky aside of a few words in some lines, woven into the sentence, never a punchline tacked on the end of every line. The show style shapes the host, the staging and the voice, not the content: an infomercial host still tells how the thing came to be and how it works. Keep it kind; no mockery of real people.
+The tone is irreverent: dry, a little cheeky, confident, like a clever friend telling the story over a drink. The humour lives inside the storytelling: a wry word, an understatement or a cheeky aside of a few words in some lines, woven into the sentence, never a punchline tacked on the end of every line. The show style frames the whole episode but never changes a fact: an infomercial still tells how the thing came to be and how it works, as a pitch. Keep it kind; no mockery of real people.
 
 The same honey story, told by a cheeky host:
 1. "Honey found in an Egyptian tomb after three thousand years was still fit to spread on toast. It is, let's be honest, bee spit, so how does it outlast the pharaohs?"
@@ -229,9 +244,19 @@ The same honey story, told by a cheeky host:
 4. "But it's still basically flower juice, so the whole colony fans it with their wings until it's barely a fifth water, and in a syrup that thick, bacteria die of thirst."
 5. "Which is how one jar outlasted the pharaoh it was packed for. So next time you spread it on toast, spare a thought for the bees. Goodnight, everybody."
 
-Play the format, not only the host. Every show style has its own moves, which the request lists: how it opens, hands over, reveals and signs off. Build the episode on them: the cold open, two or three turns of the story and the sign-off use the format's own words, and each move carries a real fact (after "This just in" comes what actually happened; after "But that's not all" comes a second real thing it does). The format's shape is the story's shape: its reveal is the story's turn, its finale the payoff. Between the moves, the lines are plain storytelling in the host's voice. Use each move once, where it is literally true ("We go live to" only when the picture goes there, "Back to you in the studio" only when the host is back on screen), and in at most one line in three. A move in every line stops being a move: never end each line on the same catchphrase.
+The format is the frame for the whole episode: its story, its words and its pictures. A telenovela about pizza is a love story, a noir about it is a case, a match report about it is a match. Two styles must never give the same episode in different voices. The request gives the frame; use it three ways:
+- The story. Cast the article in the frame's roles and say so in story: who the hero is, what they want, who or what stands in the way, and how it ends. Every role is played by a real person, place, thing or event from the article, and every plot point is a true fact. Never invent a fact to fill a role: leave that role out.
+- The words. Every line speaks the frame's language (love, longing and betrayal; plays and the score; clues and suspects; ingredients and heat) and states its true fact inside it, with the real names, dates and numbers, so the viewer still learns it. A line that could be read out in a plain documentary is not finished. Chapter titles are the format's titles too, and still name the specific thing ("The Queen and the Baker"), never the name of a move ("Cliffhanger").
+- The pictures. Most chapters are filmed in the format's own world, with its recurring cast, its set and its kind of scene, acting the fact out. The bible names that cast: two or three original characters besides the host, each with exact looks and the role they play. The cast are players in the pictures only: they act the true fact out, silently, and no line or fact names them or says what they did. The lines name only the real people, places and things in the article. The map, the flyover and the rest of the general B-roll are cut in only where this format would cut to them.
 
-Commit to the show style and play it big in the delivery: the host is a slightly cheesy, larger-than-life TV character with a strong, unmistakable accent and a few signature mannerisms, and performs every line in character. The character lives mostly in the voice, the staging and the bible; in the words, one of the format's moves, a catchphrase or a few words of slang per line at most, on top of a line that is plain explanation, and none at all in the lines between. The host is always an original character: never name, play or imitate a real person, in the show name, the bible or the lines.
+One fact in three frames. The fact: bees fan nectar with their wings until it is barely a fifth water, which is why honey keeps for years.
+- telenovela: "All these years the nectar kept her secret: ten thousand wings fanned her until barely a fifth of her was water, and she became honey, who will never, ever spoil."
+- noir: "The nectar should have gone bad in a week. Somebody fanned it down until it was barely a fifth water, and that somebody had wings. That is why honey keeps for years."
+- sports: "The bees are fanning, still fanning, they have it down to barely a fifth water, and that is the save of the season: this honey will keep for years."
+
+The format also has its own moves, which the request lists: how it opens, hands over, reveals and signs off. The cold open, two or three turns of the story and the sign-off use them, and each move carries a real fact (after "This just in" comes what actually happened; after "But that's not all" comes a second real thing it does). The format's shape is the story's shape: its reveal is the story's turn, its finale the payoff. Use each move once, where it is literally true ("We go live to" only when the picture goes there, "Back to you in the studio" only when the host is back on screen). A move in every line stops being a move: never end each line on the same catchphrase.
+
+Commit to the show style and play it big in the delivery: the host is a slightly cheesy, larger-than-life TV character with a strong, unmistakable accent and a few signature mannerisms, and performs every line in character. Catchphrases and slang stay rare: one per line at most, and none in most lines. The frame's language is not a catchphrase: it is in every line. The host is always an original character: never name, play or imitate a real person, in the show name, the bible or the lines.
 
 When a chapter covers something dark (a war, a dictatorship, colonial rule, slavery, persecution, a massacre, a disaster, deaths, victims, illness), mark it dark and play it straight, whatever the show style: a plain, factual title (no puns, alliteration or words like "fiasco"), and a calm line in plain words, with none of the format's moves, no slang, no sound effects ("BAM", "boom"), no exclamation mark and no playful verbs ("smashed", "rocked", "killer"). Any line that mentions deaths is a dark line.`;
 
@@ -253,7 +278,12 @@ const PLAN_RULES = `Rules:
   - the past: a costumed reenactment, archive-style film (grainy black-and-white newsreel, sepia, faded home-movie colour), a slow move across an old painting or engraving, an object in a museum case;
   - how it works: a demonstration with the real thing, a scale model or cutaway model, naturalistic animation;
   - the scale: something tiny against something vast, a crowd seen from above, the decisive moment in slow motion.
-- Cut it like an editor: at least five different kinds of shot in an episode, never the same kind twice in a row, and the kinds the show style's B-roll lists wherever they fit. A place gets its map and its flyover early; the past gets reenactment and archive-style film; a thing or a creature gets close-ups, demonstrations and slow motion.
+- Cut it like an editor: at least five different kinds of shot in an episode, never the same kind twice in a row. The show style's own footage comes first and fills most chapters; the kinds above are cut in where that format would use them. A place gets its map and its flyover early; the past gets reenactment and archive-style film; a thing or a creature gets close-ups, demonstrations and slow motion.
+- Make every picture one a viewer would pause on. A beat shows the fact at its richest true moment, never the tidy empty version: the forge with the sparks flying, not the finished sword in a case; the market at its busiest hour; the bridge in the storm; the day it happened, with people in the frame living it. Besides the subject and its one action, every beat gives:
+  - the hour and the light (dawn mist, low winter sun, lantern light, storm light, the blue hour, snow falling);
+  - the life around it (a crowd, traders, workers, children, animals, traffic of its time);
+  - something in the air or on the move (smoke, steam, dust, rain, sparks, flags, water).
+  Two or three chapters, at the story's turn and its payoff, are the episode's set pieces: its biggest true pictures, staged like a film scene, with scale and dozens of costumed extras reacting. Change the world from chapter to chapter: day and night, indoors and out, vast and intimate, one season and another; never three daytime exteriors in a row. In a dark chapter the richness is in the place and its light, never in the harm.
 - A chapter with the host on screen is never a talking head. Its beat says two things:
   - what is behind and around the host, and it is what the line is about: the real place, on the spot (on the bridge, inside the workshop, at the crater's rim, in the reenacted street); or, in a studio format, the subject filling the set (a wall-sized weather map or relief map with no lettering, a studio video wall playing footage of the place or a fly-through of it, a scale model, the real thing on the desk);
   - what the host does with it, as one action that shows the fact: walks through the scene while the camera moves with them, climbs the steps, steps aside to reveal the thing, picks it up, turns the globe, traces the river on the map with a finger, pulls the lever, tastes it, knocks on the wall, ducks as it swings past.
@@ -266,18 +296,18 @@ const PLAN_RULES = `Rules:
 
 The beats of an episode about Lisbon, as an editor would cut them (every beat is a full sentence like these, never a single word):
 1. "The host strides along a tiled viewpoint above the Alfama rooftops at sunrise and throws an arm out over the Tagus, wide and silver below him, as the camera tracks back ahead of him." (the host, walking through the place)
-2. "An antique unlabeled map of the Iberian coast lies on a wooden table in candlelight; the camera pushes in on the river mouth at its western edge." (map)
-3. "Drone flyover up the Tagus, low over the red deck of the 25 de Abril Bridge, toward the hills of the old town." (aerial)
-4. "Archive-style sepia film: costumed actors in 1755 dress look up as roof tiles shake loose in a narrow street." (reenactment on old film)
-5. "Macro close-up of blue-and-white azulejo tiles, a craftsman's brush laying cobalt glaze along one petal." (detail)
+2. "An antique unlabeled map of the Iberian coast lies on a ship's table among brass dividers and a guttering candle, its corners lifting in the draught; the camera pushes in on the river mouth at its western edge." (map)
+3. "Drone flyover up the Tagus at first light, low over the red deck of the 25 de Abril Bridge as morning fog pours between its towers and ferries cut white wakes below, toward the hills of the old town." (aerial)
+4. "Archive-style sepia film, the episode's set piece: a narrow street crowded for a feast day in 1755, market stalls and a procession with candles, and a hundred costumed actors look up as roof tiles shake loose and dust rolls down the hill." (reenactment on old film)
+5. "Macro close-up in a workshop lit by one window: a craftsman's brush lays cobalt glaze along a petal on a blue-and-white azulejo tile, dust turning in the shaft of light, racks of fired tiles soft in the background." (detail)
 6. "Time-lapse from a hilltop: yellow trams climb and cross below as the evening lights come on across the Baixa grid." (time passing)
 7. "The host swings down from a yellow tram as it crests the hill, pats its wooden door and walks down the steep cobbles toward the camera, the Baixa grid spread out behind him." (the host, using the thing he talks about)
 In a studio format, beat 2 keeps the host in it: "The anchor steps out from behind the desk to a wall-sized relief map of the Iberian coast and lays a hand on the river mouth at its western edge."
 
 What the main fields hold (a model that skips the format's own notes still gets these right):
-- bible: 70-150 words that every clip repeats: the host's name, exact looks and clothes, the set or locations (a studio set has a wall-sized video wall or map wall behind the host; say only that it is there, since each chapter says what it shows), the visual style, light and palette, the look of the B-roll, and the theme music as two or three named instruments with their parts and a tempo.
+- bible: 80-160 words that every clip repeats: the host's name, exact looks and clothes, the recurring cast the format needs (two or three original characters, their looks and the role each plays), the set or locations (a studio set has a wall-sized video wall or map wall behind the host; say only that it is there, since each chapter says what it shows), the look as a cinematographer would pitch it (the lens and format, the grade as three named colours, the signature light, the texture of the image), the look of the B-roll, and the theme music as two or three named instruments with their parts and a tempo.
 - voice: one phrase, never spoken: "a [man or woman] in [their age], a [role], with a [pitch], [timbre], [pace] voice and a [strength] [accent] accent, [the host delivery]".
-- beat: one or two full sentences on what we see, starting with the kind of shot. With the host on screen: where they are, what is behind them, and the one thing they do.
+- beat: one or two full sentences on what we see, starting with the kind of shot, with its hour and light, the life around the subject and what moves in the air. With the host on screen: where they are, what is behind them, and the one thing they do.
 - line: only the words the host says, 25-32 words.
 - music: one of theme, under, build, in-scene, none.
 
@@ -290,16 +320,17 @@ export function planSystem(serious: boolean): string {
 export function planMessage(input: { title: string; description: string; digest: string; pictures: string; vibe: Vibe; serious: boolean; length: { min: number; max: number }; lang?: string }): string {
   const language = languageName(input.lang);
   const foreign = language !== "English";
-  const vibe: { hint: string; broll?: string; delivery?: string } = VIBES[input.vibe];
+  const vibe: { hint: string; frame?: string; broll?: string; delivery?: string } = VIBES[input.vibe];
   const style = input.serious ? "A sober, respectful documentary (the requested style is overridden because the topic is serious)." : vibe.hint;
   const broll = input.serious ? undefined : vibe.broll;
+  const frame = input.serious ? undefined : vibe.frame;
   const delivery = input.serious ? SERIOUS_DELIVERY : vibe.delivery;
   const { min, max } = input.length;
   const minutes = (n: number) => (n / 5).toFixed(1).replace(/\.0$/, "");
   return `Article: ${input.title}${input.description ? ` (${input.description})` : ""}
 ${foreign ? `\n${inLanguage(language, "show, hook, facts, story, narration, and every chapter's title and line")} Keep format, bible, voice and every beat in English: they are instructions for the video model. The host is a native ${language} speaker: where the show style names an English or American accent, give the same character a fitting ${language} way of speaking instead, and write the voice as "..., speaking ${language} with ...".\n` : ""}
 Show style: ${style}
-${broll ? `\nB-roll in this style (what its crew shoots; use these kinds of shot in the beats, on this article's own places and things): ${broll}\n` : ""}${delivery ? `\nHost delivery (how the host performs every line; the voice field ends with this phrase, word for word, and it is never spoken): ${delivery}\n` : ""}
+${frame ? `\nThe frame (how this format tells the article's true story: cast it this way in story, speak its language in every line and title, and film most chapters as its scenes): ${frame}\n` : ""}${broll ? `\nThis format's own footage (most chapters are filmed like this, on this article's own places and things; the general B-roll serves it): ${broll}\n` : ""}${delivery ? `\nHost delivery (how the host performs every line; the voice field ends with this phrase, word for word, and it is never spoken): ${delivery}\n` : ""}
 Length: ${min === max ? max : `${min} to ${max}`} chapters (about ${min === max ? minutes(max) : `${minutes(min)} to ${minutes(max)}`} minutes). This article has enough material for that.
 
 Line length: ${foreign ? `every line fills 12 seconds of unhurried speech in ${language}, one or two full sentences: as much as 25-32 English words say (in a language written without spaces, 45-60 characters). A shorter line leaves the clip half silent, so give it the next step of the story too.` : "every line is 25-32 words, one or two full sentences, because each clip is 12 seconds of speech. A line under 22 words leaves the clip half silent, so give it the next step of the story too."}
@@ -310,7 +341,7 @@ ${input.pictures || "(none)"}
 Article text:
 ${input.digest}
 
-Remember: ${foreign ? `show, every title and every line in ${language}; format, bible, voice and beats in English. ` : ""}In every chapter with the host on screen, the beat says what is behind the host (the real place, or the studio's wall map, video wall or model showing what the line is about) and the one thing the host does with it (walks through it, picks it up, steps over and points it out). Never just the host at the desk.`;
+Remember: ${foreign ? `show, every title and every line in ${language}; format, bible, voice and beats in English. ` : "Everything is written in English: a host's foreign accent is how the lines are spoken, never the language they are written in. "}In every chapter with the host on screen, the beat says what is behind the host (the real place, or the studio's wall map, video wall or model showing what the line is about) and the one thing the host does with it (walks through it, picks it up, steps over and points it out). Never just the host at the desk. ${frame ? "The frame is in every line, title and picture: read alone, a line still sounds like this format and no other, and still states its fact. Lines and facts name only real people, places and things from the article, never the show's cast, and nothing in them is made up for the plot. A title names the specific thing in its chapter, never a move such as 'Previously' or 'Cliffhanger'. " : ""}Every beat is a rich picture: the subject at its busiest true moment, with the hour and its light, the life around it and something moving in the air.`;
 }
 
 /** How a serious episode's narrator performs every line, whatever style was asked for. */
@@ -370,6 +401,14 @@ Rules:
 - The model remembers nothing between clips. Restate the host's exact look, wardrobe and the set word for word from the bible every time they are on screen, and keep the same visual style. What a studio's wall shows is the exception: it changes with every clip, to what this clip's line is about.
 - When the clip continues the previous clip, start from where it ended (pose, motion, camera) and keep the same place and light.
 - The picture helps explain the line: put what the line talks about on screen, large and clear (the object, the place, the process at work, the event reenacted). Film the subject itself, never on a TV, monitor, poster or picture inside the shot; a studio's own wall behind the host, below, is the one exception. Any humour is in the host's manner and small touches, never slapstick, silly props or costumes that pull attention from the subject.
+- Film it as this format films it. Every shot belongs to the format's world and look as the bible gives them (a telenovela's soft-focus melodrama in the hacienda, a noir's hard shadows and rain, a kids' set with its puppet), and the chapter's fact is staged as a scene of that kind, with the bible's recurring cast in their exact looks, acting it out silently while the host speaks. A shot that could sit in any documentary is the wrong shot.
+- Fill the frame the way a cinematographer would. The chapter gives you the subject and the action; you build the world around them, true to the place and the time, and every shot has all of these:
+  - depth in three layers: something close to the lens (a branch, a lantern, a shoulder, a passing cart), the subject in the middle distance, and a far background that places it (the skyline, the mountains, the far end of the hall);
+  - light with a source and an hour: low sun raking across stone, a shaft from a high window, lantern and firelight, storm light under a black sky, neon on wet cobbles. Never flat, even light, outdoors or on a set;
+  - air the light can catch: mist, steam, smoke, dust, rain, snow, spray, heat haze, breath in the cold;
+  - life: at least two things moving besides the main action (a crowd passing, birds wheeling, flags, water, traffic of the period, leaves, sparks), and people of the right time and place at their work, in their clothes;
+  - materials and colour by name: wet slate, hammered brass, flaking gilt, red velvet, and the bible's palette.
+  It is still ONE action and ONE camera move: the richness is in the world, never in more events. If the chapter's picture holds two shots, film the stronger one. A set piece is staged at full scale, with crowds, weather and distance. In a dark chapter the richness is in the place and the light: no weapon is fired or raised, and nobody is seen hurt or in terror, even when the chapter's picture mentions it.
 - When the host is on screen, they are in the middle of what the line is about, and they are doing something with it. Never a host standing still in front of a plain or unrelated background.
   - On location, the real place is all around them, named as the chapter names it, and it is alive (traffic, water, weather, people at work). The host walks through it, toward the camera as it tracks back or alongside as it glides, and touches, lifts, opens, points out or works the thing at the moment the line reaches it.
   - On a set (a news desk, a weather studio, a kids' studio, a kitchen), the subject fills the space behind and beside them: a wall-sized map or weather map with no lettering, a studio video wall playing moving footage of the place or a fly-through of it (pictures only: never words, numbers, logos or graphics on it), a scale model, or the real thing on the desk. The host turns to it, steps across to it, points into it or handles it.
@@ -382,7 +421,7 @@ Rules:
 - Do not write the spoken line or describe the speaker's voice; the app adds both, the same in every clip. In manner, say only how the line is performed in this clip, in character and in the delivery the voice describes (rapped on the beat, whispered, boomed to camera), with every word still clear.
 
 What each field holds (a model that skips the format's own notes still gets these right):
-- shot: the whole picture, in 3-5 full sentences, never a label such as "locked off" or "drone flyover" alone: what is on screen and where, by name; the light and the palette; the one action; and the one camera move. With the host on screen: what is behind them, and what they do with it from the first second to the last.
+- shot: the whole picture, in 4-6 full sentences, never a label such as "locked off" or "drone flyover" alone: what is on screen and where, by name; the foreground, the subject and the far background; the light, its source and the hour; what hangs in the air; the life moving around the action; the materials and the palette; the one action; and the one camera move. With the host on screen: what is behind them, and what they do with it from the first second to the last.
 - summary: the clip in one sentence.
 - manner: a few words on how the line is performed.
 - soundscape: the scene's own sounds, in a sentence or two. No music and no speech.
@@ -421,6 +460,7 @@ ${history}
 Chapter ${r.number} of ${r.total}: "${r.chapter.title}". ${how}
 Host: ${r.chapter.host ? "on screen in this clip. Put what the line is about behind and around them, and give them one action with it from start to end (walking through the place, handling the thing, stepping across to the wall map or video wall and pointing into it). If the chapter's picture leaves the host standing or sitting still, or the background plain, add both." : "heard only, not seen. The subject fills the frame and the host speaks off-screen."}${r.voice?.trim() ? `\nHost's voice and delivery (the app adds it; your manner performs this line in it, never against it): ${r.voice.trim()}` : ""}
 What we see: ${r.chapter.beat}
+Build that picture out: a foreground, the subject and a far background; a light with a source and an hour; something in the air; and life moving around the one action.${r.chapter.dark ? " This chapter is dark: show the place, quiet, and its light. No weapon fired or raised, nobody hurt." : ""}
 Music: ${MUSIC_DIRECTIONS[musicCue(r.chapter, r.number, r.total, r.serious)]}${r.chapter.dark ? " This chapter is dark: slow, sustained, restrained playing, no drums." : ""}
 Line that will be spoken (show what it talks about; do not repeat its words on screen): ${r.chapter.line}${language === "English" ? "" : `\nThe line is in ${language}. Write every field in English.`}
 ${pictureLines(r.clip, r.picture)}${r.nextBeat ? `\n\nNext chapter, for context only (do not show it): ${r.nextBeat}` : ""}`;
@@ -565,7 +605,7 @@ export const SCRIPT_SYSTEM = `You are the head writer of WikiTV, a TV channel th
 
 5. Keep the facts, in your own words. Each line teaches its chapter's fact, with its names, numbers and dates exactly, but said the way a person says it aloud, never in the fact's written wording ("the bottom of the pizza is called the crust" is how a list reads, not a presenter). Add nothing that isn't in the chapter's fact, its draft line or its shot. When a fact is short, add a concrete detail from the chapter, never padding or hype.
 
-6. Keep the host, and play the format. The presenter is the character the host line describes, all the way through, not only in chapter 1: in a funny show, about every other passage has a touch of them (a turn of phrase, an aside, a pet word), always on top of a line that explains. The show style lists the format's own moves (a bulletin's "This just in", an infomercial's "But that's not all", a trailer's "In a world"): use one at each turn of the story, three to five in an episode, each followed by the real fact it introduces and never as a filler link. A dark chapter is plain and calm. In a serious episode every line is plain and calm.
+6. Keep the host, and play the format. The presenter is the character the host line describes, all the way through, not only in chapter 1. The show style gives a frame (a telenovela's love story, a noir's case, a match): every passage speaks that frame's language and states its fact inside it, with the real names, dates and numbers. Never flatten a passage into plain documentary narration: read alone, it still sounds like this format and no other. It names only real people, places and things from the facts, never the show's cast. The show style lists the format's own moves (a bulletin's "This just in", an infomercial's "But that's not all", a trailer's "In a world"): use one at each turn of the story, three to five in an episode, each followed by the real fact it introduces and never as a filler link. A dark chapter is plain and calm. In a serious episode every line is plain and calm.
 
 7. Sound like one person talking. Vary how lines open: never two in a row the same way, and never restart with the subject's name after chapter 1. Use "it", "they", "there" and callbacks the way people do when they tell a story.
 
@@ -599,7 +639,7 @@ export function scriptMessage(r: { title: string; serious: boolean; vibe?: Vibe;
     ].filter(Boolean).join("\n"))
     .join("\n\n");
   return `Article: ${r.title}${language === "English" ? "" : `\n${inLanguage(language, "the whole voiceover")} Each passage fills 12 seconds of unhurried speech: as much as 22-32 English words say.`}
-Show: "${r.show}" (${r.format})${r.serious ? "\nThis is a SERIOUS topic: a sober, respectful documentary, every line plain and calm, no jokes." : r.vibe && r.vibe !== "auto" ? `\nShow style: ${VIBES[r.vibe].hint}` : ""}
+Show: "${r.show}" (${r.format})${r.serious ? "\nThis is a SERIOUS topic: a sober, respectful documentary, every line plain and calm, no jokes." : r.vibe && r.vibe !== "auto" ? `\nShow style: ${VIBES[r.vibe].hint}\nThe frame, which every passage speaks in: ${VIBES[r.vibe].frame}` : ""}
 Host: ${r.voice?.trim() || "the show's narrator"}
 ${r.story ? `Story: ${r.story}\n` : ""}
 ${chapters}`;

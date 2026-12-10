@@ -79,11 +79,12 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | --- | --- |
 | A different name, links, pacing | `src/shared/config.ts` |
 | A different mark (the logo in the bar, the header and the recording) | `MARK_LINES` in `src/shared/mark.ts`, and `public/favicon.svg` |
-| New show styles | `VIBES` in `src/shared/show.ts` (each has a `hint` with the format's moves, the `broll` its crew shoots, and the host's `delivery`) |
+| New show styles | `VIBES` in `src/shared/show.ts` (each has a `hint` with the format's moves, a `frame` that recasts the true story in the format's terms, the `broll` its crew shoots, and the host's `delivery`) |
 | Different planning or tone | `PLAN_INTRO`, `PLAN_FUNNY`, `PLAN_SERIOUS`, `PLAN_RULES` in `src/shared/show.ts`; `PlanSchema` in `src/shared/schemas.ts` |
 | How the voiceover flows from chapter to chapter | `SCRIPT_SYSTEM`, `scriptMessage()`, `checkScript()` in `src/shared/show.ts`; `ScriptSchema` in `src/shared/schemas.ts` |
 | Different shots | `DIRECTOR_SYSTEM`, `assemblePrompt()` in `src/shared/show.ts`; `ShotSchema` in `src/shared/schemas.ts` |
 | Different B-roll (maps, flyovers, archive film) | the B-roll rules in `PLAN_RULES` and each style's `broll` in `src/shared/show.ts` |
+| Richer or plainer pictures (depth, light, weather, crowds, set pieces) | the rich-picture rule in `PLAN_RULES` and the cinematographer rule in `DIRECTOR_SYSTEM` in `src/shared/show.ts` |
 | What the host does on screen, and what is behind them | the host-chapter rule in `PLAN_RULES`, the host rule in `DIRECTOR_SYSTEM`, and the reminders at the end of `planMessage()` and `directorMessage()` |
 | Which language an episode is spoken in | `languageName()`, `inLanguage()` and `spokenLine()` in `src/shared/show.ts` |
 | Another content source (news, recipes, docs) | `fetchArticle()` and `digest()` in `src/worker/article.ts`; keep the `Article` shape. See `docs/EPISODES.md`. |
