@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PikaH3FlexProvider } from "@reactor-models/pika-h3-flex";
-import { VIBES, type PageData, type Vibe } from "../shared/show";
+import { VIBES, isVibe, type PageData, type Vibe } from "../shared/show";
 import { track } from "./analytics";
 import { Episode, type Mode, type OnAir } from "./Episode";
 import { Intro, introSeen, markIntroSeen } from "./Intro";
@@ -50,9 +50,22 @@ const READING_LINES = (title: string) => [
   "📡 Warming up the GPUs",
 ];
 
+const VIBE_KEY = "wtv_vibe";
+
+/** The show style to start with: the one in the address (a shared link), or else the one picked last time. */
+function startVibe(page: PageData): Vibe {
+  if (new URLSearchParams(location.search).has("vibe")) return page.vibe;
+  try {
+    const saved = localStorage.getItem(VIBE_KEY);
+    return isVibe(saved) ? saved : page.vibe;
+  } catch {
+    return page.vibe;
+  }
+}
+
 export function App({ page }: { page: PageData }) {
   const [stage, setStage] = useState<Stage>("idle");
-  const [vibe, setVibe] = useState<Vibe>(page.vibe);
+  const [vibe, setVibe] = useState<Vibe>(() => startVibe(page));
   const [episode, setEpisode] = useState<{ key: number; jwt: () => Promise<string> } | null>(null);
   const [onAir, setOnAir] = useState<OnAir>(null);
   const [ended, setEnded] = useState(false);
@@ -199,6 +212,11 @@ export function App({ page }: { page: PageData }) {
   function changeVibe(v: Vibe) {
     setVibe(v);
     track("vibe_changed", { vibe: v });
+    try {
+      localStorage.setItem(VIBE_KEY, v);
+    } catch {
+      // private mode: the style lasts for this page only
+    }
     const url = new URL(location.href);
     if (v === "auto") url.searchParams.delete("vibe");
     else url.searchParams.set("vibe", v);
