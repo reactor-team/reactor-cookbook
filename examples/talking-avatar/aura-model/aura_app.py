@@ -54,7 +54,7 @@ class AuraAvatar(ReactorAvatarApp):
         )
 
     @session_started
-    async def fresh_clip(self) -> None:
+    def on_session_started(self) -> None:
         """Forget the last session's portrait; the session's first call brings its own."""
         self.aura.reset()
 

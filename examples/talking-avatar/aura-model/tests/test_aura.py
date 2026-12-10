@@ -97,11 +97,11 @@ def test_a_call_hands_its_speech_and_portrait_to_aura() -> None:
     assert audio.shape == (BLOCK_SAMPLES,) and given is portrait and none is None
 
 
-async def test_a_session_start_forgets_the_last_sessions_portrait() -> None:
+def test_a_session_start_forgets_the_last_sessions_portrait() -> None:
     app = AuraAvatar()
     app.aura = FakeAura()
 
-    await app.fresh_clip()
+    app.on_session_started()
 
     assert app.aura.resets == 1
 

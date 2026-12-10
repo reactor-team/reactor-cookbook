@@ -110,10 +110,10 @@ def test_a_speech_call_renders_on_the_speaking_prompt_and_the_rest_listen(
     assert calls[0][2] is portrait and calls[1][2] is None
 
 
-async def test_a_session_start_forgets_the_last_sessions_portrait(
+def test_a_session_start_forgets_the_last_sessions_portrait(
     app: LiveAvatar,
 ) -> None:
-    await app.fresh_clip()
+    app.on_session_started()
 
     assert app.liveavatar.resets == 1
 
