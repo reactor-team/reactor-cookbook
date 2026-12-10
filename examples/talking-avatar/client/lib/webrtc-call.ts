@@ -24,7 +24,7 @@ export interface Caption {
 export interface WebrtcCallEvents {
   video(stream: MediaStream): void;
   audio(stream: MediaStream): void;
-  speaking(who: { you: boolean; avatar: boolean }): void;
+  speaking(who: { you: boolean; avatar: boolean; replying: boolean }): void;
   caption(caption: Caption): void;
   error(message: string): void;
   closed(): void;
@@ -226,6 +226,7 @@ export class WebrtcCall {
         if (!this.open.has(item)) {
           this.open.add(item);
           this.playing.push(item);
+          this.setSpeaking({});
         }
         this.send(this.data, pushSpeech("agent_audio", item, fromBase64(event.delta)));
         break;
@@ -234,6 +235,7 @@ export class WebrtcCall {
       case "response.audio.done": {
         const item = String(event.item_id);
         if (this.open.delete(item)) this.send(this.data, pushSpeech("agent_audio", item, null));
+        this.setSpeaking({});
         break;
       }
       case "input_audio_buffer.speech_started":
@@ -299,7 +301,7 @@ export class WebrtcCall {
   private setSpeaking(who: { you?: boolean; avatar?: boolean }): void {
     if (who.you !== undefined) this.you = who.you;
     if (who.avatar !== undefined) this.avatar = who.avatar;
-    this.events.speaking({ you: this.you, avatar: this.avatar });
+    this.events.speaking({ you: this.you, avatar: this.avatar, replying: this.open.size > 0 });
   }
 }
 

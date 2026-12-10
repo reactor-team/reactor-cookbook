@@ -8,6 +8,8 @@ export interface RoomView {
   avatar: boolean;
   youSpeaking: boolean;
   avatarSpeaking: boolean;
+  /** WebRTC mode: a reply is arriving from OpenAI and streaming to the avatar. */
+  replying?: boolean;
 }
 
 interface Node {
@@ -52,6 +54,52 @@ export function RoomDiagram({ view }: { view: RoomView }) {
       <Label x={88} y={150} text="video + voice" active={view.avatarSpeaking} anchor="end" />
 
       {[you, agent, avatar].map((n) => (
+        <g key={n.title} className={`node ${n.on ? "is-on" : ""}`} transform={`translate(${n.x}, ${n.y})`}>
+          <rect x={-W / 2} y={-H / 2} width={W} height={H} rx={12} />
+          <text y={-2} textAnchor="middle" className="node-title">
+            {n.title}
+          </text>
+          <text y={14} textAnchor="middle" className="node-detail">
+            {n.detail}
+          </text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/**
+ * A WebRTC call: no room and no voice agent. The page sends your voice to OpenAI Realtime and gets each reply back as
+ * audio; it pushes the reply to the avatar as a stream on `agent_audio`, and interrupts it with `clear_buffer`; the
+ * avatar sends its video and voice, and its playback reports, back on the same WebRTC connection.
+ */
+export function WebrtcDiagram({ view }: { view: RoomView }) {
+  const openai: Node = { x: 180, y: 50, title: "OpenAI", detail: "Realtime", on: view.connected };
+  const you: Node = { x: 180, y: 131, title: "You", detail: "this page", on: view.connected };
+  const avatar: Node = { x: 180, y: 212, title: "Avatar", detail: "Reactor", on: view.avatar };
+  const up = 166;
+  const down = 194;
+  return (
+    <svg className="room-diagram" viewBox="0 0 360 262" role="img" aria-label="The connections of a WebRTC call">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+          <path d="M0,0 L10,5 L0,10 z" className="arrow-head" />
+        </marker>
+      </defs>
+
+      <Line x1={up} y1={you.y - H / 2} x2={up} y2={openai.y + H / 2} active={view.youSpeaking} />
+      <Label x={up - 14} y={95} text="your voice" active={view.youSpeaking} anchor="end" />
+      <Line x1={down} y1={openai.y + H / 2} x2={down} y2={you.y - H / 2} active={view.replying} />
+      <Label x={down + 14} y={95} text="reply, as audio" active={view.replying} anchor="start" />
+
+      <Line x1={down} y1={you.y + H / 2} x2={down} y2={avatar.y - H / 2} active={view.replying} />
+      <Label x={down + 14} y={168} text="speech stream" active={view.replying} anchor="start" />
+      <Label x={down + 14} y={184} text="clear_buffer" anchor="start" />
+      <Line x1={up} y1={avatar.y - H / 2} x2={up} y2={you.y + H / 2} active={view.avatarSpeaking} />
+      <Label x={up - 14} y={168} text="video + voice" active={view.avatarSpeaking} anchor="end" />
+      <Label x={up - 14} y={184} text="playback" anchor="end" />
+
+      {[you, openai, avatar].map((n) => (
         <g key={n.title} className={`node ${n.on ? "is-on" : ""}`} transform={`translate(${n.x}, ${n.y})`}>
           <rect x={-W / 2} y={-H / 2} width={W} height={H} rx={12} />
           <text y={-2} textAnchor="middle" className="node-title">

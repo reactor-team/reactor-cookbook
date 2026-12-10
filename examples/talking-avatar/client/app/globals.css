@@ -393,13 +393,6 @@ button:disabled {
   cursor: default;
 }
 
-.note {
-  margin: 8px 0 0;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--muted);
-}
-
 @media (max-width: 860px) {
   .layout {
     --unit: min(calc(100vw - 48px), calc(100vh - 52px - 300px));

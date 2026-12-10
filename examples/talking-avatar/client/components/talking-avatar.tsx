@@ -7,7 +7,7 @@ import { PRESETS, type PresetId, VOICES } from "@/lib/presets";
 import { WebrtcCall } from "@/lib/webrtc-call";
 
 import { PORTRAITS } from "./portraits";
-import { RoomDiagram, type RoomView } from "./room-diagram";
+import { RoomDiagram, type RoomView, WebrtcDiagram } from "./room-diagram";
 
 type Phase = "idle" | "starting" | "joining" | "live" | "ending";
 type Transport = "livekit" | "webrtc";
@@ -131,7 +131,8 @@ export function TalkingAvatar() {
       audio: (stream) => {
         if (audioRef.current) audioRef.current.srcObject = stream;
       },
-      speaking: ({ you, avatar }) => setRoom((v) => ({ ...v, youSpeaking: you, avatarSpeaking: avatar })),
+      speaking: ({ you, avatar, replying }) =>
+        setRoom((v) => ({ ...v, youSpeaking: you, avatarSpeaking: avatar, replying })),
       caption: (c) => setCaptions((list) => [...list.filter((x) => x.id !== c.id), c].slice(-30)),
       error: (message) => setError(message),
       closed: () => {
@@ -227,7 +228,7 @@ export function TalkingAvatar() {
     if (audioRef.current) audioRef.current.srcObject = null;
     await r?.disconnect();
     if (call) await fetch(`/api/calls/${call}`, { method: "DELETE" }).catch(() => undefined);
-    setRoom({ connected: false, you: false, agent: false, avatar: false, youSpeaking: false, avatarSpeaking: false });
+    setRoom({ connected: false, you: false, agent: false, avatar: false, youSpeaking: false, avatarSpeaking: false, replying: false });
     setHasVideo(false);
     setElapsed(0);
     setPhase("idle");
@@ -397,10 +398,7 @@ export function TalkingAvatar() {
                 <span className="label">Over WebRTC</span>
                 <span className="room-state">{room.connected ? "Connected" : "Not in a call"}</span>
               </div>
-              <p className="note">
-                No LiveKit room. This page talks to OpenAI Realtime, and sends each reply to the avatar as a stream on
-                its WebRTC connection. The avatar&apos;s video and voice come back on the same connection.
-              </p>
+              <WebrtcDiagram view={room} />
             </div>
           )}
 
