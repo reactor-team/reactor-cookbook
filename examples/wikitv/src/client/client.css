@@ -982,8 +982,8 @@ ol.wtv-intro-steps li::marker { font: 600 13px var(--wtv-mono); color: var(--wtv
     linear-gradient(90deg, rgba(17,10,13,.85) 0%, rgba(19,11,14,.31) 24%, rgba(28,12,10,0) 36.5%);
 }
 
-/* Top right: the source article and search. */
-.wtv-top { position: absolute; z-index: 8; top: clamp(14px, 2cqw, 32px); right: var(--wtv-inset); height: 52px; display: flex; align-items: center; gap: 23px; }
+/* Top right: the source article and search, on the ident's centre line: the bar is 116px tall and this row 52px. */
+.wtv-top { position: absolute; z-index: 8; top: calc((116px - 52px) / 2); right: var(--wtv-inset); height: 52px; display: flex; align-items: center; gap: 23px; }
 .wtv-top a.wtv-source, .wtv-top a.wtv-source:visited { margin: 0; padding: 0 12px; font: 470 16px var(--wtv-face); letter-spacing: -.02em; gap: 10px; color: var(--wtv-white); text-shadow: 0 1px 4px rgba(0,0,0,.6); }
 .wtv-top .wtv-source-w { font: 500 24px/1 var(--wtv-book); letter-spacing: -.03em; }
 .wtv-top .wtv-source .wtv-icon { color: var(--wtv-white); }
@@ -1213,6 +1213,7 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .wtv-bar-opening, .wtv-bar-theater { height: 52px; }
+  .wtv-top { top: 0; }
   .wtv-now, .wtv-now.wtv-now-low { bottom: 72px; translate: none; }
 }
 
