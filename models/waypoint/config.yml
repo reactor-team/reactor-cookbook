@@ -3,7 +3,9 @@
 # `load()` the folder `get_weights_path()` returns.
 
 # Inference quantization: null, intw8a8, fp8w8a8, or nvfp4. See the world_engine
-# README for the GPUs each one supports.
+# README for the GPUs each one supports. On a B200, fp8w8a8 is a few percent
+# faster and looks the same. nvfp4 is faster still, but its worlds break up
+# within a few seconds, so do not serve it.
 quant: null
 
 device: cuda
