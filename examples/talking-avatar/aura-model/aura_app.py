@@ -26,10 +26,8 @@ class AuraAvatar(ReactorAvatarApp):
     """A talking avatar from one portrait, lip-synced live to the speech a voice agent streams to it."""
 
     fps = FPS
-    frames_per_call = BLOCK_FRAMES
+    chunk_frames = BLOCK_FRAMES
     default_portrait = "portrait.jpg"
-    # More than one 1.0 s call, so the next one is ready in time.
-    speech_lead_s = 2.0
 
     def load(self, config_path: Path | None) -> None:
         """Load AURA-1.3B on the GPU from the mounted weights and render its warm-up chunks.

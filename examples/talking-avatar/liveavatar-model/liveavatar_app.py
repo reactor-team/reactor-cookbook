@@ -31,7 +31,7 @@ class LiveAvatar(ReactorAvatarApp):
     """A talking avatar from one portrait, lip-synced live to the speech a voice agent streams to it."""
 
     fps = FPS
-    frames_per_call = BLOCK_FRAMES
+    chunk_frames = BLOCK_FRAMES
     default_portrait = str(SOURCE / "examples" / "livestream_1.png")
 
     def load(self, config_path: Path | None) -> None:

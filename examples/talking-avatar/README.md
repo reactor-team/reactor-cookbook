@@ -125,7 +125,7 @@ participant joins and shows what flows between them.
 | `voice-agent/.env` | `LIVEKIT_*`, `OPENAI_API_KEY`, `AVATAR_AGENT_NAME` | The agent's project, model and name |
 | `voice-agent/.env` | `AVATAR_AGENT_VOICE` | The voice when a call names none |
 | `aura-model/config.yml` | `prompt`, `audio_context_s`, `compile`, `warmup_blocks` | See the comments in the file |
-| `aura-model/aura_app.py` | `default_portrait`, `speech_lead_s` | The portrait a session starts from, and how far ahead of playout speech renders |
+| `aura-model/aura_app.py` | `default_portrait` | The portrait a session starts from |
 
 Every secret stays on a server: the page's server holds the LiveKit secret and, for Reactor, the API key; the browser
 only ever gets a room token.

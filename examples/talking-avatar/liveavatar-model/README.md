@@ -113,7 +113,7 @@ Each key is documented in place. The default portrait is a setting of the class 
 ## Notes on the code
 
 - **The application is the runtime's.** [`liveavatar_app.py`](liveavatar_app.py) is a
-  [`ReactorAvatarApp`](https://github.com/reactor-team/reactor-runtime/blob/main/skills/avatar-app/SKILL.md): it declares LiveAvatar's pacing (25 FPS, 12 frames per call),
+  [`ReactorAvatarApp`](https://github.com/reactor-team/reactor-runtime/blob/main/skills/avatar-app/SKILL.md): it declares LiveAvatar's frame rate and chunk size (25 FPS, 12-frame chunks),
   loads the model half, and hands each call's speech, whether it carries a reply, and on a session's first call its
   portrait, to [`liveavatar_model.py`](liveavatar_model.py), which imports nothing from the runtime. The runtime runs
   the rest: the replies arriving on `agent_audio`, what each call renders, the playout clock, interrupts, the playback

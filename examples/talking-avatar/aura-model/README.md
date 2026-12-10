@@ -104,13 +104,13 @@ python bench.py --weights /path/to/aura-weights --portrait portrait.jpg --audio 
 ## Configuration
 
 [`config.yml`](config.yml) sets the text prompt, the seed, the audio context, compilation and the warm-up. Each key is
-documented in place. The default portrait and how far ahead of playout speech renders (`default_portrait`,
-`speech_lead_s`) are settings of the class in [`aura_app.py`](aura_app.py).
+documented in place. The default portrait (`default_portrait`) is a setting of the class in
+[`aura_app.py`](aura_app.py).
 
 ## Notes on the code
 
 - **The application is the runtime's.** [`aura_app.py`](aura_app.py) is a
-  [`ReactorAvatarApp`](https://github.com/reactor-team/reactor-runtime/blob/main/skills/avatar-app/SKILL.md): it declares AURA's pacing (16 FPS, 16 frames per call), loads the
+  [`ReactorAvatarApp`](https://github.com/reactor-team/reactor-runtime/blob/main/skills/avatar-app/SKILL.md): it declares AURA's frame rate and chunk size (16 FPS, 16-frame chunks), loads the
   model half, and hands each call's speech, and on a session's first call its portrait, to
   [`aura_model.py`](aura_model.py), which imports nothing from the runtime. The runtime runs the rest: the replies
   arriving on `agent_audio`, what each call renders, the playout clock, interrupts, the playback reports and the
