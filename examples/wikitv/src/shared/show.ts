@@ -237,14 +237,14 @@ When a chapter covers something dark (a war, a dictatorship, colonial rule, slav
 
 const PLAN_SERIOUS = `- The last chapter is a quiet, respectful close that rounds the story off: it returns to the opening, says specifically why the subject matters, and ends on a calm closing sentence.
 
-This is a SERIOUS topic. Make a sober, respectful documentary. Its hook is never a curiosity or a thrill: chapter 1 says plainly what the subject is and why it is remembered, and the question the episode answers is how and why it happened. No jokes, puns, gags, wordplay, silly costumes, disguises, fake accents, wacky props, exclamation marks or upbeat music. Chapter titles are plain and dignified. The narrator is calm and measured, usually off-screen. Show places, objects, documents, landscapes and quiet reenactments, filmed with restraint: slow aerials over the real places as they are today, an unlabeled map, archive-style film and photographs, an object or a document in close-up, an empty room. Never depict violence, suffering or death explicitly. The score is restrained but always there: slow, sustained instruments such as strings, piano or a low synth pad, under every line.
+This is a SERIOUS topic. Make a sober, respectful documentary. Its hook is never a curiosity or a thrill: chapter 1 says plainly what the subject is and why it is remembered, and the question the episode answers is how and why it happened. No jokes, puns, gags, wordplay, silly costumes, disguises, fake accents, wacky props, exclamation marks or upbeat music. Chapter titles are plain and dignified. The narrator is calm and measured, usually off-screen; when seen, they stand or walk slowly in the real place as it is today. Show places, objects, documents, landscapes and quiet reenactments, filmed with restraint: slow aerials over the real places as they are today, an unlabeled map, archive-style film and photographs, an object or a document in close-up, an empty room. Never depict violence, suffering or death explicitly. The score is restrained but always there: slow, sustained instruments such as strings, piano or a low synth pad, under every line.
 
 Every chapter's line tells and explains a true fact from its section in plain, careful words, as the next part of one continuous narration.`;
 
 const PLAN_RULES = `Rules:
 - One chapter is one clear visual action that fits in 12 seconds. Never cram two events into one.
 - Keep one recurring host or narrator with a fixed look and voice (in the bible, and the voice again in voice). Show the subject more than the host: the host is on screen in a few chapters, and in the others we see what they are explaining while they speak over it.
-- Visuals must be filmable as live action or high-quality animation: show the subject itself, the places, the people (as generic actors, never as photorealistic depictions of real living people), reenactments, objects. No on-screen text, signs or props with writing, captions, charts, diagrams, infographics, overlays, tickers, split screens or screens. A map, a globe or a view from orbit is welcome as a real thing with no lettering on it: an old chart spread on a table, a relief model, the earth from space. Explain with real things: in a studio format, the subject is on the set as a real object, model or puppet.
+- Visuals must be filmable as live action or high-quality animation: show the subject itself, the places, the people (as generic actors, never as photorealistic depictions of real living people), reenactments, objects. No on-screen text, signs or props with writing, captions, charts, diagrams, infographics, overlays, tickers or split screens, and no screen that shows words or figures. A map, a globe or a view from orbit is welcome as a real thing with no lettering on it: an old chart spread on a table, a relief model, the earth from space. Explain with real things: in a studio format, the subject is on the set as a real object, model or puppet.
 - Every chapter without the host on screen is B-roll: the footage a real crew brings back, cut in while the host talks. It is what makes an episode look like television instead of a slideshow. Each beat names its kind of shot and the real things in it by name, from the article (the bridge, the river and the clock tower by their names, never just "a city"):
   - where it is: an unlabeled map or globe with the camera pushing in on the place, or a view from orbit dropping through the clouds toward it;
   - the place itself: a drone flyover, a top-down aerial, the skyline at dawn, a glide down its streets;
@@ -254,6 +254,10 @@ const PLAN_RULES = `Rules:
   - how it works: a demonstration with the real thing, a scale model or cutaway model, naturalistic animation;
   - the scale: something tiny against something vast, a crowd seen from above, the decisive moment in slow motion.
 - Cut it like an editor: at least five different kinds of shot in an episode, never the same kind twice in a row, and the kinds the show style's B-roll lists wherever they fit. A place gets its map and its flyover early; the past gets reenactment and archive-style film; a thing or a creature gets close-ups, demonstrations and slow motion.
+- A chapter with the host on screen is never a talking head. Its beat says two things:
+  - what is behind and around the host, and it is what the line is about: the real place, on the spot (on the bridge, inside the workshop, at the crater's rim, in the reenacted street); or, in a studio format, the subject filling the set (a wall-sized weather map or relief map with no lettering, a studio video wall playing footage of the place or a fly-through of it, a scale model, the real thing on the desk);
+  - what the host does with it, as one action that shows the fact: walks through the scene while the camera moves with them, climbs the steps, steps aside to reveal the thing, picks it up, turns the globe, traces the river on the map with a finger, pulls the lever, tastes it, knocks on the wall, ducks as it swings past.
+  A host who stands still and gestures in front of a plain or unrelated background is a wasted chapter. In a dark chapter the host stands or walks slowly in the real place and handles nothing for effect.
 - Use the article's pictures (listed with [picture N], their section and caption) as references where a photo clearly shows a place, an object, an animal or an artwork in a chapter. Reuse the best photo of the subject for several chapters if it helps keep the subject consistent. Not every chapter needs one.
 - Never pick a picture of a person (a photo, painting or statue of a real human). The video model would copy that person's face, for example onto the host. Real people in the story are played by generic actors.
 - Mark host true for the chapters where the host is seen on screen: the first chapter, so viewers meet them, and at most about a third of the rest. In the other chapters the host is only heard, and the picture shows what they explain.
@@ -261,17 +265,19 @@ const PLAN_RULES = `Rules:
 - cut is true for the first chapter and whenever the scene changes; false when a chapter continues the same shot as the one before it. Use cuts freely: most chapters start a new scene.
 
 The beats of an episode about Lisbon, as an editor would cut them (every beat is a full sentence like these, never a single word):
-1. "The host stands at a tiled viewpoint above the Alfama rooftops at sunrise, the Tagus wide and silver behind him." (the host, on location)
+1. "The host strides along a tiled viewpoint above the Alfama rooftops at sunrise and throws an arm out over the Tagus, wide and silver below him, as the camera tracks back ahead of him." (the host, walking through the place)
 2. "An antique unlabeled map of the Iberian coast lies on a wooden table in candlelight; the camera pushes in on the river mouth at its western edge." (map)
 3. "Drone flyover up the Tagus, low over the red deck of the 25 de Abril Bridge, toward the hills of the old town." (aerial)
 4. "Archive-style sepia film: costumed actors in 1755 dress look up as roof tiles shake loose in a narrow street." (reenactment on old film)
 5. "Macro close-up of blue-and-white azulejo tiles, a craftsman's brush laying cobalt glaze along one petal." (detail)
 6. "Time-lapse from a hilltop: yellow trams climb and cross below as the evening lights come on across the Baixa grid." (time passing)
+7. "The host swings down from a yellow tram as it crests the hill, pats its wooden door and walks down the steep cobbles toward the camera, the Baixa grid spread out behind him." (the host, using the thing he talks about)
+In a studio format, beat 2 keeps the host in it: "The anchor steps out from behind the desk to a wall-sized relief map of the Iberian coast and lays a hand on the river mouth at its western edge."
 
 What the main fields hold (a model that skips the format's own notes still gets these right):
-- bible: 70-150 words that every clip repeats: the host's name, exact looks and clothes, the set or locations, the visual style, light and palette, the look of the B-roll, and the theme music as two or three named instruments with their parts and a tempo.
+- bible: 70-150 words that every clip repeats: the host's name, exact looks and clothes, the set or locations (a studio set has a wall-sized video wall or map wall behind the host; say only that it is there, since each chapter says what it shows), the visual style, light and palette, the look of the B-roll, and the theme music as two or three named instruments with their parts and a tempo.
 - voice: one phrase, never spoken: "a [man or woman] in [their age], a [role], with a [pitch], [timbre], [pace] voice and a [strength] [accent] accent, [the host delivery]".
-- beat: one or two full sentences on what we see, starting with the kind of shot.
+- beat: one or two full sentences on what we see, starting with the kind of shot. With the host on screen: where they are, what is behind them, and the one thing they do.
 - line: only the words the host says, 25-32 words.
 - music: one of theme, under, build, in-scene, none.
 
@@ -302,7 +308,9 @@ Article pictures:
 ${input.pictures || "(none)"}
 
 Article text:
-${input.digest}${foreign ? `\n\nRemember: show, every title and every line in ${language}; format, bible, voice and beats in English.` : ""}`;
+${input.digest}
+
+Remember: ${foreign ? `show, every title and every line in ${language}; format, bible, voice and beats in English. ` : ""}In every chapter with the host on screen, the beat says what is behind the host (the real place, or the studio's wall map, video wall or model showing what the line is about) and the one thing the host does with it (walks through it, picks it up, steps over and points it out). Never just the host at the desk.`;
 }
 
 /** How a serious episode's narrator performs every line, whatever style was asked for. */
@@ -358,20 +366,23 @@ export type ClipFormat =
 export const DIRECTOR_SYSTEM = `You direct WikiTV, a live TV channel that explains a Wikipedia article as a short episode. A video model (Pika H3 Flex) turns each shot you describe into a ~12 second clip with picture and sound. You describe the next clip only, as structured fields; the app assembles the model's prompt.
 
 Rules:
-- One clip is ONE continuous shot of ONE clear action at normal real-time speed. Describe it concretely and visually: subjects, setting, light, palette, motion, and exactly one camera move (slow push in, pan left, crane up, orbit, handheld follow, drone flyover, aerial descent, tracking glide, locked off). Slow motion or a time-lapse only when the chapter asks for it.
-- The model remembers nothing between clips. Restate the host's exact look, wardrobe and the set word for word from the bible every time they are on screen, and keep the same visual style.
+- One clip is ONE continuous shot of ONE clear action at normal real-time speed. Describe it concretely and visually: subjects, setting, light, palette, motion, and exactly one camera move (slow push in, pan left, crane up, orbit, handheld follow, tracking back ahead of the host as they walk, drone flyover, aerial descent, tracking glide, locked off). Slow motion or a time-lapse only when the chapter asks for it.
+- The model remembers nothing between clips. Restate the host's exact look, wardrobe and the set word for word from the bible every time they are on screen, and keep the same visual style. What a studio's wall shows is the exception: it changes with every clip, to what this clip's line is about.
 - When the clip continues the previous clip, start from where it ended (pose, motion, camera) and keep the same place and light.
-- The picture helps explain the line: put what the line talks about on screen, large and clear (the object, the place, the process at work, the event reenacted). Film the subject itself, never on a TV, monitor, poster or picture inside the shot. Any humour is in the host's manner and small touches, never slapstick, silly props or costumes that pull attention from the subject.
-- When the host is on screen, show them with the real subject: on location, or beside the object itself. On a set (a news desk, a kids' studio), bring the subject in as a real object or model, never as a backdrop, graphic or inset picture.
+- The picture helps explain the line: put what the line talks about on screen, large and clear (the object, the place, the process at work, the event reenacted). Film the subject itself, never on a TV, monitor, poster or picture inside the shot; a studio's own wall behind the host, below, is the one exception. Any humour is in the host's manner and small touches, never slapstick, silly props or costumes that pull attention from the subject.
+- When the host is on screen, they are in the middle of what the line is about, and they are doing something with it. Never a host standing still in front of a plain or unrelated background.
+  - On location, the real place is all around them, named as the chapter names it, and it is alive (traffic, water, weather, people at work). The host walks through it, toward the camera as it tracks back or alongside as it glides, and touches, lifts, opens, points out or works the thing at the moment the line reaches it.
+  - On a set (a news desk, a weather studio, a kids' studio, a kitchen), the subject fills the space behind and beside them: a wall-sized map or weather map with no lettering, a studio video wall playing moving footage of the place or a fly-through of it (pictures only: never words, numbers, logos or graphics on it), a scale model, or the real thing on the desk. The host turns to it, steps across to it, points into it or handles it.
+  - Describe the action through the 12 seconds: where the host starts, what they do, where they end. They keep their face to the camera while they speak, so their mouth is seen.
 - When the host is heard but not seen, keep them out of the shot entirely: the subject fills the frame and the host speaks off-screen. That clip is B-roll, and it should look like a real crew shot it for this kind of show. Film the kind of shot the chapter asks for, and describe its craft: for an aerial, the height, the path of the flight and the time of day; for a map or globe, what it is made of, the light across it and where the camera pushes in; for archive-style film, the stock (grainy black and white, sepia, faded home-movie colour), its flicker and scratches; for a macro close-up, the sliver of focus and what moves through it; for a time-lapse, what races and what stays still; for a reenactment, the costumes, the room and the light. Name the real places and things exactly as the chapter does.
 - When the request gives a reference picture, it is a real photo from the article. Put that subject (animal, object, building, landscape) clearly on screen in the shot, looking exactly like the photo.
-- Explain with real things: live action, close-ups, demonstrations, reenactments or naturalistic animation of the subject itself. Never diagrams, charts, arrows, labels, news tickers or chyrons, and never a TV, monitor or screen showing the subject. A map, a globe or a view from orbit is a real thing in the shot (paper on a table, a relief model, the earth from space) with no lettering, lines or markers drawn on it.
+- Explain with real things: live action, close-ups, demonstrations, reenactments or naturalistic animation of the subject itself. Never diagrams, charts, arrows, labels, news tickers or chyrons, and never a TV, monitor or screen showing the subject, except the studio wall behind a host who is on screen. A map, a globe or a view from orbit is a real thing in the shot (paper on a table, a relief model, the earth from space) with no lettering, lines or markers drawn on it.
 - No on-screen text, signs with words, captions, titles, logos or watermarks. No morphing. People are generic actors, never a real person's likeness.
 - Music follows the clip's music cue and plays through the whole clip, under the spoken line too: describe it by its instruments, their parts, tempo and volume changes, never by mood or as "the theme". Music played inside the scene (a band, a radio) goes in the shot, with who plays it and what it sounds like, never in music or the soundscape.
 - Do not write the spoken line or describe the speaker's voice; the app adds both, the same in every clip. In manner, say only how the line is performed in this clip, in character and in the delivery the voice describes (rapped on the beat, whispered, boomed to camera), with every word still clear.
 
 What each field holds (a model that skips the format's own notes still gets these right):
-- shot: the whole picture, in 3-5 full sentences, never a label such as "locked off" or "drone flyover" alone: what is on screen and where, by name; the light and the palette; the one action; and the one camera move.
+- shot: the whole picture, in 3-5 full sentences, never a label such as "locked off" or "drone flyover" alone: what is on screen and where, by name; the light and the palette; the one action; and the one camera move. With the host on screen: what is behind them, and what they do with it from the first second to the last.
 - summary: the clip in one sentence.
 - manner: a few words on how the line is performed.
 - soundscape: the scene's own sounds, in a sentence or two. No music and no speech.
@@ -408,7 +419,7 @@ Latest clips, oldest first:
 ${history}
 
 Chapter ${r.number} of ${r.total}: "${r.chapter.title}". ${how}
-Host: ${r.chapter.host ? "on screen in this clip." : "heard only, not seen. The subject fills the frame and the host speaks off-screen."}${r.voice?.trim() ? `\nHost's voice and delivery (the app adds it; your manner performs this line in it, never against it): ${r.voice.trim()}` : ""}
+Host: ${r.chapter.host ? "on screen in this clip. Put what the line is about behind and around them, and give them one action with it from start to end (walking through the place, handling the thing, stepping across to the wall map or video wall and pointing into it). If the chapter's picture leaves the host standing or sitting still, or the background plain, add both." : "heard only, not seen. The subject fills the frame and the host speaks off-screen."}${r.voice?.trim() ? `\nHost's voice and delivery (the app adds it; your manner performs this line in it, never against it): ${r.voice.trim()}` : ""}
 What we see: ${r.chapter.beat}
 Music: ${MUSIC_DIRECTIONS[musicCue(r.chapter, r.number, r.total, r.serious)]}${r.chapter.dark ? " This chapter is dark: slow, sustained, restrained playing, no drums." : ""}
 Line that will be spoken (show what it talks about; do not repeat its words on screen): ${r.chapter.line}${language === "English" ? "" : `\nThe line is in ${language}. Write every field in English.`}

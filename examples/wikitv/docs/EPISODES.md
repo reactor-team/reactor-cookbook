@@ -127,8 +127,30 @@ each kind by its craft: an aerial's height and flight path, a film stock, a
 macro's sliver of focus.
 
 Maps are filmed as real things with no lettering on them, because the video
-model garbles text. Charts, diagrams, overlays, tickers and screens are still
-out, and so are map *pictures* from the article as references.
+model garbles text. Charts, diagrams, overlays and tickers are still out, and
+so are map *pictures* from the article as references. The one screen allowed
+is a studio's wall behind the host, below.
+
+### The host on screen
+
+A chapter with the host on screen is never a talking head. Its beat says two
+things, and the director's rules ask for the same two:
+
+- **What is behind the host is what the line is about.** On location it is the
+  real place, on the spot. In a studio format it is the set's wall: a
+  wall-sized map or weather map with no lettering, or a video wall playing
+  footage of the place or a fly-through of it, pictures only. The bible says
+  the wall is there; each chapter says what it shows, so it changes from clip
+  to clip while the rest of the set stays the same.
+- **The host does something with it.** One action through the 12 seconds:
+  walking through the scene while the camera moves with them, picking the
+  thing up, stepping across to the map and pointing into it. They keep their
+  face to the camera while they speak.
+
+`planMessage()` and `directorMessage()` repeat this at the end of the request,
+because a rule in the middle of the system prompt was not enough for the
+Workers AI fallback: it kept parking the host at the desk. In a dark chapter
+the host stands or walks slowly and handles nothing for effect.
 
 ### Language
 
