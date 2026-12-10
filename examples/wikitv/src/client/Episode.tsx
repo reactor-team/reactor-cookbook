@@ -319,32 +319,31 @@ export function Episode(props: {
    */
   async function editScript(p: Plan): Promise<ScriptEdit | null> {
     const t0 = performance.now();
-    const request = fetch("/api/script", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: page.title,
-        serious: seriousRef.current,
-        vibe,
-        show: p.show,
-        format: p.format,
-        voice: p.voice,
-        story: p.story,
-        chapters: p.chapters.map((c, i) => ({ title: c.title, beat: c.beat, line: c.line, dark: c.dark, host: c.host, fact: p.facts?.[i] })),
-      }),
-    })
-      .then(async (res) => {
-        const data = (await res.json()) as Partial<ScriptEdit> & { error?: string };
-        if (!res.ok || !data.order || !data.lines) throw new Error(data.error ?? String(res.status));
-        say(`script edited (${((performance.now() - t0) / 1000).toFixed(1)}s): order ${data.order.map((i) => i + 1).join(" ")}`);
-        return { order: data.order, lines: data.lines };
-      })
-      .catch((e: unknown) => {
-        say(`script editor: ${e instanceof Error ? e.message : e}; keeping the plan's script`);
-        return null;
+    try {
+      const res = await fetch("/api/script", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: page.title,
+          serious: seriousRef.current,
+          vibe,
+          show: p.show,
+          format: p.format,
+          voice: p.voice,
+          story: p.story,
+          chapters: p.chapters.map((c, i) => ({ title: c.title, beat: c.beat, line: c.line, dark: c.dark, host: c.host, fact: p.facts?.[i] })),
+        }),
+        // Giving up also drops the request, so the Worker stops paying for an edit nobody will use.
+        signal: AbortSignal.timeout(SCRIPT_WAIT_MS),
       });
-    const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), SCRIPT_WAIT_MS));
-    return Promise.race([request, late]);
+      const data = (await res.json()) as Partial<ScriptEdit> & { error?: string };
+      if (!res.ok || !data.order || !data.lines) throw new Error(data.error ?? String(res.status));
+      say(`script edited (${((performance.now() - t0) / 1000).toFixed(1)}s): order ${data.order.map((i) => i + 1).join(" ")}`);
+      return { order: data.order, lines: data.lines };
+    } catch (e) {
+      say(`script editor: ${e instanceof Error ? e.message : e}; keeping the plan's script`);
+      return null;
+    }
   }
 
   /** Before chapter 2 is scripted, put the editor's running order and lines into the plan, once. */
