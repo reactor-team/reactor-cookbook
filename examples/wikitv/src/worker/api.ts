@@ -127,24 +127,33 @@ async function isSerious(env: Env, title: string, description: string, lead: str
   }
 }
 
+/**
+ * Text of at most `max` characters, cut if it is longer. The director's and the
+ * script editor's requests carry the planner's own words back (the bible, the
+ * story, the titles), and a small model overruns what it was asked for: a title
+ * of 300 characters, a story of 3000. Refusing the request for that would lose
+ * the whole edit, or every shot of the episode; the cut only bounds the prompt.
+ */
+const upTo = (max: number) => z.string().transform((s) => s.slice(0, max));
+
 const DirectorBody = z.object({
   serious: z.boolean().optional(),
-  title: z.string().max(300),
-  show: z.string().max(300),
-  format: z.string().max(300),
-  bible: z.string().max(4000),
+  title: upTo(300),
+  show: upTo(300),
+  format: upTo(300),
+  bible: upTo(4000),
   /** The plan's voice. Optional, so an open page from before it existed still works. */
-  voice: z.string().max(400).optional(),
+  voice: upTo(400).optional(),
   chapter: ChapterSchema,
   number: z.number().int().positive(),
   total: z.number().int().positive(),
-  picture: z.string().max(400).optional(),
-  recent: z.array(z.string().max(3000)).max(4),
+  picture: upTo(400).optional(),
+  recent: z.array(upTo(3000)).max(4),
   clip: z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("t2va") }),
     z.object({ kind: z.literal("ref2va"), pictures: z.number().int().min(0).max(9), tail: z.number().int().min(1).max(4).nullable(), host: z.boolean().optional() }),
   ]),
-  nextBeat: z.string().max(2000).optional(),
+  nextBeat: upTo(2000).optional(),
 });
 
 /** The director: describes one chapter as shot fields, which become a Pika H3 Flex prompt. */
@@ -172,15 +181,15 @@ export async function director(req: Request, env: Env): Promise<Response> {
 }
 
 const ScriptBody = z.object({
-  title: z.string().max(300),
+  title: upTo(300),
   serious: z.boolean(),
   vibe: z.string().max(40).optional().transform((v) => (isVibe(v) ? v : undefined)),
-  show: z.string().max(300),
-  format: z.string().max(300),
-  voice: z.string().max(400).optional(),
-  story: z.string().max(2000).optional(),
+  show: upTo(300),
+  format: upTo(300),
+  voice: upTo(400).optional(),
+  story: upTo(2000).optional(),
   chapters: z
-    .array(z.object({ title: z.string().max(200), beat: z.string().max(1500), line: z.string().max(600), dark: z.boolean(), host: z.boolean(), fact: z.string().max(600).optional() }))
+    .array(z.object({ title: upTo(200), beat: upTo(1500), line: upTo(600), dark: z.boolean(), host: z.boolean(), fact: upTo(600).optional() }))
     .min(3)
     .max(40),
 });
