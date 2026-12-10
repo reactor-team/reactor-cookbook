@@ -366,6 +366,40 @@ button:disabled {
   color: var(--faint);
 }
 
+.transport {
+  display: flex;
+  gap: 6px;
+}
+
+.transport button {
+  flex: 1;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.transport button.is-selected {
+  border-color: var(--dune);
+  color: var(--text);
+}
+
+.transport button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
 @media (max-width: 860px) {
   .layout {
     --unit: min(calc(100vw - 48px), calc(100vh - 52px - 300px));

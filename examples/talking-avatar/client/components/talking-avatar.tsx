@@ -4,16 +4,19 @@ import { type Participant, ParticipantKind, type RemoteTrack, Room, RoomEvent, T
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { PRESETS, type PresetId, VOICES } from "@/lib/presets";
+import { WebrtcCall } from "@/lib/webrtc-call";
 
 import { PORTRAITS } from "./portraits";
 import { RoomDiagram, type RoomView } from "./room-diagram";
 
 type Phase = "idle" | "starting" | "joining" | "live" | "ending";
+type Transport = "livekit" | "webrtc";
 
 interface Status {
   avatar: string;
   livekit: string | null;
   agent: string | null;
+  webrtc: boolean;
 }
 
 interface Caption {
@@ -36,6 +39,7 @@ const PHASE_TEXT: Record<Phase, string> = {
 
 export function TalkingAvatar() {
   const [phase, setPhase] = useState<Phase>("idle");
+  const [transport, setTransport] = useState<Transport>("livekit");
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [preset, setPreset] = useState<PresetId | null>("maya");
@@ -58,6 +62,7 @@ export function TalkingAvatar() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const roomRef = useRef<Room | null>(null);
+  const webrtcRef = useRef<WebrtcCall | null>(null);
   const callRef = useRef<string | null>(null);
   const startedAt = useRef<number | null>(null);
 
@@ -114,6 +119,32 @@ export function TalkingAvatar() {
     setRoom((v) => ({ ...v, connected: true, you: true, agent: !!agent, avatar: !!avatar }));
   }
 
+  async function startWebrtc(form: FormData) {
+    const call = new WebrtcCall({
+      video: (stream) => {
+        if (!videoRef.current) return;
+        videoRef.current.srcObject = stream;
+        setHasVideo(true);
+        startedAt.current = Date.now();
+        setPhase("live");
+      },
+      audio: (stream) => {
+        if (audioRef.current) audioRef.current.srcObject = stream;
+      },
+      speaking: ({ you, avatar }) => setRoom((v) => ({ ...v, youSpeaking: you, avatarSpeaking: avatar })),
+      caption: (c) => setCaptions((list) => [...list.filter((x) => x.id !== c.id), c].slice(-30)),
+      error: (message) => setError(message),
+      closed: () => {
+        if (webrtcRef.current === call) void hangUp();
+      },
+    });
+    webrtcRef.current = call;
+    setPhase("joining");
+    await call.start(form);
+    setRoom((v) => ({ ...v, connected: true, you: true, avatar: true }));
+    setMuted(false);
+  }
+
   async function start() {
     setError(null);
     setCaptions([]);
@@ -124,6 +155,15 @@ export function TalkingAvatar() {
     else if (preset) form.set("preset", preset);
     form.set("voice", voice);
     if (instructions.trim()) form.set("instructions", instructions.trim());
+    if (transport === "webrtc") {
+      try {
+        await startWebrtc(form);
+      } catch (e) {
+        setError((e as Error).message);
+        await hangUp();
+      }
+      return;
+    }
     try {
       const resp = await fetch("/api/calls", { method: "POST", body: form });
       const body = await resp.json();
@@ -176,10 +216,15 @@ export function TalkingAvatar() {
   async function hangUp() {
     const r = roomRef.current;
     const call = callRef.current;
+    const webrtc = webrtcRef.current;
     roomRef.current = null;
     callRef.current = null;
-    if (!r && !call) return;
+    webrtcRef.current = null;
+    if (!r && !call && !webrtc) return;
     setPhase("ending");
+    await webrtc?.stop();
+    if (videoRef.current) videoRef.current.srcObject = null;
+    if (audioRef.current) audioRef.current.srcObject = null;
     await r?.disconnect();
     if (call) await fetch(`/api/calls/${call}`, { method: "DELETE" }).catch(() => undefined);
     setRoom({ connected: false, you: false, agent: false, avatar: false, youSpeaking: false, avatarSpeaking: false });
@@ -189,13 +234,21 @@ export function TalkingAvatar() {
   }
 
   async function toggleMute() {
+    if (webrtcRef.current) {
+      webrtcRef.current.setMuted(!muted);
+      setMuted(!muted);
+      return;
+    }
     const r = roomRef.current;
     if (!r) return;
     await r.localParticipant.setMicrophoneEnabled(muted);
     setMuted(!muted);
   }
 
-  const ready = useMemo(() => !!status && !!status.livekit && !!status.agent && !status.avatar.startsWith("set "), [status]);
+  const ready = useMemo(() => {
+    if (!status || status.avatar.startsWith("set ")) return false;
+    return transport === "webrtc" ? status.webrtc : !!status.livekit && !!status.agent;
+  }, [status, transport]);
 
   const lastCaptions = captions.slice(-3);
 
@@ -221,7 +274,7 @@ export function TalkingAvatar() {
               {portraitSrc ? <img src={portraitSrc} alt="" /> : null}
               <span className="stage-state">
                 {inCall ? <span className="spinner" /> : null}
-                {PHASE_TEXT[phase]}
+                {phase === "joining" && transport === "webrtc" ? "Connecting to the avatar" : PHASE_TEXT[phase]}
               </span>
             </div>
           )}
@@ -244,6 +297,22 @@ export function TalkingAvatar() {
         </section>
 
         <aside className="panel">
+          <div className="field">
+            <span className="label">Transport</span>
+            <div className="transport">
+              {(["livekit", "webrtc"] as const).map((t) => (
+                <button
+                  key={t}
+                  className={transport === t ? "is-selected" : ""}
+                  onClick={() => setTransport(t)}
+                  disabled={inCall}
+                >
+                  {t === "livekit" ? "LiveKit room" : "WebRTC"}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="field">
             <span className="label">Face</span>
             <div className="faces">
@@ -312,15 +381,28 @@ export function TalkingAvatar() {
           </div>
           {error && <p className="error">{error}</p>}
 
-          <div className="room">
-            <div className="room-head">
-              <span className="label">The room</span>
-              <span className="room-state">
-                {room.connected ? `${[room.you, room.agent, room.avatar].filter(Boolean).length} of 3 joined` : "Not in a call"}
-              </span>
+          {transport === "livekit" ? (
+            <div className="room">
+              <div className="room-head">
+                <span className="label">The room</span>
+                <span className="room-state">
+                  {room.connected ? `${[room.you, room.agent, room.avatar].filter(Boolean).length} of 3 joined` : "Not in a call"}
+                </span>
+              </div>
+              <RoomDiagram view={room} />
             </div>
-            <RoomDiagram view={room} />
-          </div>
+          ) : (
+            <div className="room">
+              <div className="room-head">
+                <span className="label">Over WebRTC</span>
+                <span className="room-state">{room.connected ? "Connected" : "Not in a call"}</span>
+              </div>
+              <p className="note">
+                No LiveKit room. This page talks to OpenAI Realtime, and sends each reply to the avatar as a stream on
+                its WebRTC connection. The avatar&apos;s video and voice come back on the same connection.
+              </p>
+            </div>
+          )}
 
         </aside>
       </main>
