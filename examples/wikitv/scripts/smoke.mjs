@@ -54,8 +54,9 @@ await check("planner (/api/plan)", async () => {
   const data = await res.json();
   expect(res.ok && data.plan?.chapters?.length >= 3, data.error ?? `status ${res.status}`);
   plan = data.plan;
-  const fallback = data.model?.startsWith("@cf/") ? " (the Workers AI fallback: see README, Change the LLM)" : "";
-  return `"${plan.show}", ${plan.chapters.length} chapters, written by ${data.model}${fallback}`;
+  const fallback = data.model === "@cf/openai/gpt-oss-20b" ? " (the Workers AI fallback: see README, Change the LLM)" : "";
+  const kept = data.cached ? " (from the cache: the planner was not called)" : "";
+  return `"${plan.show}", ${plan.chapters.length} chapters, written by ${data.model}${fallback}${kept}`;
 });
 
 if (plan) {

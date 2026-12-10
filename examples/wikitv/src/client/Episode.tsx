@@ -160,7 +160,7 @@ export function Episode(props: {
       }).then(async (res) => {
         const data = (await res.json()) as Partial<PlanResponse> & { error?: string };
         if (!res.ok || !data.plan) throw new Error(data.error ?? "The showrunner failed.");
-        say(`plan (${((data.ms ?? 0) / 1000).toFixed(1)}s): ${data.plan.show}, ${data.plan.chapters.length} chapters${data.serious ? ", played straight" : ""}`);
+        say(`plan (${((data.ms ?? 0) / 1000).toFixed(1)}s${data.cached ? ", from the cache" : ""}): ${data.plan.show}, ${data.plan.chapters.length} chapters${data.serious ? ", played straight" : ""}`);
         seriousRef.current = Boolean(data.serious);
         setSerious(Boolean(data.serious));
         return data.plan;

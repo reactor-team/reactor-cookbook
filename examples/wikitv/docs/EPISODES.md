@@ -246,7 +246,7 @@ before it starts a new scene if another chapter now comes first, and the theme
 music follows whichever chapter closes.
 
 Chapter 1 is being filmed while the editor works, so it keeps its place and its
-line. Chapter 2 waits for the edit, which takes 2-4 s on Gemini 3.5 Flash-Lite,
+line. Chapter 2 waits for the edit, which takes 4-5 s on DeepSeek V4.1 Flash,
 well inside the time chapter 1 takes to film and play; after `SCRIPT_WAIT_MS`
 (12 s), or on any error, the episode keeps the planner's script.
 
@@ -392,40 +392,64 @@ recording is held, only once the picture has stopped.
 
 Measured on the deployed app:
 
-| Step | Gemini via Cloudflare AI Gateway | Workers AI fallback (gpt-oss-20b) |
+| Step | Default model | Workers AI fallback (gpt-oss-20b) |
 | --- | --- | --- |
-| Seriousness check and plan (Gemini 3.5 Flash-Lite) | 7-16 s, up to 25 s for a long article (measured locally) | 17-39 s |
-| Script editor (Gemini 3.5 Flash-Lite) | 2-4 s, while chapter 1 films | 14-38 s (then the plan's script is kept) |
+| Seriousness check and plan (DeepSeek V4.1 Flash on Workers AI) | 23-32 s (measured locally; the check is 1-2 s of it) | 17-39 s |
+| Script editor (DeepSeek V4.1 Flash on Workers AI) | 4-5 s, while chapter 1 films (measured locally) | 14-38 s (then the plan's script is kept) |
 | Director, each chapter (Gemini 2.5 Flash Lite) | about 1.5 s | about 3 s, sometimes much longer |
 | Filming a 10 s clip | 7-8 s | 7-8 s |
-| First picture after Watch | 11-14 s when the planner was 2.5 Flash Lite; not yet re-measured | 30-60 s |
+| First picture after Watch | not yet measured with this planner | 30-60 s |
 
 A 10-second clip takes 7 to 8 seconds to film, so keeping two clips ahead is
 enough for smooth playback. Clips are now 12 seconds, which hasn't been timed
 yet; filming should still take less than a clip plays. With longer clips or a slower model, raise
 `EPISODE.clipsAhead`.
 
+## The cache
+
+A plan is kept for a day in the `EPISODES` store (Workers KV), under the
+article, its language and the show style. The next viewer of the same three gets
+that plan back in a few hundredths of a second, with no call to the planner, the
+check for serious topics or the picture checks; `cached: true` in the answer
+says so, and the control room log shows "from the cache". The script editor's
+answer is kept the same way, under the text of its own request, so a plan from
+the cache finds its edit there too. The director is not cached: its request
+carries what the clip before it looked like.
+
+The plan's key also carries a fingerprint of the planner's instructions, its
+schema and `PLAN_MODEL`. Change any of them and every article is planned again;
+nothing has to be cleared by hand. Everyone who watches a cached article in one
+style hears the same script for that day, though each clip is still filmed
+anew. An edit to the Wikipedia article shows up when the entry expires.
+
+`cached()` in `src/worker/api.ts` does all of it. Without the binding, or if
+the store fails, the routes work as they did. While `npm run dev` runs, send
+`"fresh": true` in the body of `/api/plan` to plan again; local dev keeps its
+own store on disk, under `.wrangler/`.
+
 ## The language model
 
 `src/worker/llm.ts` chooses the model from `PLAN_MODEL`, `SCRIPT_MODEL` and
 `DIRECTOR_MODEL` in `wrangler.jsonc`:
 
-- an id that starts with `@cf/` runs on Workers AI;
+- an id that starts with `@cf/` runs on Workers AI, with no key and no credits;
 - a `google/…` id runs on Gemini through Cloudflare AI Gateway, paid with the
   account's AI Gateway credits or a Google key stored in the gateway.
 
-Every call goes through `llmCall()`. If the gateway fails, it tries again on
+Every call goes through `llmCall()`. If the provider fails, it tries again on
 Workers AI, and once more if the answer can't be read. While `npm run dev` runs,
 send `"model"` in the body of `/api/plan`, `/api/script` or `/api/director` to
 try a model on one request.
 
-The planner runs on Gemini 3.5 Flash-Lite and the director on Gemini 2.5 Flash
-Lite. In tests on the same prompt, 2.5 Flash Lite planned faster but wrote vaguer
-lines with more filler; 3.5 Flash-Lite put more facts in each line. The director
-only fills in shot fields, so it keeps the faster model. The script editor runs
-on 3.5 Flash-Lite too: Gemini 3.5 Flash thinks for thousands of tokens first,
-runs out of output before the script is finished, and is too slow for the time
-chapter 1 gives it.
+The planner and the script editor run on DeepSeek V4.1 Flash, and the director
+on Gemini 2.5 Flash Lite. DeepSeek plays a show style's frame fully (a
+telenovela comes back as a love story) and keeps the article's facts in the
+lines. It is a reasoning model: left to think, it uses the whole output limit
+and returns nothing, so `llm.ts` sends `reasoning_effort: "none"` with every
+DeepSeek call. The planner used to run on Gemini 3.5 Flash-Lite, which plans
+in 7-16 s; set `PLAN_MODEL` and `SCRIPT_MODEL` to `google/gemini-3.5-flash-lite`
+to go back. The director only fills in shot fields, so it keeps the fastest
+model; DeepSeek takes 4-5 s a chapter there.
 
 ## Ideas for copies
 

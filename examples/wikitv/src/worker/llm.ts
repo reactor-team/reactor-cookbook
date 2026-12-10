@@ -6,7 +6,7 @@ import { openai } from "workers-ai-provider/openai";
 // The planner and the director are quick language-model calls. The model id
 // decides where each call goes:
 //
-// - "@cf/…" runs on Workers AI.
+// - "@cf/…" runs on Workers AI: no key and no credits.
 // - "google/gemini-2.5-flash-lite" and other "<provider>/<model>" ids go through
 //   Cloudflare AI Gateway, over the same AI binding: no API key in the app. The
 //   gateway pays with the account's AI Gateway credits, or with a provider key
@@ -43,9 +43,12 @@ function rawResponses(ai: Ai): Ai {
 
 export function llm(env: Env, model: string): LanguageModel {
   const vars = env as Vars;
-  // Some Workers AI models (gpt-oss) reason before they answer. Keep that short,
-  // so answers come quickly and the reasoning doesn't use up the output limit.
-  if (model.startsWith("@cf/")) return createWorkersAI({ binding: env.AI })(model as `@cf/${string}`, { reasoning_effort: "low" });
+  // Some models reason before they answer. gpt-oss is told to keep that short, so
+  // answers come quickly. DeepSeek is told not to: given any room, it reasons until
+  // the output limit is used up and returns nothing.
+  // ("none" is not in the provider's types yet; Workers AI accepts it, and null does not turn reasoning off.)
+  const thinking = { reasoning_effort: (model.includes("deepseek") ? "none" : "low") as "low" };
+  if (model.startsWith("@cf/")) return createWorkersAI({ binding: env.AI })(model as `@cf/${string}`, thinking);
   return createWorkersAI({
     binding: rawResponses(env.AI),
     // Cloudflare returns Gemini's answers in OpenAI's format, so both plugins are needed.

@@ -642,7 +642,9 @@ export function scriptMessage(r: { title: string; serious: boolean; vibe?: Vibe;
 Show: "${r.show}" (${r.format})${r.serious ? "\nThis is a SERIOUS topic: a sober, respectful documentary, every line plain and calm, no jokes." : r.vibe && r.vibe !== "auto" ? `\nShow style: ${VIBES[r.vibe].hint}\nThe frame, which every passage speaks in: ${VIBES[r.vibe].frame}` : ""}
 Host: ${r.voice?.trim() || "the show's narrator"}
 ${r.story ? `Story: ${r.story}\n` : ""}
-${chapters}`;
+${chapters}
+
+Answer with two fields. "order": every chapter number once, in the order they air, chapter 1 first and the close last. "voiceover": the whole script in that order as one piece, with each chapter's passage after its marker, like "[1] ... [3] ... [2] ...". The voiceover is never empty: it has a passage for every chapter.`;
 }
 
 /** The editor's script after checking: the airing order (plan indexes) and the line for each, in that order. */
@@ -695,6 +697,8 @@ export type PlanResponse = {
   /** The model that wrote the plan (the configured one, or the Workers AI fallback). */
   model: string;
   ms: number;
+  /** The plan was made earlier for this article, language and show style, and kept. */
+  cached?: boolean;
 };
 
 /** What the Worker tells the injected client about the page it is on. */

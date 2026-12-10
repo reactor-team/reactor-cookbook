@@ -20,6 +20,7 @@ import {
   scriptMessage,
   SENSITIVITY_SYSTEM,
   type PlanResponse,
+  type Vibe,
 } from "../shared/show";
 import { ChapterSchema, FaceSchema, PictureCheckSchema, PlanSchema, ScriptSchema, SensitivitySchema, ShotSchema } from "../shared/schemas";
 
@@ -45,20 +46,57 @@ export async function token(req: Request, env: Env): Promise<Response> {
   return json({ jwt });
 }
 
+/** How long a planned episode is reused: one day. */
+const CACHE_SECONDS = 86400;
+
+/** A short fingerprint of some text, for a cache key. */
+async function fingerprint(...parts: string[]): Promise<string> {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(parts.join("\u0000")));
+  return [...new Uint8Array(hash)].slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Answer from the EPISODES store when `key` is in it. Otherwise run `make`, and keep a good
+ * answer for a day. Without a key or the store, or if the store fails, `make` runs as before.
+ */
+async function cached(env: Env, key: string | null, make: () => Promise<Response>): Promise<Response> {
+  const store = key && key.length <= 480 ? env.EPISODES : undefined;
+  if (!store || !key) return make();
+  const started = Date.now();
+  const hit = await store.get(key).catch(() => null);
+  if (hit) return json({ ...(JSON.parse(hit) as object), cached: true, ms: Date.now() - started });
+  const res = await make();
+  if (res.ok) await store.put(key, await res.clone().text(), { expirationTtl: CACHE_SECONDS }).catch((e) => console.warn("cache: not stored", e));
+  return res;
+}
+
 /** At most `max` chapters. Over that, drop the ones just before the sign-off, keeping the cold open and the sign-off. */
 function fitLength<T>(chapters: T[], max: number): T[] {
   return chapters.length <= max ? chapters : [...chapters.slice(0, max - 1), chapters[chapters.length - 1]];
 }
 
-/** The planner: one quick language-model call that turns the article into an episode plan. */
+/**
+ * The planner. An article that was planned in the last day, in the same language and show
+ * style, gets that plan again: it costs no language-model call and comes back at once.
+ */
 export async function plan(req: Request, env: Env): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; model?: unknown } | null;
-  // Local dev only: try another model per request ({"model": "@cf/…"}).
+  const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; model?: unknown; fresh?: unknown } | null;
+  // Local dev only: try another model per request ({"model": "@cf/…"}), or plan again ({"fresh": true}).
+  const trying = import.meta.env.DEV && (typeof body?.model === "string" || body?.fresh === true);
   if (import.meta.env.DEV && typeof body?.model === "string") env = { ...env, PLAN_MODEL: body.model as Env["PLAN_MODEL"] };
   if (typeof body?.slug !== "string" || !body.slug.trim()) return json({ error: "Missing article." }, 400);
+  const slug = body.slug.trim().replace(/ /g, "_");
   const vibe = isVibe(body.vibe) ? body.vibe : "auto";
   const lang = cleanLang(typeof body.lang === "string" ? body.lang : null);
-  const article = await fetchArticle(body.slug, lang);
+  // The key changes with the planner's instructions and its model, so a plan written by older ones is never reused.
+  const blank = { title: "", description: "", digest: "", pictures: "", vibe, length: { min: 0, max: 0 }, lang };
+  const version = await fingerprint(env.PLAN_MODEL, planSystem(false), planSystem(true), planMessage({ ...blank, serious: false }), planMessage({ ...blank, serious: true }), JSON.stringify(z.toJSONSchema(PlanSchema)));
+  return cached(env, trying ? null : `plan/${version}/${lang}/${vibe}/${slug}`, () => planFresh(env, slug, vibe, lang));
+}
+
+/** One quick language-model call that turns the article into an episode plan. */
+async function planFresh(env: Env, slug: string, vibe: Vibe, lang: string): Promise<Response> {
+  const article = await fetchArticle(slug, lang);
   if (!article) return json({ error: "That article wandered off." }, 404);
 
   const length = episodeLength(article);
@@ -210,18 +248,25 @@ export async function script(req: Request, env: Env): Promise<Response> {
   if (import.meta.env.DEV && typeof raw?.model === "string") env = { ...env, SCRIPT_MODEL: raw.model as Env["SCRIPT_MODEL"] };
   const parsed = ScriptBody.safeParse(raw);
   if (!parsed.success) return json({ error: "Bad script request." }, 400);
+  const model = env.SCRIPT_MODEL || env.PLAN_MODEL;
+  // The same plan gets the same edit: a plan from the cache finds its script there too.
+  const key = import.meta.env.DEV && typeof raw?.model === "string" ? null : `script/${await fingerprint(model, SCRIPT_SYSTEM, scriptMessage(parsed.data), JSON.stringify(z.toJSONSchema(ScriptSchema)))}`;
+  return cached(env, key, () => scriptFresh(env, model, parsed.data));
+}
+
+async function scriptFresh(env: Env, model: string, request: z.infer<typeof ScriptBody>): Promise<Response> {
   const started = Date.now();
   try {
     const trace: { model?: string } = {};
-    const { output } = await llmCall(env, env.SCRIPT_MODEL || env.PLAN_MODEL, (model) => generateText({
-      model,
+    const { output } = await llmCall(env, model, (m) => generateText({
+      model: m,
       system: SCRIPT_SYSTEM,
-      prompt: scriptMessage(parsed.data),
+      prompt: scriptMessage(request),
       output: Output.object({ schema: ScriptSchema }),
       // About 100 tokens a chapter, plus room for the fallback model, which reasons before it answers.
-      maxOutputTokens: 2000 + parsed.data.chapters.length * 150,
+      maxOutputTokens: 2000 + request.chapters.length * 150,
     }), trace);
-    const edit = checkScript(output, parsed.data.chapters.map((c) => c.line));
+    const edit = checkScript(output, request.chapters.map((c) => c.line));
     if (!edit) return json({ error: "The script came back out of order." }, 502);
     return json({ ...edit, model: trace.model, ms: Date.now() - started });
   } catch (error) {
