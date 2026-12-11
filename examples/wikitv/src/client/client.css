@@ -1282,12 +1282,20 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 @media (min-width: 641px) and (max-width: 1000px) and (min-height: 521px) {
   .wtv-theater { grid-template-rows: calc(min(56.25vw, 62dvh) + 76px) minmax(0, 1fr); }
   .wtv-tv-controls { position: static; padding: 0 var(--wtv-inset); }
+  .wtv-tv.wtv-mode-theater .wtv-transport-right .wtv-key-full { border-radius: 3px 12px 12px 3px; } /* the group's last key here */
   .wtv-tv-controls::before { display: none; }
   .wtv-now, .wtv-now.wtv-now-low { bottom: 14px; }
 }
 /* With the control room put away, the picture keeps its shape and sits in the middle of the screen. */
 @media (max-width: 1000px) and (min-height: 521px) {
   .wtv-guide-off.wtv-theater { grid-template-rows: calc(min(56.25vw, 62dvh) + 76px) 0; align-content: center; }
+}
+/* Tablets and phones: of the top row only the search stays, small, in the picture's top left corner
+   (the top right is where "Tap for sound" goes). Not on a phone held sideways, where the bar lies over the picture. */
+@media (max-width: 1000px) and (min-height: 521px) {
+  .wtv-tv:not(.wtv-mode-pip) .wtv-top { display: flex; top: 8px; left: 8px; right: auto; height: auto; }
+  .wtv-top > :not(.wtv-search) { display: none; }
+  .wtv-top .wtv-search { width: 156px; height: 38px; padding-left: 12px; gap: 8px; }
 }
 /* A phone held upright films in portrait (9:16, see Episode.tsx): the picture fills the screen above the keys,
    or the top half with the control room open. The small read-along window is upright too. */
@@ -1298,6 +1306,12 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 @media (max-width: 1000px) and (min-height: 521px) {
   .wtv-tall.wtv-theater { grid-template-rows: 54dvh minmax(0, 1fr); }
   .wtv-tall.wtv-guide-off.wtv-theater { grid-template-rows: 1fr 0; }
+}
+/* Upright there is room for the chapter prints: three or so at a time in a row above the keys that scrolls sideways, put away with the control room open. */
+@media (max-width: 640px) and (min-height: 521px) {
+  .wtv-tv.wtv-tall.wtv-mode-theater { --wtv-print-w: 104px; }
+  .wtv-tv.wtv-tall.wtv-mode-theater .wtv-prints { display: flex; gap: 10px; margin: 0 -6px; padding: 6px 10px 0; scroll-padding: 0 10px; -webkit-overflow-scrolling: touch; }
+  .wtv-theater.wtv-tall:not(.wtv-guide-off) + .wtv-tv .wtv-prints { display: none; }
 }
 /* Turned sideways after it began: the whole upright picture, with the screen's sides left dark. */
 @media (orientation: landscape) {
@@ -1316,6 +1330,7 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
   .wtv-key-main { width: 44px; height: 44px; box-shadow: 0 0 0 3px #0b0a0a, 0 0 0 4px #3a3736; }
   .wtv-transport-right .wtv-key { width: 38px; height: 34px; }
   .wtv-tv .wtv-key-full, .wtv-tv .wtv-key-save { display: none; }
+  .wtv-transport-right .wtv-key-guide { border-radius: 3px 12px 12px 3px; }
   .wtv-now, .wtv-now.wtv-now-low { bottom: 8px; }
   /* Over a phone's picture, the narration alone: the chapter on air is lit in the list just below. */
   .wtv-now-kicker { display: none; }

@@ -30,7 +30,8 @@ and the later chapters are filmed while the earlier ones play.
   was filmed from in the control room. The control room starts closed; its
   "i" key swaps the chapters for the script, the log and the credits.
 - **Upright on a phone.** A phone held upright asks the model for a 9:16
-  picture (`setCanvas`), so the episode fills the screen. Everything else gets
+  picture (`setCanvas`), so the episode fills the screen, with the chapter
+  prints three or so at a time in a row above the keys. Everything else gets
   16:9.
 - **Read along.** The TV moves to a corner and the page follows the section on
   air.
