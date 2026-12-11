@@ -88,7 +88,9 @@ review enforces them. Writing or reviewing a model, check that:
   Downloads live in `prepare_weights.py` and in `build.run` steps.
 - `runtime.weights_path` is `./weights` or a pinned `hf://<org>/<repo>@<commit>`
   of a public, ungated repository, and the README shows prepare (where needed), `reactor run`, then
-  `reactor deploy production --weights …` with the same value.
+  `reactor deploy production --weights …` with the same value. `reactor run` starts one container and
+  no model server, so a model with `<model>_server.py` says so in its README and shows how to run it
+  locally: a script that starts the model server and its session runtimes, or a one-session folder.
 - Every source is pinned by full commit, and `reactor.yaml`, the config, and
   the README agree on each one.
 - `build.runtime_env` sets `HF_HUB_OFFLINE: "1"`, and caches go to `~/.cache`

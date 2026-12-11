@@ -55,7 +55,11 @@ skill; `models/lingbot-world-v1-fast/` is the example in this repo.
   and `@file_uploaded`. Nothing else is part of the command surface.
 - `load()` constructs the model half and loads it once; `@session_started`
   resets per-session state; `@session_ended` calls the model half's
-  `reset()`. The runtime never resets a model itself.
+  `reset()`. The runtime never resets a model itself. A model served by a
+  model server (`<model>_server.py`) holds a `ModelClient` in place of the
+  model half: `@session_started` calls its `reset()`, which gives the session
+  a fresh state on the model server, and `@session_ended` may call it too, to
+  release the session's state as soon as the session ends.
 - The step time is `outcome.elapsed`, measured by the runtime around
   `generate()`; do not time it again. Playout follows it unless the class
   pins `fps`.
@@ -78,6 +82,7 @@ modules use the model name as a prefix and split along fixed seams:
 | `<model>_assets.py` | Config parsing plus checkpoint path resolution and validation; no download |
 | `prepare_weights.py` | Builds the weights folder before a deploy; with `build.run` scripts named `prepare_*.py`, the only files that download (see [Weights and startup](#weights-and-startup)) |
 | `<model>_backend.py` | The in-process upstream model wrapper (GPU code) the model half calls |
+| `<model>_server.py` | For a model that serves several sessions per instance: the runtime's `ModelServer` subclass that loads the model half once and steps it for every session, with any state it keeps for each session |
 | `<model>_camera.py`, `<model>_images.py` | Optional camera-planning and image helpers, used by the application half |
 
 Models whose upstream cannot share the runtime's Python environment
