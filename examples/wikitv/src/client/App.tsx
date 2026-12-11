@@ -239,15 +239,25 @@ export function App({ page }: { page: PageData }) {
     // on at once, without the page shrinking into it. A page that can't be watched is shown after all.
     const direct = document.body.classList.contains("wtv-direct");
     if (!page.autoWatch || !page.watchable) return document.body.classList.remove("wtv-direct");
-    // A reload of the TV is already on the TV's own entry, and starts the episode again.
-    // A watch link lands on the article's entry: Back from the TV should show the article, not start again.
-    if (history.state !== WATCHING) {
+    // The TV's own entry (its address has ?watch=1), opened again: a reload, Back from another page, or
+    // a tab the browser restores (Safari on a phone reloads a tab it put away while another app was
+    // open). The TV only comes on from a press, so this shows the article; its episode is still planned
+    // as the page lands, for when Watch is pressed.
+    const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (history.state === WATCHING || nav?.type === "reload" || nav?.type === "back_forward") {
+      document.body.classList.remove("wtv-direct");
       const url = new URL(location.href);
       url.searchParams.delete("watch");
-      url.searchParams.delete("part");
       history.replaceState(null, "", url);
+      return;
     }
-    const t = setTimeout(() => start("link"), direct ? 0 : history.state === WATCHING ? 150 : 700);
+    // A watch link that was followed (the end card, a shared link): it lands on the article's entry, and
+    // Back from the TV should show the article, not start again.
+    const url = new URL(location.href);
+    url.searchParams.delete("watch");
+    url.searchParams.delete("part");
+    history.replaceState(null, "", url);
+    const t = setTimeout(() => start("link"), direct ? 0 : 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -255,7 +265,7 @@ export function App({ page }: { page: PageData }) {
   // Back closes the TV. Without an entry of its own, Back would leave the article as well.
   const hashAtStart = useRef("");
   useEffect(() => {
-    // A reload keeps the entry's state, but not its episode: the watch link in its address starts it again.
+    // A reload keeps the entry's state, but not its episode (and doesn't start one: see above).
     if (history.state === WATCHING && !page.autoWatch) history.replaceState(null, "");
     const onPop = () => {
       const at = stageRef.current;
@@ -314,7 +324,8 @@ export function App({ page }: { page: PageData }) {
     setOnAir(null);
     setEnded(false);
     hashAtStart.current = location.hash;
-    // The TV's entry carries the watch link, so a reload starts the episode again instead of showing the article.
+    // The TV's entry carries the watch link. Opened again (a reload, Back) it shows the article and waits for
+    // Watch: see "Arriving with ?watch" above.
     if (history.state !== WATCHING) {
       const url = new URL(location.href);
       url.searchParams.set("watch", "1");
