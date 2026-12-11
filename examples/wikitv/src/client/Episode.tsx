@@ -4,10 +4,11 @@ import { VIBES, applyScript, clipSeconds, musicBed, spokenLine, type ScriptEdit,
 import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy } from "./PoweredBy";
 import { Icon } from "./icons";
-import { FilmStrip, Narration, ProgramTime, timecode, type Clock, type StripState as ChapterState } from "./Player";
+import { FilmStrip, Narration, ProgramTime, holdClock, resumeClock, timecode, type Clock, type StripState as ChapterState } from "./Player";
 import { crtOff, crtOn, flip, glide, highlightSection } from "./transitions";
 import { HostCatcher, type HostCrop } from "./host";
 import { EpisodeRecorder } from "./recorder";
+import { Timeshift } from "./timeshift";
 import { SharePanel, watchUrl } from "./Share";
 import { track } from "./analytics";
 import { untilStill } from "./signoff";
@@ -65,6 +66,7 @@ export function Episode(props: {
   const { page, vibe, mode } = props;
   const model = usePikaH3Flex();
   const audioTrack = usePikaH3FlexTrack("main_audio");
+  const videoTrack = usePikaH3FlexTrack("main_video");
   const audio = useRef<HTMLAudioElement>(props.audio);
   const audioRef = useRef<MediaStreamTrack | null>(null);
   audioRef.current = audioTrack ?? null;
@@ -80,6 +82,8 @@ export function Episode(props: {
   const [onAir, setOnAir] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [soundBlocked, setSoundBlocked] = useState(false);
+  const soundBlockedRef = useRef(false);
+  soundBlockedRef.current = soundBlocked;
   const [muted, setMuted] = useState(false);
   const [captions, setCaptions] = useState(true);
   const [joke, setJoke] = useState(0);
@@ -87,6 +91,19 @@ export function Episode(props: {
   // Skip was pressed and the next clip has not started yet.
   const [skipping, setSkipping] = useState(false);
   const skipTimer = useRef(0);
+  // Pause (see timeshift.ts): the viewer has paused; the recording of the clip they paused in,
+  // which clip that is, what its end still has to do, and whether the recording is playing back.
+  const [paused, setPaused] = useState(false);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
+  const shift = useRef<Timeshift | null>(null);
+  const shiftClip = useRef<string | null>(null);
+  const afterShift = useRef<(() => void) | null>(null);
+  const [replaying, setReplaying] = useState(false);
+  // The frozen frame and the recording are shown over the live picture while `holding`.
+  const [holding, setHolding] = useState(false);
+  const holdCanvas = useRef<HTMLCanvasElement>(null);
+  const holdEl = useRef<HTMLVideoElement>(null);
   const [log] = useState(createLog);
   const [ahead, setAhead] = useState<string[]>([]);
   const [enqueuing, setEnqueuing] = useState(false);
@@ -270,6 +287,8 @@ export function Episode(props: {
       setSkipping(false);
       setSteps((st) => st.map((x) => ({ ...x, done: true })));
       record();
+      // Paused between chapters, and a clip started all the same: keep it for Play.
+      if (pausedRef.current && !shift.current) startShift(id);
       if (pictureAt.current === null) {
         pictureAt.current = performance.now();
         track("episode_on_air", { seconds_to_picture: secondsSince(watchedAt.current), chapters: planRef.current?.chapters.length, serious: seriousRef.current });
@@ -294,13 +313,18 @@ export function Episode(props: {
       // Played to its end, or skipped (Skip is the model's stop, which answers
       // clip_stopped): either way the model has sent all it will of this clip.
       const id = m.clip.clip_id;
-      const i = chapterOf.current.get(id);
-      pending.current.delete(id);
-      if (airing.current === id) airing.current = null;
-      if (i !== undefined) setState(i, "aired");
-      setClock((c) => (c && c.chapter === i ? { ...c, done: true } : c));
-      hostCatcher.current?.stop();
-      if (!wrapUp() && readyRef.current === 0) void lateReel();
+      // Paused during this clip: its end is in the recording, and the chapter is over when that has played.
+      const held = shift.current;
+      if (held && shiftClip.current === id) {
+        if (airing.current === id) airing.current = null;
+        afterShift.current = () => clipOver(id);
+        void untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current).then(() => {
+          void held.finish();
+          if (shift.current === held) recorder.current?.pause();
+        });
+        return;
+      }
+      clipOver(id);
     } else if (m.type === "clip_failed") {
       const id = m.clip.clip_id;
       const i = chapterOf.current.get(id);
@@ -316,6 +340,17 @@ export function Episode(props: {
       setTick((n) => n + 1);
     }
   });
+
+  /** A clip has been seen to its end, or skipped. */
+  function clipOver(id: string) {
+    const i = chapterOf.current.get(id);
+    pending.current.delete(id);
+    if (airing.current === id) airing.current = null;
+    if (i !== undefined) setState(i, "aired");
+    setClock((c) => (c && c.chapter === i ? { ...c, done: true, heldAt: undefined } : c));
+    hostCatcher.current?.stop();
+    if (!wrapUp() && readyRef.current === 0) void lateReel();
+  }
 
   /**
    * The episode is over once every chapter has been sent, or given up on, and no
@@ -344,7 +379,7 @@ export function Episode(props: {
   async function lateReel() {
     await untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current);
     if (unmounted.current || airing.current || over.current || phaseRef.current !== "live") return;
-    setWaitingForReel(true);
+    if (!pausedRef.current) setWaitingForReel(true);
     recorder.current?.pause();
   }
 
@@ -387,7 +422,7 @@ export function Episode(props: {
    * filmed, so it keeps its place and line. Gives up after SCRIPT_WAIT_MS and
    * keeps the planner's script, so a slow editor never holds the episode up.
    */
-  async function editScript(p: Plan): Promise<ScriptEdit | null> {
+  async function editScript(p: PlanResponse["plan"], part = page.part): Promise<ScriptEdit | null> {
     const t0 = performance.now();
     try {
       const res = await fetch("/api/script", {
@@ -402,6 +437,8 @@ export function Episode(props: {
           format: p.format,
           voice: p.voice,
           story: p.story,
+          // A part of a series runs on from the one before it and into the one after: no welcome, no goodbye.
+          joins: { before: part > 1, after: Boolean(p.next) },
           chapters: p.chapters.map((c, i) => ({ title: c.title, beat: c.beat, line: c.line, dark: c.dark, host: c.host, fact: p.facts?.[i] })),
         }),
         // Giving up also drops the request, so the Worker stops paying for an edit nobody will use.
@@ -749,6 +786,12 @@ export function Episode(props: {
     const el = audio.current;
     if (!el) return;
     if (soundBlocked) {
+      // Paused: the sound comes back with the picture.
+      if (shift.current || pausedRef.current) {
+        setSoundBlocked(false);
+        setMuted(false);
+        return;
+      }
       void el.play().then(() => {
         setSoundBlocked(false);
         setMuted(false);
@@ -767,11 +810,115 @@ export function Episode(props: {
   function skip() {
     if (skipping) return;
     setSkipping(true);
-    void model.stop();
     window.clearTimeout(skipTimer.current);
     skipTimer.current = window.setTimeout(() => setSkipping(false), 6000);
+    if (paused || shift.current) {
+      // Skipping out of a pause drops the recording. If its clip is still arriving, stop it;
+      // if it has ended, the chapter is over and the broadcast goes on.
+      const recorded = Boolean(shift.current);
+      const after = afterShift.current;
+      afterShift.current = null;
+      endShift();
+      if (recorded && !after) {
+        void model.setAutoplay({ enabled: true });
+        void model.stop();
+      } else {
+        after?.();
+        goLive();
+      }
+    } else void model.stop();
   }
   useEffect(() => () => window.clearTimeout(skipTimer.current), []);
+
+  const canPause = Timeshift.supported();
+  /** Freeze the picture on the frame showing, and record the clip on air from here on. */
+  function startShift(id: string) {
+    const video = pictureEl.current?.querySelector<HTMLVideoElement>(".wtv-video video");
+    const canvas = holdCanvas.current;
+    if (!video || !videoTrack || !holdEl.current || !canvas) return;
+    if (video.videoWidth) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      canvas.getContext("2d")?.drawImage(video, 0, 0);
+    }
+    shift.current = new Timeshift(holdEl.current, videoTrack, audioRef.current);
+    shiftClip.current = id;
+    setHolding(true);
+    say(`paused  ch${(chapterOf.current.get(id) ?? -1) + 1}${shift.current.streamed ? "" : " (replay waits for the clip to end)"}`);
+  }
+  /** Let the broadcast go on: the next clip starts, now and after each one. */
+  function goLive() {
+    const m = latest.current.model;
+    if (readyRef.current > 0 && !airing.current) void m.play({});
+    void m.setAutoplay({ enabled: true });
+  }
+  /** Back to the live picture and sound. */
+  function endShift() {
+    shift.current?.dispose();
+    shift.current = null;
+    shiftClip.current = null;
+    setHolding(false);
+    setReplaying(false);
+    setPaused(false);
+    setClock((c) => resumeClock(c, performance.now()));
+    if (!soundBlockedRef.current) void audio.current.play().catch(() => {});
+  }
+  function pause() {
+    if (!live || paused || !canPause || onAir === null) return;
+    setPaused(true);
+    setClock((c) => holdClock(c, performance.now()));
+    setWaitingForReel(false);
+    track("episode_paused", { chapter: onAir + 1 });
+    if (shift.current) return shift.current.hold();
+    void model.setAutoplay({ enabled: false });
+    audio.current.pause();
+    if (airing.current) startShift(airing.current);
+    else say("paused  between chapters");
+  }
+  function play() {
+    if (!paused) return;
+    setPaused(false);
+    const held = shift.current;
+    if (!held) {
+      if (!soundBlockedRef.current) void audio.current.play().catch(() => {});
+      return goLive();
+    }
+    if (replaying) return held.unhold();
+    setReplaying(true);
+    say("resume  playing back from the pause");
+    void held.play().then(() => {
+      if (shift.current !== held) return;
+      endShift();
+      const after = afterShift.current;
+      afterShift.current = null;
+      after?.();
+      goLive();
+    });
+  }
+  // The recording plays at the volume the fader is set to.
+  useEffect(() => {
+    const el = audio.current;
+    const replay = holdEl.current;
+    if (!holding || !replay) return;
+    const sync = () => {
+      replay.volume = el.volume;
+      replay.muted = el.muted || soundBlocked;
+    };
+    sync();
+    el.addEventListener("volumechange", sync);
+    return () => el.removeEventListener("volumechange", sync);
+  }, [holding, soundBlocked]);
+  // The episode ended or broke while paused: nothing is left to play back.
+  useEffect(() => {
+    if (phase === "live") return;
+    shift.current?.dispose();
+    shift.current = null;
+    afterShift.current = null;
+    setHolding(false);
+    setReplaying(false);
+    setPaused(false);
+  }, [phase]);
+  useEffect(() => () => shift.current?.dispose(), []);
 
   // Full screen is the whole page, so the guide and the bar come along.
   const canFullscreen = typeof document !== "undefined" && document.fullscreenEnabled;
@@ -864,6 +1011,13 @@ export function Episode(props: {
       }
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === "Escape") void close();
+      if ((e.key === " " || e.key === "k" || e.key === "K") && !e.metaKey && !e.ctrlKey && !e.altKey && (mode === "theater" || mode === "pip")) {
+        // Space on a button, link or menu is that control's own key.
+        if (e.key === " " && e.target instanceof HTMLElement && e.target.closest("button, a, select, summary")) return;
+        e.preventDefault();
+        if (paused) play();
+        else pause();
+      }
       if ((e.key === "p" || e.key === "P") && (mode === "theater" || mode === "pip")) props.onMode(mode === "pip" ? "theater" : "pip", lastScroll.current);
     };
     const onCloseRequest = () => void close();
@@ -928,7 +1082,7 @@ export function Episode(props: {
       .then((data) => {
         if (!data.plan) return;
         say(`part ${page.part + 1} planned ahead (${((performance.now() - t0) / 1000).toFixed(1)}s)`);
-        return editScript(data.plan);
+        return editScript(data.plan, page.part + 1);
       })
       .catch(() => {}); // the next part then plans itself when it starts
   }, [plan, onAir, total]);
@@ -1037,7 +1191,7 @@ export function Episode(props: {
         </aside>
       </div>
 
-      <div ref={tvRef} className={`wtv-tv wtv-mode-${mode}`}>
+      <div ref={tvRef} className={`wtv-tv wtv-mode-${mode}${paused ? " wtv-paused" : ""}`}>
         <div
           className="wtv-screen"
           ref={(el) => {
@@ -1048,6 +1202,11 @@ export function Episode(props: {
           <div className="wtv-picture" ref={pictureEl}>
             {/* The view sets object-fit inline (contain), which letterboxes a frame that isn't quite 16:9. */}
             <PikaH3FlexMainVideoView className="wtv-video" muted videoObjectFit="cover" />
+            {/* Paused: the frame the picture stopped on, then the recording of the rest of the clip (see timeshift.ts). */}
+            <div className="wtv-hold" hidden={!holding} aria-hidden="true">
+              <canvas ref={holdCanvas} />
+              <video ref={holdEl} playsInline onPlaying={() => setClock((c) => resumeClock(c, performance.now()))} onWaiting={() => setClock((c) => holdClock(c, performance.now()))} />
+            </div>
             {live && chapter && (
               <>
                 <div className="wtv-shade" aria-hidden="true" />
@@ -1072,8 +1231,10 @@ export function Episode(props: {
                     </button>
                   </div>
                 </div>
-                {(waitingForReel || skipping || restyling) && (
-                  <div className="wtv-osd-wait">{waitingForReel ? "Rolling the next reel…" : skipping ? "Skipping to the next chapter…" : `Switching to ${VIBES[restyling!].emoji} ${VIBES[restyling!].label}…`}</div>
+                {(paused || waitingForReel || skipping || restyling) && (
+                  <div className={`wtv-osd-wait${paused && !skipping ? " wtv-osd-paused" : ""}`}>
+                    {skipping ? "Skipping to the next chapter…" : paused ? "Paused" : restyling ? `Switching to ${VIBES[restyling].emoji} ${VIBES[restyling].label}…` : "Rolling the next reel…"}
+                  </div>
                 )}
               </>
             )}
@@ -1183,7 +1344,7 @@ export function Episode(props: {
               <span className="wtv-timecode">
                 {plan ? <ProgramTime clock={phase === "ended" ? { chapter: total - 1, startedAt: 0, done: true, seconds: 0, before: startOf(plan.chapters, total) } : clock} total={startOf(plan.chapters, total)} /> : <span className="wtv-time"><b>00:00</b></span>}
               </span>
-              <Volume audio={props.audio} muted={muted} onMuted={setMuted} />
+              <Volume audio={props.audio} muted={muted} blocked={soundBlocked} disabled={!live} onMuted={setMuted} onToggle={toggleSound} />
               {/* The show style, and a switch: the chapters not filmed yet are told in the new one. */}
               <label className={`wtv-style${serious ? " wtv-style-off" : ""}`} title={styleTitle}>
                 <span className="wtv-sr">Show style</span>
@@ -1203,16 +1364,15 @@ export function Episode(props: {
               >
                 <Icon name={mode === "pip" ? "theater" : "read"} size={22} />
               </button>
-              {/* A live broadcast can't pause, so the big key is the sound. */}
               <button
                 type="button"
-                className={`wtv-key-main${soundBlocked ? " wtv-key-call" : ""}`}
-                onClick={toggleSound}
-                disabled={!live}
-                title={soundBlocked ? "Tap for sound" : muted ? "Sound on" : "Sound off"}
-                aria-label={soundBlocked || muted ? "Turn the sound on" : "Turn the sound off"}
+                className="wtv-key-main"
+                onClick={paused ? play : pause}
+                disabled={!live || onAir === null || !canPause}
+                title={paused ? "Play (space)" : "Pause (space)"}
+                aria-label={paused ? "Play" : "Pause"}
               >
-                <Icon name={soundBlocked || muted ? "muted" : "sound"} size={28} />
+                <Icon name={paused ? "play" : "pause"} size={28} />
               </button>
               <button type="button" className="wtv-key wtv-key-round" disabled={!live || readyCount === 0 || skipping} onClick={skip} title="Skip to the next chapter" aria-label="Skip to the next chapter">
                 <Icon name="next" size={22} />
@@ -1282,9 +1442,12 @@ function ControlRoomLog({ log }: { log: ReturnType<typeof createLog> }) {
 }
 
 /** The volume fader. It keeps its own level, so dragging it redraws the fader and not the whole episode. */
-function Volume({ audio, muted, onMuted }: { audio: HTMLAudioElement; muted: boolean; onMuted: (muted: boolean) => void }) {
+function Volume({ audio, muted, blocked, disabled, onMuted, onToggle }: { audio: HTMLAudioElement; muted: boolean; blocked: boolean; disabled: boolean; onMuted: (muted: boolean) => void; onToggle: () => void }) {
   const [level, setLevel] = useState(() => audio.volume);
-  const shown = muted ? 0 : level;
+  const shown = muted || blocked ? 0 : level;
+  // Muted by dragging the fader to nothing: the key brings the sound back at a level you can hear.
+  const toggle = () => (!blocked && audio.muted && level === 0 ? change(0.6) : onToggle());
+  const silent = shown === 0;
   function change(v: number) {
     setLevel(v);
     audio.volume = v;
@@ -1294,8 +1457,10 @@ function Volume({ audio, muted, onMuted }: { audio: HTMLAudioElement; muted: boo
     }
   }
   return (
-    <label className="wtv-volume" title="Volume">
-      <Icon name={shown === 0 ? "muted" : "sound"} size={24} />
+    <div className="wtv-volume">
+      <button type="button" className={`wtv-key wtv-key-mute${blocked ? " wtv-key-call" : ""}`} onClick={toggle} disabled={disabled} title={blocked ? "Tap for sound" : silent ? "Sound on" : "Sound off"} aria-label={silent ? "Turn the sound on" : "Turn the sound off"}>
+        <Icon name={silent ? "muted" : "sound"} size={24} />
+      </button>
       <input
         type="range"
         min={0}
@@ -1304,9 +1469,10 @@ function Volume({ audio, muted, onMuted }: { audio: HTMLAudioElement; muted: boo
         value={shown}
         onChange={(e) => change(Number(e.target.value))}
         aria-label="Volume"
+        title="Volume"
         style={{ "--wtv-level": `${shown * 100}%` } as React.CSSProperties}
       />
-    </label>
+    </div>
   );
 }
 

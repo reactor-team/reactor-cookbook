@@ -92,7 +92,7 @@ export async function plan(req: Request, env: Env): Promise<Response> {
   const lang = cleanLang(typeof body.lang === "string" ? body.lang : null);
   // The key changes with the planner's instructions and its model, so a plan written by older ones is never reused.
   const blank = { title: "", description: "", digest: "", pictures: "", vibe, length: { min: 0, max: 0 }, lang };
-  const version = await fingerprint(env.PLAN_MODEL, planSystem(false), planSystem(true), planMessage({ ...blank, serious: false }), planMessage({ ...blank, serious: true }), JSON.stringify(z.toJSONSchema(PlanSchema)));
+  const version = await fingerprint(env.PLAN_MODEL, planSystem(false), planSystem(true), planMessage({ ...blank, serious: false }), planMessage({ ...blank, serious: true }), planMessage({ ...blank, serious: false, sections: 9 }), planMessage({ ...blank, serious: false, part: { n: 2, told: [""], hook: "", last: false } }), JSON.stringify(z.toJSONSchema(PlanSchema)));
   const key = (n: number) => `plan/${version}/${lang}/${vibe}/${n > 1 ? `part${n}/` : ""}${slug}`;
   const n = cleanPart(body.part);
   if (n === 1) return cached(env, trying ? null : key(1), () => planFresh(env, slug, vibe, lang));
@@ -103,7 +103,7 @@ export async function plan(req: Request, env: Env): Promise<Response> {
   const series = first.plan.parts;
   if (!series[n - 1]) return json({ error: `This article is told in ${series.length} part${series.length > 1 ? "s" : ""}.` }, 404);
   const told = series.slice(0, n - 1).map((story, i) => (i === 0 ? `${story} (${first.plan!.facts.join(" ")})`.slice(0, 1800) : story));
-  return cached(env, trying ? null : key(n), () => planFresh(env, slug, vibe, lang, { n, told, hook: series[n - 1] }, series));
+  return cached(env, trying ? null : key(n), () => planFresh(env, slug, vibe, lang, { n, told, hook: series[n - 1], last: n >= series.length }, series));
 }
 
 /** One quick language-model call that turns the article into an episode plan. */
@@ -245,6 +245,7 @@ const ScriptBody = z.object({
   voice: upTo(400).optional(),
   story: upTo(2000).optional(),
   lang: z.string().max(20).optional().transform(cleanLang),
+  joins: z.object({ before: z.boolean(), after: z.boolean() }).optional(),
   chapters: z
     .array(z.object({ title: upTo(200), beat: upTo(1500), line: upTo(600), dark: z.boolean(), host: z.boolean(), fact: upTo(600).optional() }))
     .min(3)

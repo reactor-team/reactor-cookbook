@@ -221,6 +221,7 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/client/icons.tsx` | The symbols on the player's keys. |
 | `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
 | `src/client/recorder.ts` | Records the episode with the WikiTV mark on it, for Download. |
+| `src/client/timeshift.ts` | Pause: the model has no pause, so the rest of the clip on air is recorded while the viewer is paused, and Play shows it from where the picture stopped. |
 | `src/client/Share.tsx` | The share panel: the device's share sheet with the video, and posts that save the video as they open. |
 | `src/client/signoff.ts` | Tells when the last clip has really finished playing, so the end card doesn't cut it off. |
 | `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |

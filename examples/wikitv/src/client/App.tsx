@@ -8,7 +8,6 @@ import { Intro, introSeen, markIntroSeen } from "./Intro";
 import { PoweredBy } from "./PoweredBy";
 import { RemixButton, RemixPanel } from "./Remix";
 import { freezePage, hidePageBehind, pageIntoScreen, pageOutOfScreen, unfreezePage } from "./transitions";
-import { startTuning } from "./signal";
 import { APP } from "../shared/config";
 import { MARK_H, MARK_LINES, MARK_W } from "../shared/mark";
 
@@ -149,8 +148,6 @@ export function App({ page }: { page: PageData }) {
   );
   const [line, setLine] = useState(0);
   const screen = useRef<HTMLDivElement | null>(null);
-  const stopReading = useRef<(() => Promise<void>) | null>(null);
-  const readingSince = useRef(0);
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   // First visit: a one-time welcome that spotlights the Watch button. Not for
   // people who arrived via a "watch" link: they already know, and it starts on its own.
@@ -202,11 +199,15 @@ export function App({ page }: { page: PageData }) {
   // Arriving with ?watch: let the page land, then start.
   useEffect(() => {
     if (!page.autoWatch || !page.watchable) return;
-    const url = new URL(location.href);
-    url.searchParams.delete("watch");
-    url.searchParams.delete("part");
-    history.replaceState(null, "", url);
-    const t = setTimeout(() => start("link"), 700);
+    // A reload of the TV is already on the TV's own entry, and starts the episode again.
+    // A watch link lands on the article's entry: Back from the TV should show the article, not start again.
+    if (history.state !== WATCHING) {
+      const url = new URL(location.href);
+      url.searchParams.delete("watch");
+      url.searchParams.delete("part");
+      history.replaceState(null, "", url);
+    }
+    const t = setTimeout(() => start("link"), history.state === WATCHING ? 150 : 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -214,8 +215,8 @@ export function App({ page }: { page: PageData }) {
   // Back closes the TV. Without an entry of its own, Back would leave the article as well.
   const hashAtStart = useRef("");
   useEffect(() => {
-    // A reload keeps the entry's state, but not its episode.
-    if (history.state === WATCHING) history.replaceState(null, "");
+    // A reload keeps the entry's state, but not its episode: the watch link in its address starts it again.
+    if (history.state === WATCHING && !page.autoWatch) history.replaceState(null, "");
     const onPop = () => {
       const at = stageRef.current;
       if (history.state === WATCHING) {
@@ -267,36 +268,27 @@ export function App({ page }: { page: PageData }) {
     setEnded(false);
     setEpisode({ key: Date.now(), jwt: tokenSource() });
     hashAtStart.current = location.hash;
-    history.pushState(WATCHING, "");
-    setStage("reading");
-    readingSince.current = performance.now();
-    stopReading.current = startTuning();
-  }
-
-  async function onReady() {
-    // A next part starts on a TV that is already open.
-    if (continuing.current) return void (continuing.current = false);
-    // Let the set hunt for the signal for a moment, even when planning is quick.
-    const wait = Math.max(0, 1700 - (performance.now() - readingSince.current));
-    await new Promise((r) => setTimeout(r, wait));
-    await stopReading.current?.();
-    stopReading.current = null;
+    // The TV's entry carries the watch link, so a reload starts the episode again instead of showing the article.
+    if (history.state !== WATCHING) {
+      const url = new URL(location.href);
+      url.searchParams.set("watch", "1");
+      history.pushState(WATCHING, "", url);
+    }
+    // Straight to the TV: it tunes in on its own screen, step by step, while the episode is planned.
     setStage("opening");
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-    if (screen.current) await pageIntoScreen(screen.current);
-    setStage("theater");
+    void (async () => {
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      if (screen.current) await pageIntoScreen(screen.current);
+      if (stageRef.current === "opening") setStage("theater");
+    })();
   }
 
-  async function onFail(message: string) {
-    // A next part that fails leaves the TV open, on its own "Technical difficulties" card.
-    if (continuing.current) return void (continuing.current = false);
-    await stopReading.current?.();
-    stopReading.current = null;
-    unfreezePage();
-    leaveHistory();
-    setEpisode(null);
-    setStage("idle");
-    setToast(`📺 Technical difficulties: ${message}`);
+  // The TV is open from the moment Watch is pressed: it shows the planning, and a failure, on its own screen.
+  function onReady() {
+    continuing.current = false;
+  }
+  function onFail() {
+    continuing.current = false;
   }
 
   function onMode(next: "theater" | "pip", scrollTo: number | null) {
@@ -451,8 +443,8 @@ export function App({ page }: { page: PageData }) {
             onVibe={changeVibe}
             audio={tvAudio}
             mode={stage === "idle" ? "closing" : stage}
-            onReady={() => void onReady()}
-            onFail={(m) => void onFail(m)}
+            onReady={onReady}
+            onFail={onFail}
             onAir={setOnAir}
             onEnded={() => setEnded(true)}
             onMode={onMode}

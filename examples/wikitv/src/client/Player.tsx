@@ -9,7 +9,14 @@ import { clipSeconds } from "../shared/show";
 
 
 /** Where the broadcast is: the chapter on air (in running order), when its clip started, and whether it has played out. */
-export type Clock = { chapter: number; startedAt: number; done: boolean; /** This clip's length. */ seconds: number; /** The length of the chapters before it. */ before: number };
+export type Clock = { chapter: number; startedAt: number; done: boolean; /** This clip's length. */ seconds: number; /** The length of the chapters before it. */ before: number; /** When the viewer paused, while they are paused. */ heldAt?: number };
+
+/** The clock is running: a clip is on air and the viewer has not paused. */
+export const running = (clock: Clock | null): boolean => Boolean(clock) && !clock!.done && clock!.heldAt === undefined;
+/** Stop the clock at `now`, and start it again where it stopped. */
+export const holdClock = (clock: Clock | null, now: number): Clock | null => (clock && running(clock) ? { ...clock, heldAt: now } : clock);
+export const resumeClock = (clock: Clock | null, now: number): Clock | null =>
+  clock && clock.heldAt !== undefined ? { ...clock, startedAt: clock.startedAt + (now - clock.heldAt), heldAt: undefined } : clock;
 
 /** Re-render a few times a second while `active`, and return the current time. */
 function useNow(active: boolean, every = 200): number {
@@ -25,7 +32,7 @@ function useNow(active: boolean, every = 200): number {
 /** Seconds into the current clip, from 0 to the clip's length. */
 function intoClip(clock: Clock, now: number): number {
   if (clock.done) return clock.seconds;
-  return Math.min(clock.seconds, Math.max(0, (now - clock.startedAt) / 1000));
+  return Math.min(clock.seconds, Math.max(0, ((clock.heldAt ?? now) - clock.startedAt) / 1000));
 }
 
 export function programSeconds(clock: Clock | null, now: number): number {
@@ -40,7 +47,7 @@ export function timecode(seconds: number): string {
 
 /** The running time, "07:12 / 16:36". */
 export function ProgramTime({ clock, total }: { clock: Clock | null; total: number }) {
-  const now = useNow(Boolean(clock) && !clock?.done, 500);
+  const now = useNow(running(clock), 500);
   return (
     <span className="wtv-time" aria-label="Running time">
       <b>{timecode(programSeconds(clock, now))}</b>
@@ -57,7 +64,7 @@ export function ProgramTime({ clock, total }: { clock: Clock | null; total: numb
  * to fill it.
  */
 export function Narration({ line, clock }: { line: string; clock: Clock | null }) {
-  const now = useNow(Boolean(clock) && !clock?.done);
+  const now = useNow(running(clock));
   const words = line.split(/\s+/).filter(Boolean);
   const progress = clock ? intoClip(clock, now) / (clock.seconds * 0.9) : 0;
   const reached = Math.min(words.length, Math.ceil(progress * words.length));
@@ -139,7 +146,7 @@ export function FilmStrip({
   clock: Clock | null;
   onOpen: (index: number) => void;
 }) {
-  const now = useNow(Boolean(clock) && !clock?.done, 250);
+  const now = useNow(running(clock), 250);
   const list = useRef<HTMLOListElement>(null);
   const onAir = clock?.chapter ?? -1;
   const into = clock ? intoClip(clock, now) / clock.seconds : 0;

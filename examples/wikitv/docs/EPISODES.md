@@ -89,8 +89,10 @@ the step of the story plus the detail that makes it stick. The plan is also quic
 that runs over is cut before its sign-off.
 
 A clip is as long as its line takes to say: `clipSeconds()` in
-`src/shared/show.ts` gives each chapter 8 to 15 seconds from its word count
-(about 2.4 words a second, plus a breath at each end). So a short line does
+`src/shared/show.ts` gives each chapter 8 to 15 seconds from its word count,
+at a slow two words a second plus a breath at each end, because several show
+styles speak slowly on purpose. Lines are 20 to 26 words (28 at most,
+`MAX_LINE_WORDS`): a longer one would not fit the longest clip. So a short line does
 not leave its clip running on in silence, and a long one is not cut off when
 the clip ends. An episode runs 60 to 90 seconds.
 
@@ -100,6 +102,10 @@ there is another, it starts by itself the moment the episode ends, inside
 the TV, and a last note on the film strip skips to it sooner (a link can
 also open one, `?part=2`). With two chapters to go, the page asks for the
 next part's plan and script edit, so they are in the cache when it starts.
+The parts play as one programme: a part that has another after it ends on
+its answer with no goodbye, and a later part starts on its hook with no
+welcome, no "part 2" and not the format's opening line (`planMessage()`;
+the script editor is told the same through `joins`).
 It is an episode of its own, with a new plan and a new video
 session. `/api/plan` plans a later part from part 1's list: it is told the
 story to tell, and what the earlier parts told, so it repeats none of it.

@@ -353,7 +353,15 @@ h1.wtv-now-title {
 .wtv-time { display: inline-flex; align-items: baseline; gap: 10px; white-space: nowrap; font: 450 17px var(--wtv-mono); letter-spacing: -.03em; color: #aec0d3; }
 .wtv-time b { font-weight: 550; color: var(--wtv-white); }
 .wtv-time i { font-style: normal; color: #64768d; font-size: 16px; }
-.wtv-volume { display: flex; align-items: center; gap: 12px; height: 46px; margin-right: 4px; color: var(--wtv-white); }
+.wtv-volume { display: flex; align-items: center; gap: 4px; height: 46px; margin-right: 4px; color: var(--wtv-white); }
+.wtv-key.wtv-key-mute { width: 40px; height: 44px; border-radius: 10px; color: inherit; }
+.wtv-key-mute.wtv-key-call { animation: wtv-call 1.6s ease-out infinite; }
+/* Paused: the frozen frame and the recording, laid over the live picture and cropped as it is. */
+.wtv-hold { position: absolute; inset: 0; container-type: size; }
+.wtv-hold[hidden] { display: none; }
+.wtv-hold canvas, .wtv-hold video { position: absolute; top: 50%; left: 50%; translate: -50% -50%; width: max(100cqw, 177.778cqh); height: max(100cqh, 56.25cqw); object-fit: cover; }
+.wtv-tv.wtv-paused .wtv-now-eq i { animation-play-state: paused; }
+.wtv-tv.wtv-mode-pip .wtv-osd-paused { display: none; }
 .wtv-volume input {
   width: 88px; height: 20px; margin: 0; padding: 0; cursor: pointer; background: none; -webkit-appearance: none; appearance: none;
   background: linear-gradient(var(--wtv-white), var(--wtv-white)) 0 50% / var(--wtv-level, 100%) 4px no-repeat, linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,.3)) 0 50% / 100% 4px no-repeat;
@@ -423,7 +431,7 @@ ul.wtv-steps li.doing { color: var(--wtv-white); }
 .wtv-tv.wtv-mode-pip .wtv-captions { font-size: 12.5px; gap: 6px; margin: 0; }
 .wtv-tv.wtv-mode-pip .wtv-osd-wait, .wtv-tv.wtv-mode-pip .wtv-unmute { top: 8px; right: 8px; font-size: 12px; height: auto; padding: 5px 10px; }
 .wtv-tv.wtv-mode-pip .wtv-tv-controls { position: static; gap: 0; padding: 4px 2px 0; }
-.wtv-tv.wtv-mode-pip .wtv-volume, .wtv-tv.wtv-mode-pip .wtv-key-save, .wtv-tv.wtv-mode-pip .wtv-key-full { display: none; }
+.wtv-tv.wtv-mode-pip .wtv-volume input, .wtv-tv.wtv-mode-pip .wtv-key-save, .wtv-tv.wtv-mode-pip .wtv-key-full { display: none; }
 .wtv-tv.wtv-mode-pip .wtv-transport { min-height: 0; }
 .wtv-tv.wtv-mode-pip .wtv-transport-left { gap: 6px; }
 .wtv-tv.wtv-mode-pip .wtv-key-main { width: 36px; height: 36px; }
@@ -538,7 +546,7 @@ ul.wtv-steps li.doing { color: var(--wtv-white); }
   .wtv-key-main .wtv-icon { width: 20px; height: 20px; }
   .wtv-key { width: 38px; height: 40px; }
   .wtv-time { font-size: 13px; gap: 5px; }
-  .wtv-volume, .wtv-tv .wtv-key-save { display: none; }
+  .wtv-volume input, .wtv-tv .wtv-key-save { display: none; }
   .wtv-shade { background: linear-gradient(180deg, rgba(1,12,27,0) 45%, rgba(2,9,17,.85)); }
   .wtv-now { left: 10px; right: 10px; bottom: 8px; }
   .wtv-now-kicker, .wtv-now-style, h1.wtv-now-title { display: none; }
@@ -1153,7 +1161,7 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 .wtv-tv .wtv-timecode .wtv-time b { color: #ffd5b3; font-weight: 550; }
 .wtv-tv .wtv-timecode .wtv-time i { color: #8c6f5d; text-shadow: none; }
 .wtv-tv .wtv-timecode .wtv-time span { color: #d9b79b; }
-.wtv-volume { gap: 11px; color: #f9f1e8; filter: drop-shadow(0 1px 1px rgba(4,3,3,.89)); }
+.wtv-volume { gap: 3px; color: #f9f1e8; filter: drop-shadow(0 1px 1px rgba(4,3,3,.89)); }
 /* The show style: a second window beside the timecode, with a native select laid over it. */
 .wtv-style {
   position: relative; display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 30px 0 12px; border-radius: 9px; max-width: 220px;
@@ -1436,3 +1444,20 @@ ol.wtv-chapters { background: linear-gradient(rgba(182,200,220,.3), rgba(182,200
 }
 /* The camera body's metal edge takes the bar's bottom 5px: centre the keys in what is left. */
 .wtv-bar:not(.wtv-bar-opening):not(.wtv-bar-theater) { box-sizing: border-box; padding-bottom: 5px; }
+
+/* A narrow window: the bar keeps Watch in view. The show style shrinks to its emoji
+   (the native picker still opens from it) and Remix to its icon. Phones go further, above. */
+@media (max-width: 1100px) {
+  .wtv-bar-actions .wtv-remix-btn { width: var(--wtv-h-md); padding: 0; }
+  .wtv-bar-actions .wtv-remix-btn .wtv-long { display: none; }
+  .wtv-bar-actions .wtv-vibe:not(.wtv-lang) .wtv-vibe-emoji { display: grid; place-items: center; width: var(--wtv-h-md); height: var(--wtv-h-md); box-sizing: border-box; border-radius: 50%; background: var(--wtv-key); border: 1px solid var(--wtv-key-edge); font-size: 18px; line-height: 1; }
+  .wtv-bar-actions .wtv-vibe:not(.wtv-lang):hover .wtv-vibe-emoji { background: var(--wtv-key-hover); }
+  .wtv-bar-actions .wtv-vibe:not(.wtv-lang) select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; padding: 0; font-size: 16px; }
+}
+/* Narrower still: the language becomes its globe and Watch its short label. */
+@media (max-width: 820px) {
+  .wtv-bar-actions .wtv-lang .wtv-vibe-emoji { display: grid; place-items: center; width: var(--wtv-h-md); height: var(--wtv-h-md); box-sizing: border-box; border-radius: 50%; background: var(--wtv-key); border: 1px solid var(--wtv-key-edge); font-size: 18px; line-height: 1; }
+  .wtv-bar-actions .wtv-lang select { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; max-width: none; padding: 0; font-size: 16px; }
+  .wtv-bar-actions .wtv-watch .wtv-long { display: none; }
+  .wtv-bar-actions .wtv-watch .wtv-short { display: inline; }
+}

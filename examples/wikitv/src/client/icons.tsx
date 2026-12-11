@@ -6,6 +6,8 @@ const PATHS = {
   panelOpen: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M15 4v16M10.5 9.5 8 12l2.5 2.5" /></>,
   sound: <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /></>,
   muted: <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="m16 9.5 5 5M21 9.5l-5 5" /></>,
+  play: <><path d="M7.5 5.2v13.6a.9.9 0 0 0 1.38.76l10.4-6.8a.9.9 0 0 0 0-1.52L8.88 4.44A.9.9 0 0 0 7.5 5.2z" fill="currentColor" /></>,
+  pause: <><rect x="6" y="5" width="4.2" height="14" rx="1.2" fill="currentColor" stroke="none" /><rect x="13.8" y="5" width="4.2" height="14" rx="1.2" fill="currentColor" stroke="none" /></>,
   next: <><path d="M6 5.5v13l9.5-6.5z" fill="currentColor" /><path d="M18.5 5.5v13" strokeWidth="2.4" /></>,
   download: <><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 19.5h14" /></>,
   read: <><path d="M3.5 5.5h5.5a3 3 0 0 1 3 3v11a2.5 2.5 0 0 0-2.5-2.5h-6zM20.5 5.5H15a3 3 0 0 0-3 3v11a2.5 2.5 0 0 1 2.5-2.5h6z" /></>,

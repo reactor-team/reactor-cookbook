@@ -96,6 +96,7 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | The page-to-TV animation | `src/client/transitions.ts` |
 | The page tuning in like an analog TV while the episode is planned | `src/client/signal.ts` |
 | The downloaded file or its watermark | `src/client/recorder.ts` (`drawBug()` draws the mark) |
+| Pause and Play | `src/client/timeshift.ts`, and `pause()` / `play()` in `src/client/Episode.tsx` |
 | Where the episode can be shared, or the post text | `src/client/Share.tsx` (`NETWORKS`, `POST`) |
 | The look of the bar, TV, chapter prints and control room | `src/client/client.css` (all classes start with `wtv-`) |
 | Which Wikipedia parts are kept or replaced | the `HTMLRewriter` handlers in `src/worker/wiki.ts` |

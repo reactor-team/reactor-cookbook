@@ -318,7 +318,7 @@ What the main fields hold (a model that skips the format's own notes still gets 
 - bible: 80-160 words that every clip repeats: the host's name, exact looks and clothes, the recurring cast the format needs (two or three original characters, their looks and the role each plays), the set or locations (a studio set has a wall-sized video wall or map wall behind the host; say only that it is there, since each chapter says what it shows), the look as a cinematographer would pitch it (the lens and format, the grade as three named colours, the signature light, the texture of the image), the look of the B-roll, and the theme music as two or three named instruments with their parts and a tempo.
 - voice: one phrase, never spoken: "a [man or woman] in [their age], a [role], with a [pitch], [timbre], [pace] voice and a [strength] [accent] accent, [the host delivery]".
 - beat: one or two full sentences on what we see, starting with the kind of shot, with its hour and light, the life around the subject and what moves in the air. In a scene: who is in it, the one thing that happens between them, and the reaction. With the host on screen: where they are, what is behind them, and the one thing they do.
-- line: only the words the host says, 25-32 words.
+- line: only the words the host says, 20-26 words.
 - music: one of theme, under, build, in-scene, none.
 
 Reply with the plan only.`;
@@ -326,6 +326,9 @@ Reply with the plan only.`;
 export function planSystem(serious: boolean): string {
   return [PLAN_INTRO, serious ? PLAN_SERIOUS : PLAN_FUNNY, PLAN_RULES].join("\n");
 }
+
+/** How an episode ends when another part of the series plays straight after it. */
+const NOBYE = "its last chapter lands this story's answer in a full line of 20-26 words like every other chapter and stops there, with no goodbye, no sign-off (no 'Case closed', 'Back to you', 'Goodnight'), no 'next time' and no teaser";
 
 export function planMessage(input: { title: string; description: string; digest: string; pictures: string; vibe: Vibe; serious: boolean; length: { min: number; max: number }; lang?: string; part?: EpisodePart; /** How many full sections the article has. */ sections?: number }): string {
   const language = languageName(input.lang);
@@ -338,16 +341,16 @@ export function planMessage(input: { title: string; description: string; digest:
   const { min, max } = input.length;
   const part = input.part && input.part.n > 1 ? input.part : undefined;
   const series = part
-    ? `\nThis is PART ${part.n} of a series on this article. The earlier part${part.told.length > 1 ? "s" : ""} told:\n${part.told.map((t, i) => `- Part ${i + 1}: ${t}`).join("\n")}\nThis part tells a different story from the same article: ${part.hook}\nTell none of the earlier parts again and teach none of their facts again: every fact here is new. Chapter 1 says in a few words that this is part ${part.n}, then goes straight to this part's own hook. Keep the show's name, host and look as an episode of the same series would.\n`
+    ? `\nThis is PART ${part.n} of a series on this article. The earlier part${part.told.length > 1 ? "s" : ""} told:\n${part.told.map((t, i) => `- Part ${i + 1}: ${t}`).join("\n")}\nThis part tells a different story from the same article: ${part.hook}\nTell none of the earlier parts again and teach none of their facts again: every fact here is new. The viewer has just watched the earlier part${part.told.length > 1 ? "s" : ""}, and this one plays straight after, with no break: it continues the same programme. Chapter 1 goes straight into this story's hook, as the next thing the host says: no welcome, no "welcome back", no "part ${part.n}", no "previously", no recap, and not the format's opening line, which already opened the show in part 1. Keep the show's name, host, voice and look exactly as the same programme would. ${part.last ? "This is the last part: its last chapter closes the whole programme, with the host's sign-off." : `Another part follows this one straight away: ${NOBYE}.`}\n`
     : "";
   const minutes = (n: number) => (n / 5).toFixed(1).replace(/\.0$/, "");
   return `Article: ${input.title}${input.description ? ` (${input.description})` : ""}
 ${foreign ? `\n${inLanguage(language, "show, hook, facts, story, narration, and every chapter's title and line")} Keep format, bible, voice and every beat in English: they are instructions for the video model. The host is a native ${language} speaker: where the show style names an English or American accent, give the same character a fitting ${language} way of speaking instead, and write the voice as "..., speaking ${language} with ...".\n` : ""}
 Show style: ${style}
 ${frame ? `\nThe frame (how this format tells the article's true story: cast it this way in story, speak its language in every line and title, and film most chapters as its scenes): ${frame}\n` : ""}${broll ? `\nThis format's own cutaways (the B-roll between its scenes is filmed like this, on this article's own places and things): ${broll}\n` : ""}${delivery ? `\nHost delivery (how the host performs every line; the voice field ends with this phrase, word for word, and it is never spoken): ${delivery}\n` : ""}
-Length: ${min === max ? max : `${min} to ${max}`} chapters (about ${min === max ? minutes(max) : `${minutes(min)} to ${minutes(max)}`} minutes). This article has enough material for that.${input.sections && !part ? ` The article has ${input.sections} full sections, and one episode tells one story from it: list in parts the separate stories it holds, this episode's first${input.sections >= 8 ? " (an article this long has two or three)" : ""}.` : ""}
+Length: ${min === max ? max : `${min} to ${max}`} chapters (about ${min === max ? minutes(max) : `${minutes(min)} to ${minutes(max)}`} minutes). This article has enough material for that.${input.sections && !part ? ` The article has ${input.sections} full sections, and one episode tells one story from it: list in parts the separate stories it holds, this episode's first${input.sections >= 8 ? " (an article this long has two or three)" : ""}. When parts lists more than one story, the next part plays straight after this one as the same programme: ${NOBYE}.` : ""}
 ${series}
-Line length: ${foreign ? `every line fills 12 seconds of unhurried speech in ${language}, one or two full sentences: as much as 25-32 English words say (in a language written without spaces, 45-60 characters). A shorter line leaves the clip half silent, so give it the next step of the story too.` : "every line is 25-32 words, one or two full sentences, because each clip is 12 seconds of speech. A line under 22 words leaves the clip half silent, so give it the next step of the story too."}
+Line length: ${foreign ? `every line fills 12 seconds of unhurried speech in ${language}, one or two full sentences: as much as 20-26 English words say (in a language written without spaces, 38-50 characters). A shorter line leaves the clip half silent, so give it the next step of the story too.` : "every line is 20-26 words, one or two full sentences, counted: a clip is at most 15 seconds, and a longer line is cut off before the host finishes it. A line under 18 words leaves its scene too short, so give it the next step of the story too."}
 
 Article pictures:
 ${input.pictures || "(none)"}
@@ -355,32 +358,33 @@ ${input.pictures || "(none)"}
 Article text:
 ${input.digest}
 
-Remember: ${foreign ? `show, every title and every line in ${language}; format, bible, voice and beats in English. ` : "Everything is written in English: a host's foreign accent is how the lines are spoken, never the language they are written in. "}In every chapter with the host on screen, the beat says what is behind the host (the real place, or the studio's wall map, video wall or model showing what the line is about) and the one thing the host does with it (walks through it, picks it up, steps over and points it out). Never just the host at the desk. ${frame ? "The frame is in every line, title and picture: read alone, a line still sounds like this format and no other, and still states its fact. Lines and facts name only real people, places and things from the article, never the show's cast, and nothing in them is made up for the plot. A title names the specific thing in its chapter, never a move such as 'Previously' or 'Cliffhanger'. " : ""}${input.serious ? "" : "At least two chapters in three are scenes with actors in them, playing the fact out with one event and a reaction; B-roll is only the cutaway between scenes. "}Every beat is a rich picture: the subject at its busiest true moment, with the hour and its light, the life around it and something moving in the air. No line tells again what another line told: the close lands the answer in new words. The episode is one short story, not a tour: chapter 1 says the hook, in the format's own opening, and asks its question; each chapter after it is the next step toward the answer, never one more country, period or kind; the last chapter gives the answer in so many words, and it claims only what the article says. The show has a made-up name of its own, never "WikiTV" or the article's title alone.${part ? ` This is part ${part.n}: its story is "${part.hook}", and nothing the earlier parts told is told again.` : ""}`;
+Remember: ${foreign ? `show, every title and every line in ${language}; format, bible, voice and beats in English. ` : "Everything is written in English: a host's foreign accent is how the lines are spoken, never the language they are written in. "}In every chapter with the host on screen, the beat says what is behind the host (the real place, or the studio's wall map, video wall or model showing what the line is about) and the one thing the host does with it (walks through it, picks it up, steps over and points it out). Never just the host at the desk. ${frame ? "The frame is in every line, title and picture: read alone, a line still sounds like this format and no other, and still states its fact. Lines and facts name only real people, places and things from the article, never the show's cast, and nothing in them is made up for the plot. A title names the specific thing in its chapter, never a move such as 'Previously' or 'Cliffhanger'. " : ""}${input.serious ? "" : "At least two chapters in three are scenes with actors in them, playing the fact out with one event and a reaction; B-roll is only the cutaway between scenes. "}Every beat is a rich picture: the subject at its busiest true moment, with the hour and its light, the life around it and something moving in the air. No line tells again what another line told: the close lands the answer in new words. The episode is one short story, not a tour: ${part ? "chapter 1 says this part's hook and asks its question in the format's voice, but NOT with the format's opening line (the show opened in part 1: no 'It was a night like any other', 'In a world', 'Today we're finding out', 'This just in' or 'Previously on' here), as if the host simply went on talking;" : "chapter 1 says the hook, in the format's own opening, and asks its question;"} each chapter after it is the next step toward the answer, never one more country, period or kind; the last chapter gives the answer in so many words, and it claims only what the article says. The show has a made-up name of its own, never "WikiTV" or the article's title alone.${part ? ` This part's story is "${part.hook}", nothing the earlier parts told is told again, and chapter 1 starts in the middle of the programme: no welcome and no "part ${part.n}".${part.last ? "" : " The last chapter ends on the answer, with no goodbye."}` : " When parts lists more than one story, the last chapter ends on the answer, with no goodbye or sign-off."}`;
 }
 
 /** How a serious episode's narrator performs every line, whatever style was asked for. */
 const SERIOUS_DELIVERY = "speaking every line in a calm, measured cadence";
 
-/** The most words a host can say clearly in one ~12 second clip. */
-export const MAX_LINE_WORDS = 34;
+/** The most words a host can say in the longest clip (15 seconds) at a slow delivery: a longer line is cut off when the clip ends. */
+export const MAX_LINE_WORDS = 28;
 /** Fewest words the script editor may cut a line to: under this a chapter is over before its scene has played. */
-export const MIN_LINE_WORDS = 22;
+export const MIN_LINE_WORDS = 18;
 
 /**
- * How long a chapter's clip is, in seconds: as long as its line takes to say,
- * at about 2.4 words a second with a breath at each end. So a short line never
- * leaves its clip running on in silence, and a long one is never cut off when
- * the clip ends. Never under 8 seconds, so its scene has time to play, and
- * never over 15, the longest clip Pika H3 Flex films.
+ * How long a chapter's clip is, in seconds: as long as its line takes to say.
+ * The rate is a slow one, two words a second with a second's breath at each
+ * end, because several show styles speak slowly on purpose (a whisper with
+ * long pauses, a trailer growl) and a line cut off mid-sentence is worse than
+ * a beat of picture after it. Never under 8 seconds, so the scene has time to
+ * play, and never over 15, the longest clip Pika H3 Flex films.
  */
 export function clipSeconds(line: string): 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 {
-  return Math.max(8, Math.min(15, Math.ceil(spokenWords(line) / 2.4 + 1.5))) as ReturnType<typeof clipSeconds>;
+  return Math.max(8, Math.min(15, Math.ceil(spokenWords(line) / 2 + 2))) as ReturnType<typeof clipSeconds>;
 }
 
 /**
- * Keep a spoken line short enough for one clip. The planner is asked for 25-32
+ * Keep a spoken line short enough for one clip. The planner is asked for 20-26
  * words, but the Workers AI fallback model often writes 30 or 40: too long to
- * say in 12 seconds. Cut where a clause really ends (a full stop, a semicolon
+ * say in one clip. Cut where a clause really ends (a full stop, a semicolon
  * or colon, or before ", and" / ", while" / ", which"...), keeping at least 10
  * words. With no such place, leave the line alone: long beats garbled.
  */
@@ -641,7 +645,7 @@ export const SCRIPT_SYSTEM = `You are the head writer of WikiTV, a TV channel th
 
 9. Write it to be heard. Short clauses, the important word at the end, numbers said simply ("fifty kilos", "under a gram"). Never technical terms the viewer can't picture unless the line says what they are.
 
-Each line is one or two full sentences, 22-32 words, so it fills 12 seconds of speech. Only the spoken words: no stage directions, nothing in brackets, no quotes inside, no exclamation marks unless the host's delivery calls for them.
+Each line is one or two full sentences, 18-26 words, never more: a clip is at most 15 seconds, and a longer line is cut off before the host finishes it. Only the spoken words: no stage directions, nothing in brackets, no quotes inside, no exclamation marks unless the host's delivery calls for them.
 
 A join that doesn't work, from a real episode about pizza:
 "That very word first appeared in a chilling document demanding a tenant give the bishop of Gaeta twelve pizzas annually. Which led directly to the streets of Naples."
@@ -656,17 +660,17 @@ Reply with the order and the voiceover only.`;
 /** What the script editor reads about one chapter. */
 export type ScriptChapter = Pick<Chapter, "title" | "beat" | "line" | "dark" | "host"> & { fact?: string };
 
-export function scriptMessage(r: { title: string; serious: boolean; vibe?: Vibe; show: string; format: string; voice?: string; story?: string; chapters: ScriptChapter[]; lang?: string }): string {
+export function scriptMessage(r: { title: string; serious: boolean; vibe?: Vibe; show: string; format: string; voice?: string; story?: string; chapters: ScriptChapter[]; lang?: string; /** Which part of a series this is, and whether another follows. */ joins?: { before: boolean; after: boolean } }): string {
   const language = languageName(r.lang);
   const chapters = r.chapters
     .map((c, i) => [
-      `Chapter ${i + 1}${i === 0 ? " (already on air: keep its line exactly)" : i === r.chapters.length - 1 ? " (planned as the close)" : ""}: "${c.title}"${c.dark ? " (dark: play it plain)" : ""}`,
+      `Chapter ${i + 1}${i === 0 ? " (already on air: keep its line exactly)" : i === r.chapters.length - 1 ? (r.joins?.after ? " (the last here, but the programme goes straight on: it ends on its answer, with no goodbye, sign-off or 'next time')" : " (planned as the close)") : ""}: "${c.title}"${c.dark ? " (dark: play it plain)" : ""}`,
       c.fact ? `Fact: ${c.fact}` : "",
       `Shot: ${c.beat}${c.host ? " The host is on screen." : " The host speaks off-screen."}`,
       i === 0 || !c.fact ? `${i === 0 ? "Line (on air, keep exactly)" : "Draft, for its facts only"}: ${c.line}` : "",
     ].filter(Boolean).join("\n"))
     .join("\n\n");
-  return `Article: ${r.title}${language === "English" ? "" : `\n${inLanguage(language, "the whole voiceover")} Each passage fills 12 seconds of unhurried speech: as much as 22-32 English words say.`}
+  return `Article: ${r.title}${language === "English" ? "" : `\n${inLanguage(language, "the whole voiceover")} Each passage fills 12 seconds of unhurried speech: as much as 18-26 English words say, never more.`}
 Show: "${r.show}" (${r.format})${r.serious ? "\nThis is a SERIOUS topic: a sober, respectful documentary, every line plain and calm, no jokes." : r.vibe && r.vibe !== "auto" ? `\nShow style: ${VIBES[r.vibe].hint}\nThe frame, which every passage speaks in: ${VIBES[r.vibe].frame}` : ""}
 Host: ${r.voice?.trim() || "the show's narrator"}
 ${r.story ? `Story: ${r.story}\n` : ""}
@@ -731,7 +735,7 @@ export type PlanResponse = {
 
 /** What the Worker tells the injected client about the page it is on. */
 /** Which part of an article's series an episode is, and what the parts before it told. */
-export type EpisodePart = { n: number; told: string[]; hook: string };
+export type EpisodePart = { n: number; told: string[]; hook: string; /** No part follows this one. */ last: boolean };
 
 export type PageData = { /** Which part of the article's series to watch: 1 unless the link says otherwise. */ part: number; slug: string; title: string; lang: string; watchable: boolean; autoWatch: boolean; vibe: Vibe; mobile: boolean; mainPage: boolean; analytics: Analytics | null };
 
