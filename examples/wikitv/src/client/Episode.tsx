@@ -35,8 +35,6 @@ export type OnAir = { show: string; chapter: number; total: number; title: strin
 
 const JOKES = [
   "Reading every citation so you don't have to",
-  "Arguing on the Talk page",
-  "Reverting vandalism",
   "Adding [citation needed] to the script",
   "Hiring an over-qualified narrator",
   "Building a set out of infoboxes",
