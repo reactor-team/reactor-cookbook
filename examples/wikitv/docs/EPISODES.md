@@ -11,7 +11,9 @@ article.ts            api.ts      api.ts   api.ts                         Episod
 
 Three quick language-model calls prepare the episode: the **planner** (once),
 the **script editor** (once, while chapter 1 is filmed) and the **director**
-(once per chapter). Pika H3 Flex, a real-time video model on
+(once per chapter). The planner and chapter 1's director are asked for when
+the article page lands, before anyone presses Watch (see "Starting before
+Watch" below). Pika H3 Flex, a real-time video model on
 Reactor, films it. The language-model calls are small and fast on purpose,
 because most of them run while the viewer is already watching.
 
@@ -401,6 +403,32 @@ in the guide, and every later chapter with the host on screen uses it. Box
 accuracy matters: Gemini 3.5 Flash found heads well in tests; Flash Lite often
 missed.
 
+## Starting before Watch
+
+The plan takes 20-30 s to write, and chapter 1's shot can't be written before
+it, so an episode that only started planning at Watch showed nothing for about
+half a minute. So `warm()` in `src/client/prefetch.ts` asks for both as soon as
+an article page is on screen (a tab opened in the background waits until it is
+looked at), and again when the viewer picks another show style. On the Main
+Page it plans today's featured article, which Watch opens there.
+
+The episode asks for them in the same words, built by `planBody()` and
+`directorBody()`, through `ask()`, which gives a request already made on the
+page the answer to the first one, even while it is still on its way. So Watch
+pressed halfway through planning waits only for the rest of it, and nothing is
+asked twice. Chapter 1's shot is always the same request: it never continues a
+clip, the host's face isn't caught yet, and no prompts come before it.
+
+`cached()` in `src/worker/api.ts` keeps planning after the viewer has left the
+page, under `waitUntil`, and keeps the plan, so the next visit gets it at once.
+A Worker keeps going for up to 30 s after its caller has gone, about as long as
+a plan takes.
+
+This spends a plan and a shot on every article page someone opens, watched or
+not: on the default models, a DeepSeek call on Workers AI and a Gemini 3.5
+Flash-Lite call. Pages already planned that day cost nothing. To plan only at
+Watch, remove the two `warm()` effects in `src/client/App.tsx`.
+
 ## 6. Filming and playing
 
 `send()` in `src/client/Episode.tsx` uploads the picture once per session
@@ -467,7 +495,8 @@ Measured on the deployed app:
 | Script editor (DeepSeek V4.1 Flash on Workers AI) | 4-5 s, while chapter 1 films (measured locally) | 14-38 s (then the plan's script is kept) |
 | Director, each chapter (Gemini 3.5 Flash-Lite) | about 2 s | about 3 s, sometimes much longer |
 | Filming a 10 s clip | 7-8 s | 7-8 s |
-| First picture after Watch | not yet measured with this planner | 30-60 s |
+| First picture after Watch, page open long enough to plan | about 15 s (measured locally: the session opening, then chapter 1 filmed) | about 15 s |
+| First picture after Watch, planning from Watch | about 35 s (measured locally: a 17-21 s plan, then the above) | 30-60 s |
 
 A 10-second clip takes 7 to 8 seconds to film, so keeping two clips ahead is
 enough for smooth playback. Clips are now 12 seconds, which hasn't been timed

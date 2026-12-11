@@ -266,7 +266,9 @@ the prompts, the timings, and how to use another source than Wikipedia.
 
 - **Watch fails at once.** `REACTOR_API_KEY` is missing or wrong. The bar shows
   the reason.
-- **The first picture takes a minute.** The app is using the Workers AI
+- **The first picture takes a minute.** The article is planned when its page
+  opens; Watch pressed at once still waits for the plan. If it is slow even after
+  the page has been open a while, the app is using the Workers AI
   fallback. `npx wrangler tail` shows a line starting `llm:` with the reason;
   "Payment Required" means AI Gateway has no credits.
 - **No sound on iPhone.** Sound starts when you tap Watch. If an episode started

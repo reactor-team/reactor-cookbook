@@ -5,6 +5,7 @@ import { track } from "./analytics";
 import type { Mode, OnAir } from "./Episode";
 import { Intro, introSeen, markIntroSeen } from "./Intro";
 import { PoweredBy } from "./PoweredBy";
+import { warm } from "./prefetch";
 import { RemixButton, RemixPanel } from "./Remix";
 import { freezePage, hidePageBehind, pageIntoScreen, pageOutOfScreen, unfreezePage } from "./transitions";
 import { APP } from "../shared/config";
@@ -15,6 +16,21 @@ import { MARK_H, MARK_LINES, MARK_W } from "../shared/mark";
 // Wikipedia page gets a small script and the TV is still there by the time Watch is pressed.
 let Episode: (typeof import("./Episode"))["default"] | null = null;
 const loadEpisode = () => import("./Episode").then((m) => void (Episode = m.default));
+
+/** Run `fn` once the page is on screen: a tab opened in the background spends nothing until it is looked at. */
+function whenVisible(fn: () => void): () => void {
+  if (document.visibilityState === "visible") {
+    fn();
+    return () => {};
+  }
+  const onChange = () => {
+    if (document.visibilityState !== "visible") return;
+    document.removeEventListener("visibilitychange", onChange);
+    fn();
+  };
+  document.addEventListener("visibilitychange", onChange);
+  return () => document.removeEventListener("visibilitychange", onChange);
+}
 
 type Stage = "idle" | Mode;
 /** What started an episode, for analytics. */
@@ -179,6 +195,18 @@ export function App({ page }: { page: PageData }) {
     const a = document.querySelector<HTMLAnchorElement>("#mp-tfa b a[href], #mp-tfa p > a[href]");
     if (a) setFeatured({ path: new URL(a.href).pathname, title: a.textContent?.trim() || "today's featured article" });
   }, [page.mainPage]);
+
+  // Plan the episode now, so Watch has it at once: the plan takes 20-30 s, and it is why the first
+  // picture was slow. Again when another show style is picked; a plan already made costs nothing.
+  useEffect(() => {
+    if (page.watchable) return whenVisible(() => void warm(page, vibe, page.part));
+  }, [page, vibe]);
+  // On the Main Page, today's featured article, which Watch opens: everyone's first visit plans the same one.
+  useEffect(() => {
+    if (!featured) return;
+    const slug = decodeURIComponent(featured.path.replace(/^\/wiki\//, ""));
+    return whenVisible(() => void warm({ slug, lang: page.lang }, vibe, 1));
+  }, [featured, vibe, page.lang]);
 
   function watchFeatured(source: Source) {
     if (!featured) return;

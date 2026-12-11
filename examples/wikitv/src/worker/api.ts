@@ -94,15 +94,19 @@ function keep(env: Env, ctx: ExecutionContext, key: string, value: unknown): voi
 /**
  * Answer from the EPISODES store when `key` is in it. Otherwise run `make`, and keep a good
  * answer for a day. Without a key or the store, or if the store fails, `make` runs as before.
+ *
+ * The page asks for its plan as soon as it lands (src/client/prefetch.ts), and the viewer may
+ * leave before it is written. `make` runs on under waitUntil, so the work done is kept, and the
+ * next visit gets it at once. (A Worker keeps going for up to 30 s after its caller has gone.)
  */
 async function cached(env: Env, ctx: ExecutionContext, key: string | null, make: () => Promise<Response>): Promise<Response> {
   if (!key) return make();
   const started = Date.now();
   const hit = await recall<object>(env, key);
   if (hit) return json({ ...hit, cached: true, ms: Date.now() - started });
-  const res = await make();
-  if (res.ok) keep(env, ctx, key, await res.clone().json());
-  return res;
+  const made = make();
+  ctx.waitUntil(made.then(async (res) => void (res.ok && (await store(env, key, await res.clone().json())))).catch((e) => console.warn("cache: not stored", e)));
+  return made;
 }
 
 /** At most `max` chapters. Over that, drop the ones just before the sign-off, keeping the cold open and the sign-off. */

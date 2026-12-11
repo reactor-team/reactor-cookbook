@@ -94,6 +94,7 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | Another LLM or provider | `src/worker/llm.ts`, and `PLAN_MODEL` / `DIRECTOR_MODEL` / `VISION_MODEL` in `wrangler.jsonc` |
 | How the host's face is kept the same | `src/client/host.ts`, `face()` in `src/worker/api.ts`, `FaceSchema` in `src/shared/schemas.ts` |
 | The page-to-TV animation | `src/client/transitions.ts` |
+| What is planned before Watch is pressed, or planning only at Watch | `warm()` in `src/client/prefetch.ts` and the two effects that call it in `src/client/App.tsx`. See "Starting before Watch" in `docs/EPISODES.md`. |
 | The snow on the TV's screen while the episode is planned | `src/client/Static.tsx`, `wtv-snow` in `src/client/client.css` |
 | The downloaded file or its watermark | `src/client/recorder.ts` (`drawBug()` draws the mark) |
 | Pause and Play | `src/client/timeshift.ts`, and `pause()` / `play()` in `src/client/Episode.tsx` |

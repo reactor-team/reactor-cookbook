@@ -13,6 +13,7 @@ import { ShareLink, sharesVideo, watchUrl } from "./Share";
 import { track } from "./analytics";
 import { untilStill } from "./signoff";
 import { Topics } from "./Topics";
+import { ask, clipFormat, directorBody, planBody, type PlanAnswer, type ShotAnswer } from "./prefetch";
 
 import { APP, EPISODE } from "../shared/config";
 
@@ -183,14 +184,12 @@ function Episode(props: {
     if (started.current) return;
     started.current = true;
     void (async () => {
-      const planning = fetch("/api/plan", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: page.slug, lang: page.lang, vibe, part: page.part }),
-      }).then(async (res) => {
-        const data = (await res.json()) as Partial<PlanResponse> & { error?: string };
-        if (!res.ok || !data.plan) throw new Error(data.error ?? "The showrunner failed.");
-        say(`plan (${((data.ms ?? 0) / 1000).toFixed(1)}s${data.cached ? ", from the cache" : ""}): ${data.plan.show}, ${data.plan.chapters.length} chapters${data.serious ? ", played straight" : ""}`);
+      // Usually asked for already, when the page landed (see prefetch.ts): this gets that answer.
+      const t0 = performance.now();
+      const planning = ask<PlanAnswer>("/api/plan", planBody(page, vibe, page.part)).then(({ ok, data }) => {
+        if (!ok || !data.plan) throw new Error(data.error ?? "The showrunner failed.");
+        const waited = ((performance.now() - t0) / 1000).toFixed(1);
+        say(`plan (${((data.ms ?? 0) / 1000).toFixed(1)}s${data.cached ? ", from the cache" : ""}, ready ${waited}s after Watch): ${data.plan.show}, ${data.plan.chapters.length} chapters${data.serious ? ", played straight" : ""}`);
         seriousRef.current = Boolean(data.serious);
         setSerious(Boolean(data.serious));
         return data.plan;
@@ -502,36 +501,16 @@ function Episode(props: {
     const pic = chapter.pictureSrc;
     // Once the host's face has been caught, every chapter that shows the host gets it as <Picture 1>.
     const host = chapter.host ? (hostRef.current?.ref ?? null) : null;
-    const pictures = (host ? 1 : 0) + (pic ? 1 : 0);
-    const format: ClipFormat = from || pictures ? { kind: "ref2va", pictures, tail: from ? 1 : null, host: Boolean(host) } : { kind: "t2va" };
+    const format = clipFormat(chapter, from, Boolean(host));
     const t0 = performance.now();
     let text = "";
     let kept = false;
     try {
-      const res = await fetch("/api/director", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          serious: seriousRef.current,
-          title: page.title,
-          lang: page.lang,
-          show: p.show,
-          format: p.format,
-          bible: p.bible,
-          voice: p.voice,
-          chapter,
-          number: index + 1,
-          total: p.chapters.length,
-          picture: chapter.pictureCaption ?? undefined,
-          recent: recent.current,
-          clip: format,
-          nextBeat: p.chapters[index + 1]?.beat,
-        }),
-      });
-      const data = (await res.json()) as { prompt?: string; cached?: boolean; error?: string };
+      // Chapter 1's shot was usually asked for when the page landed (see prefetch.ts), in these same words.
+      const { ok, status, data } = await ask<ShotAnswer>("/api/director", directorBody(page, p, seriousRef.current, index, recent.current, format));
       kept = Boolean(data.cached);
-      if (res.ok && data.prompt) text = data.prompt;
-      else say(`director: ${data.error ?? res.status}; improvising`);
+      if (ok && data.prompt) text = data.prompt;
+      else say(`director: ${data.error ?? status}; improvising`);
     } catch {
       say("director: request failed; improvising");
     }
@@ -1029,13 +1008,9 @@ function Episode(props: {
     if (!plan?.next || preparedNext.current || onAir === null || onAir < total - 2) return;
     preparedNext.current = true;
     const t0 = performance.now();
-    void fetch("/api/plan", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ slug: page.slug, lang: page.lang, vibe, part: page.part + 1 }),
-    })
-      .then((res) => res.json() as Promise<Partial<PlanResponse>>)
-      .then((data) => {
+    // Through ask(), so the next part's episode, mounted on this page, gets this answer even if it starts first.
+    void ask<PlanAnswer>("/api/plan", planBody(page, vibe, page.part + 1))
+      .then(({ data }) => {
         if (!data.plan) return;
         say(`part ${page.part + 1} planned ahead (${((performance.now() - t0) / 1000).toFixed(1)}s)`);
         return editScript(data.plan, page.part + 1);
