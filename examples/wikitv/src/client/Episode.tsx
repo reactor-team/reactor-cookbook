@@ -1081,7 +1081,7 @@ export function Episode(props: {
               <div className="wtv-overlay">
                 <Static />
                 <div className="wtv-tuning">
-                  <div className="wtv-tuning-title">Now tuning to</div>
+                  <div className="wtv-tuning-title">Now tuning to{page.part > 1 ? ` part ${page.part}` : ""}</div>
                   <div className="wtv-tuning-article">{page.title}</div>
                   <ul className="wtv-steps">
                     {steps.map((s, i) => (
