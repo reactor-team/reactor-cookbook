@@ -1,0 +1,13 @@
+# A larger network, for bench.py: long enough sequences and enough compute per
+# step that splitting the step across GPUs pays for the exchanges.
+#   python bench.py --config parallel_dit_large.yaml
+strategy: none
+world_size: 1
+hidden: 2048
+heads: 16
+layers: 24
+channels: 16
+frames: 4
+grid: 64
+patch: 4
+denoise_steps: 4
