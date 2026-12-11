@@ -1279,17 +1279,6 @@ function Episode(props: {
               {page.lang !== "en" && <input type="hidden" name="lang" value={page.lang} />}
               <kbd className="wtv-kbd" aria-hidden="true">⌘K</kbd>
             </form>
-            {!guideOpen && (
-              <button
-                type="button"
-                className="wtv-round wtv-top-guide"
-                onClick={() => setGuideOpen(true)}
-                title="Control room: every chapter's prompt, the script and the log"
-                aria-label="Show the control room"
-              >
-                <Icon name="panelOpen" size={21} />
-              </button>
-            )}
           </div>
         </div>
         <div className={`wtv-tv-controls${stripOpen ? "" : " wtv-strip-off"}`}>
@@ -1348,7 +1337,7 @@ function Episode(props: {
               <button type="button" className={`wtv-key wtv-key-cc${captions ? " on" : ""}`} onClick={() => setCaptions((c) => !c)} title="Captions" aria-pressed={captions}>
                 <span>CC</span>
               </button>
-              {/* Tablets and phones, where the top row's key is hidden: the control room, under the picture. */}
+              {/* The control room: a drawer on a wide screen, the list under the picture on a narrower one. */}
               <button
                 type="button"
                 className={`wtv-key wtv-key-guide${guideOpen ? " on" : ""}`}

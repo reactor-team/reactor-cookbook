@@ -1014,11 +1014,11 @@ ol.wtv-intro-steps li::marker { font: 600 13px var(--wtv-mono); color: var(--wtv
 @media (min-width: 1001px) {
   .wtv-tv:not(.wtv-mode-pip) .wtv-now { scale: .7; transform-origin: left bottom; max-width: min(68.5%, 1086px); }
 }
-/* The show style, as on the article's bar. Below 1001px .wtv-top is hidden, and the switch by the volume takes over. */
+/* The show style, as on the article's bar. Below 1001px only the search is left of .wtv-top, and the switch by the volume takes over. */
 .wtv-top .wtv-vibe select { height: 48px; border-radius: 26px; font-size: 15px; }
 .wtv-top .wtv-vibe select:disabled { opacity: .6; cursor: default; }
 @media (min-width: 1001px) {
-  .wtv-tv:not(.wtv-mode-pip) .wtv-style, .wtv-tv .wtv-key-guide { display: none; }
+  .wtv-tv:not(.wtv-mode-pip) .wtv-style { display: none; }
 }
 /* The row shares its line with the two logos, which end 470px from the left. Up to 1280px its keys are
    compact, and just above the tablet layout the search field and the style give a little more, so it stops short of them. */
@@ -1481,8 +1481,6 @@ a.wtv-powered, a.wtv-powered:visited { color: #e9d9cf; }
 .wtv-vibe select { padding-right: 34px; background-position: right 14px center, 0 0, 0 0; background-size: auto, 100% 100%, 100% 100%; background-repeat: no-repeat; }
 .wtv-btn:focus-visible, a.wtv-btn:focus-visible, .wtv-off:focus-visible { outline: none; box-shadow: var(--wtv-key-shadow), 0 0 0 3px rgba(255,138,82,.28); }
 /* Top right, beside search: opens the control room. */
-.wtv-top .wtv-top-guide { width: 48px; height: 48px; margin-left: -9px; color: var(--wtv-white); border: 1px solid rgba(255,230,206,.36); background: linear-gradient(180deg, rgba(56,41,42,.9), rgba(24,15,18,.9)); box-shadow: 0 4px 12px rgba(0,0,0,.32); -webkit-backdrop-filter: blur(15px); backdrop-filter: blur(15px); }
-.wtv-top .wtv-top-guide:hover { border-color: rgba(255,230,206,.6); background: linear-gradient(180deg, rgba(72,54,54,.92), rgba(32,21,24,.92)); }
 /* Tuning in, before the first picture: the card sits in the space above the
    prints, and shrinks with the screen's height so the prints never cover it. */
 @media (min-width: 1001px) {
