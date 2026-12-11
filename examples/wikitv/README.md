@@ -225,7 +225,7 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/client/Share.tsx` | The share panel: the device's share sheet with the video, and posts that save the video as they open. |
 | `src/client/signoff.ts` | Tells when the last clip has really finished playing, so the end card doesn't cut it off. |
 | `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |
-| `src/client/signal.ts` | The page tuning in like a weak analog channel while the episode is planned (snow drawn once and only moved, scanlines and a grey wash, so the GPU does it all). The TV's own snow (`Static.tsx`) uses the same snow. |
+| `src/client/Static.tsx` | The snow on the TV's screen while it tunes in, signs off or fails: one picture of noise drawn once, and a CSS animation that jumps it about 25 times a second, so the compositor does it all. |
 | `src/client/Intro.tsx` | The welcome shown on a first visit. |
 | `src/client/Remix.tsx` | The Remix button and panel. |
 | `src/client/analytics.ts` | Loads PostHog when the Worker has a key, and the list of events. |

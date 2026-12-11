@@ -97,14 +97,6 @@
 .wtv-spinner { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.2); border-top-color: var(--wtv-marker); animation: wtv-spin .8s linear infinite; flex: none; }
 .wtv-rec { width: 10px; height: 10px; border-radius: 50%; background: var(--wtv-accent); box-shadow: 0 0 10px var(--wtv-accent); animation: wtv-blink 1.2s steps(2) infinite; flex: none; display: inline-block; }
 
-/* Tuning in: the page as a weak analog channel (see signal.ts). */
-.wtv-signal { position: fixed; inset: 0; z-index: 45; pointer-events: none; overflow: hidden; contain: strict; }
-.wtv-signal > * { position: absolute; display: block; opacity: 0; will-change: transform, opacity; }
-.wtv-signal canvas { left: 0; top: 0; transform-origin: 0 0; image-rendering: pixelated; }
-.wtv-signal-wash { position: fixed; inset: 0; z-index: 44; display: block; pointer-events: none; opacity: 0; background: #808080; mix-blend-mode: saturation; will-change: opacity; }
-.wtv-signal-dim { inset: 0; background: #000; will-change: opacity; }
-.wtv-signal-lines { inset: 0; background: repeating-linear-gradient(180deg, rgba(0,0,0,.55) 0 1px, transparent 1px 3px); will-change: opacity; }
-.wtv-signal-hum { left: 0; right: 0; top: 0; height: 22vh; background: linear-gradient(180deg, transparent, rgba(0,0,0,.35) 35%, rgba(255,255,255,.06) 55%, rgba(0,0,0,.3) 70%, transparent); }
 /* ---- theater ----
    The episode plays as a broadcast: the picture fills the screen edge to edge,
    the article's name and the narration sit over it, the transport runs along
@@ -291,7 +283,9 @@ a.wtv-source:hover { text-decoration: none; color: var(--wtv-gold); }
 /* While the TV takes a new size (see place() in Episode.tsx), nothing inside it eases into place. */
 .wtv-tv.wtv-snap, .wtv-tv.wtv-snap *, .wtv-tv.wtv-snap *::before, .wtv-tv.wtv-snap *::after { transition: none !important; }
 .wtv-static { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.wtv-static canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: pixelated; will-change: transform; }
+.wtv-static canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; image-rendering: pixelated; transform: scale(4); will-change: transform; animation: wtv-snow .64s step-end infinite; }
+/* Sixteen places for the one picture of snow, 40 ms each: within the 192px it reaches past the screen on every side (PAD in Static.tsx). */
+@keyframes wtv-snow { 0% { transform: translate3d(-164px, -76px, 0) scale(4); } 6.25% { transform: translate3d(-200px, -332px, 0) scale(4); } 12.5% { transform: translate3d(-24px, -36px, 0) scale(4); } 18.75% { transform: translate3d(-272px, -48px, 0) scale(4); } 25% { transform: translate3d(-184px, -296px, 0) scale(4); } 31.25% { transform: translate3d(-28px, -256px, 0) scale(4); } 37.5% { transform: translate3d(-108px, -16px, 0) scale(4); } 43.75% { transform: translate3d(-44px, -220px, 0) scale(4); } 50% { transform: translate3d(-212px, -32px, 0) scale(4); } 56.25% { transform: translate3d(-120px, -44px, 0) scale(4); } 62.5% { transform: translate3d(-280px, -216px, 0) scale(4); } 68.75% { transform: translate3d(-28px, -288px, 0) scale(4); } 75% { transform: translate3d(-60px, -112px, 0) scale(4); } 81.25% { transform: translate3d(-320px, -320px, 0) scale(4); } 87.5% { transform: translate3d(-296px, -28px, 0) scale(4); } 93.75% { transform: translate3d(-292px, -296px, 0) scale(4); } }
 .wtv-static-lines { position: absolute; inset: 0; background: repeating-linear-gradient(180deg, rgba(0,0,0,.55) 0 1px, transparent 1px 3px); opacity: .5; }
 .wtv-static-hum { position: absolute; left: 0; right: 0; top: -25%; height: 25%; background: linear-gradient(180deg, transparent, rgba(255,255,255,.08) 50%, transparent); animation: wtv-hum 7s linear infinite; will-change: transform; }
 @keyframes wtv-hum { to { transform: translateY(500%); } }
