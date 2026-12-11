@@ -75,7 +75,8 @@ export async function proxyWiki(req: Request, url: URL, dev: boolean, analytics:
         const cls = el.getAttribute("class") ?? "";
         page.ns0 = /\bns-0\b/.test(cls);
         page.mainPage = /\bpage-Main_Page\b/.test(cls);
-        el.setAttribute("class", `${cls} wtv-proxied`);
+        // ?watch=tv (the end card's links) goes straight to the TV: the article stays out of sight until the script takes over.
+        el.setAttribute("class", `${cls} wtv-proxied${url.searchParams.get("watch") === "tv" ? " wtv-direct" : ""}`);
         el.prepend(`<div id="wtv-bar-placeholder"></div><div id="wtv-page">`, { html: true });
         el.onEndTag((end) => {
           const data: PageData = pageData(url, lang, page, analytics);
@@ -222,6 +223,8 @@ function headTags(dev: boolean): string {
   return `<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <style>
   #wtv-page{padding-top:var(--wtv-bar-h,48px)}
+  body.wtv-direct{background:#140f10}
+  .wtv-direct #wtv-page{visibility:hidden}
   #wtv-bar-placeholder{position:fixed;top:0;left:0;right:0;height:var(--wtv-bar-h,48px);background:#171412;z-index:60}
   .wtv-wiki-logo{display:inline-flex;align-items:center;gap:12px;color:#1f1a19}
   .wtv-wiki-logo .wtv-mark{display:block;flex:none;width:auto;height:26px;opacity:.6}

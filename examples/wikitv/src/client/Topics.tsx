@@ -53,7 +53,7 @@ async function pickTopics(lang: string, vibe: Vibe, except: string): Promise<Top
   const query = new URLSearchParams({ action: "query", format: "json", formatversion: "2", origin: "*", redirects: "1", titles: titles.join("|"), prop: "pageimages", piprop: "thumbnail", pithumbsize: "320", pilimit: "max", ...there });
   const res = await fetch(`https://en.wikipedia.org/w/api.php?${query}`);
   const pages = ((await res.json()) as { query?: { pages?: Page[] } }).query?.pages ?? [];
-  const link = new URLSearchParams({ watch: "1", vibe });
+  const link = new URLSearchParams({ watch: "tv", vibe });
   if (lang !== "en") link.set("lang", lang);
   return pages
     .flatMap((p) => {

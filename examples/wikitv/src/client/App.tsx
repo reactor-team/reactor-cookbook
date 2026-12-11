@@ -207,7 +207,10 @@ export function App({ page }: { page: PageData }) {
 
   // Arriving with ?watch: let the page land, then start.
   useEffect(() => {
-    if (!page.autoWatch || !page.watchable) return;
+    // From the end card of another episode (?watch=tv) the article was served out of sight, and the TV comes
+    // on at once, without the page shrinking into it. A page that can't be watched is shown after all.
+    const direct = document.body.classList.contains("wtv-direct");
+    if (!page.autoWatch || !page.watchable) return document.body.classList.remove("wtv-direct");
     // A reload of the TV is already on the TV's own entry, and starts the episode again.
     // A watch link lands on the article's entry: Back from the TV should show the article, not start again.
     if (history.state !== WATCHING) {
@@ -216,7 +219,7 @@ export function App({ page }: { page: PageData }) {
       url.searchParams.delete("part");
       history.replaceState(null, "", url);
     }
-    const t = setTimeout(() => start("link"), history.state === WATCHING ? 150 : 700);
+    const t = setTimeout(() => start("link"), direct ? 0 : history.state === WATCHING ? 150 : 700);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -302,6 +305,7 @@ export function App({ page }: { page: PageData }) {
     else
       loadEpisode().then(open, () => {
         setStage("idle");
+        document.body.classList.remove("wtv-direct");
         leaveHistory();
         setToast("The TV could not be loaded. Check your connection and try again.");
       });

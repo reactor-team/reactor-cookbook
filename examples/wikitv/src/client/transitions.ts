@@ -83,7 +83,9 @@ export async function pageIntoScreen(screen: HTMLElement) {
   freezePage();
   p.classList.add("wtv-in-tv");
   const end = fit(restingRect(screen), 14);
-  if (!reduced()) {
+  // Served out of sight (see wtv-direct in wiki.ts): there is no page on screen to shrink.
+  const direct = document.body.classList.contains("wtv-direct");
+  if (!reduced() && !direct) {
     await p.animate(
       [
         { ...FULL, filter: "brightness(1) saturate(1)" },
@@ -103,6 +105,7 @@ export async function pageIntoScreen(screen: HTMLElement) {
   }
   p.getAnimations().forEach((a) => a.cancel());
   p.classList.add("wtv-hidden");
+  document.body.classList.remove("wtv-direct");
 }
 
 /** The reverse: the page reappears in `screen` and grows back to fill the window. */

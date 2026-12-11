@@ -1238,7 +1238,7 @@ function Episode(props: {
                     {canSave && !shareVideo && (
                       <button type="button" className="wtv-btn" onClick={() => void download()} disabled={saving}>⬇ Download</button>
                     )}
-                    <a className="wtv-btn" href={`/wiki/Special:Random?watch=1&vibe=${vibe}`}>🎲 Random article</a>
+                    <a className="wtv-btn" href={`/wiki/Special:Random?watch=tv&vibe=${vibe}`}>🎲 Random article</a>
                   </div>
                   <Topics lang={page.lang} vibe={vibe} except={page.title} />
                   <div className="wtv-end-credit">
