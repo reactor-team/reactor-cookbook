@@ -89,9 +89,11 @@ the step of the story plus the detail that makes it stick. The plan is also quic
 that runs over is cut before its sign-off.
 
 A clip is as long as its line takes to say: `clipSeconds()` in
-`src/shared/show.ts` gives each chapter 8 to 15 seconds from its word count,
-at a slow two words a second plus a breath at each end, because several show
-styles speak slowly on purpose. Lines are 20 to 26 words (28 at most,
+`src/shared/show.ts` gives each chapter 8 to 15 seconds from its word count:
+2.3 words a second plus a second and a half, measured on live clips. The
+clip prompt puts the spoken line first and says it starts at once; with the
+action first, H3 waits four to six seconds before speaking, and with several
+seconds to spare it says the line twice. Lines are 20 to 26 words (28 at most,
 `MAX_LINE_WORDS`): a longer one would not fit the longest clip. So a short line does
 not leave its clip running on in silence, and a long one is not cut off when
 the clip ends. An episode runs 60 to 90 seconds.

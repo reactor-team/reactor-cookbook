@@ -1509,7 +1509,7 @@ function describeSent(params: Record<string, unknown>): string {
 function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat, lang: string): string {
   const line = spokenLine({ line: c.line, voice: p.voice ?? "", onScreen: c.host, subject: format.kind === "ref2va" && Boolean(format.host) && c.host, lang });
   if (format.kind === "t2va") {
-    return `integrated_multimodal_description:\n[Shot 1] ${c.beat} ${p.bible} ${musicBed(fallbackMusic(c))}${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
+    return `integrated_multimodal_description:\n[Shot 1] ${musicBed(fallbackMusic(c))}${line} The line starts in the first second of the shot, with no silent lead-in, and is heard over the whole of the action: ${c.beat} ${p.bible} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
   }
   const article = format.pictures > (format.host ? 1 : 0) ? (format.host ? 2 : 1) : 0;
   const subjects = [
@@ -1519,5 +1519,5 @@ function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat, lang: st
   ]
     .filter(Boolean)
     .join("\n");
-  return `subject_definitions:\n${subjects}\n\nsummary:\n${format.tail ? "[video continuation]" : "[reference generation]"} ${c.title}.\n\nretention_analysis:\n${format.host ? "<Subject 1>: fully_preserved - the same host as in every other clip.\n" : ""}${article ? `<Subject ${article}>: fully_preserved - retain the defined appearance.\n` : ""}${format.tail ? `<Video ${format.tail}>: continue its final moment.` : ""}\n\ndetailed_description:\n[Shot 1] ${c.beat} ${p.bible} ${musicBed(fallbackMusic(c))}${line} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
+  return `subject_definitions:\n${subjects}\n\nsummary:\n${format.tail ? "[video continuation]" : "[reference generation]"} ${c.title}.\n\nretention_analysis:\n${format.host ? "<Subject 1>: fully_preserved - the same host as in every other clip.\n" : ""}${article ? `<Subject ${article}>: fully_preserved - retain the defined appearance.\n` : ""}${format.tail ? `<Video ${format.tail}>: continue its final moment.` : ""}\n\ndetailed_description:\n[Shot 1] ${musicBed(fallbackMusic(c))}${line} The line starts in the first second of the shot, with no silent lead-in, and is heard over the whole of the action: ${c.beat} ${p.bible} Slow push in. No on-screen text.\n\noverall_soundscape:\nAmbient sound of the scene under the narration.\n\nnon_diegetic_music:\n${fallbackMusic(c)}`;
 }

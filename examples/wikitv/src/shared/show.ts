@@ -370,15 +370,17 @@ export const MAX_LINE_WORDS = 28;
 export const MIN_LINE_WORDS = 18;
 
 /**
- * How long a chapter's clip is, in seconds: as long as its line takes to say.
- * The rate is a slow one, two words a second with a second's breath at each
- * end, because several show styles speak slowly on purpose (a whisper with
- * long pauses, a trailer growl) and a line cut off mid-sentence is worse than
- * a beat of picture after it. Never under 8 seconds, so the scene has time to
- * play, and never over 15, the longest clip Pika H3 Flex films.
+ * How long a chapter's clip is, in seconds: as long as its line takes to say,
+ * and little more. Measured on live clips, H3 speaks 2.3 to 3 words a second
+ * and, with the line first in the prompt (see assemblePrompt), starts within
+ * half a second. So: the words at the slow end of that, and a second and a half
+ * to spare. More spare is worse, not safer: given several seconds over, H3
+ * fills them by saying the line again, and the clip ends in the middle of
+ * that. Never under 8 seconds, so the scene has time to play, and never over
+ * 15, the longest clip Pika H3 Flex films.
  */
 export function clipSeconds(line: string): 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 {
-  return Math.max(8, Math.min(15, Math.ceil(spokenWords(line) / 2 + 2))) as ReturnType<typeof clipSeconds>;
+  return Math.max(8, Math.min(15, Math.ceil(spokenWords(line) / 2.3 + 1.5))) as ReturnType<typeof clipSeconds>;
 }
 
 /**
@@ -590,7 +592,10 @@ export function musicBed(music: string): string {
 export function assemblePrompt(shot: Shot, speech: Speech, clip: ClipFormat): string {
   const spoken = spokenLine({ ...speech, manner: shot.manner, subject: clip.kind === "ref2va" && Boolean(clip.host) && speech.onScreen });
   const music = shot.music?.trim() || "N/A";
-  const action = `${shot.shot.trim()} ${musicBed(music)}${spoken}`;
+  // The line comes first, and is told to start at once. With the action first and the line last, H3 plays
+  // the action in silence for four to six seconds (measured on live clips) and only then speaks, at about
+  // 2.8 words a second: the line then ends on the clip's last frame, or is cut off by it.
+  const action = `${musicBed(music)}${spoken} The line starts in the first second of the shot, with no silent lead-in, and is heard over the whole of the action: ${shot.shot.trim()}`;
   if (clip.kind === "t2va") {
     return `integrated_multimodal_description:\n[Shot 1] ${action} No on-screen text.\n\noverall_soundscape:\n${shot.soundscape.trim()}\n\nnon_diegetic_music:\n${music}`;
   }
