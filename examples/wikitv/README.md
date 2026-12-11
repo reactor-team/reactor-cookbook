@@ -45,8 +45,10 @@ and the later chapters are filmed while the earlier ones play.
 - **Show styles.** Nature documentary, breaking news, 3am infomercial, kids' TV,
   movie trailer, history reenactment, West Coast rap, Austrian bodybuilder, 80s
   glam rock, cooking show, sports commentary, film noir, telenovela or bedtime
-  story. Serious topics (wars, disasters, victims,
-  illness) always get a respectful documentary, whatever style you pick.
+  story. The TV shows the style and lets you switch it while you watch: the
+  chapters not filmed yet are told in the new one. Serious topics (wars,
+  disasters, victims, illness) always get a respectful documentary, whatever
+  style you pick.
 - **Remix.** A small button in the bar helps visitors make their own copy.
 
 ![The Octopus article with the WikiTV bar on top](./public/screenshot-page.jpg)
@@ -154,7 +156,7 @@ name your site (Wikimedia asks every client to identify itself), and
 | `REACTOR_API_KEY` | secret | Exchanged in the Worker for a 30-minute token that can open one video session. It never reaches the browser. |
 | `PLAN_MODEL` | `wrangler.jsonc` | The planner's model, and the check for serious topics. Default `@cf/deepseek-ai/deepseek-v4.1-flash-1017`. |
 | `SCRIPT_MODEL` | `wrangler.jsonc` | The script editor's model. Same default. |
-| `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model, called once per chapter. Default `google/gemini-2.5-flash-lite`. |
+| `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model, called once per chapter. Default `google/gemini-3.5-flash-lite`. |
 | `VISION_MODEL` | `wrangler.jsonc` | Finds the host's face in the video. Default `google/gemini-3.5-flash`. |
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
 | `EPISODES` | `wrangler.jsonc` | A Workers KV store that keeps each planned episode for a day, so the next viewer of the same article and show style starts without waiting for the planner. `npm run deploy` creates it the first time. |
@@ -178,8 +180,9 @@ When you press Watch:
 
 1. **Plan** (`/api/plan`). The Worker fetches the article's text and pictures.
    A quick check decides if the topic is serious. Then the planner returns the
-   episode: a show name, a host who stays the same in every chapter, and 9 to 15
-   chapters (two to three minutes), more for a longer article, each with what we see, the line the host says, and an article
+   episode: a show name, a host who stays the same in every chapter, and 5 or 6
+   chapters (60 to 90 seconds), and when the article holds more than one story, the
+   other stories as further parts that tell one story from the article, each with what we see, the line the host says, and an article
    picture to use, if any.
 2. **Direct** (`/api/director`). For each chapter, the director describes the
    shot: who is on screen, the action, the camera, the sounds, the music. The
@@ -187,7 +190,7 @@ When you press Watch:
    word for word, so the facts can't drift.
 3. **Film** (`src/client/Episode.tsx`). The browser opens a session on
    `reactor/pika-h3-flex` with a token from `/api/token` and queues each chapter
-   as a 12-second clip, two ahead of the one playing. A new scene starts a fresh
+   as a clip of 8 to 15 seconds (as long as its line takes to say), two ahead of the one playing. A new scene starts a fresh
    clip, with the article picture as a reference. A continuing scene extends the
    previous clip, so motion and sound carry across. The model streams picture
    and sound over WebRTC and plays the clips back to back.
@@ -242,8 +245,11 @@ the prompts, the timings, and how to use another source than Wikipedia.
 - **Pacing:** `EPISODE` in `src/shared/config.ts`. If clips take longer to film
   than to play, queue more ahead.
 - **Language model:** `PLAN_MODEL` and `DIRECTOR_MODEL` in `wrangler.jsonc`. An
-  id that starts with `@cf/` runs on Workers AI; a `google/…` id runs through
-  Cloudflare AI Gateway. To use another provider, change `src/worker/llm.ts`.
+  id that starts with `@cf/` runs on Workers AI; a `google/…`, `openai/…`,
+  `anthropic/…` or `meta/…` id runs through Cloudflare AI Gateway. If the
+  planner's model fails, Claude Haiku 5.5 steps in (`GATEWAY_FALLBACK` in
+  `src/worker/llm.ts`), and gpt-oss-20b on Workers AI after that. To use
+  another provider, change `src/worker/llm.ts`.
   While `npm run dev` runs, you can try a model on one request by sending
   `"model"` in the body of `/api/plan` or `/api/director`.
 - **Another source than Wikipedia:** see [docs/EPISODES.md](./docs/EPISODES.md#ideas-for-copies).

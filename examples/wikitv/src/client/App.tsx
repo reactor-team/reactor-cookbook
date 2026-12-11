@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PikaH3FlexProvider } from "@reactor-models/pika-h3-flex";
 import { VIBES, isVibe, type PageData, type Vibe } from "../shared/show";
@@ -66,6 +66,26 @@ function startVibe(page: PageData): Vibe {
 /** The history entry Watch adds: the browser's Back button then closes the TV and stays on the article. */
 const WATCHING = "wtv-watching";
 
+/** A name with its first letter in upper case, by the language's own rule where the browser knows the language. */
+function capital(name: string, lang: string): string {
+  try {
+    return name.charAt(0).toLocaleUpperCase(lang) + name.slice(1);
+  } catch {
+    // Some Wikipedia codes ("map-bms") are not language tags a browser accepts.
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+}
+
+/** A language's name in that language ("cs" is "Čeština"), as Wikipedia's own list writes the others. */
+function ownName(lang: string): string {
+  if (lang === "simple") return "Simple English";
+  try {
+    return capital(new Intl.DisplayNames([lang], { type: "language" }).of(lang) ?? lang, lang);
+  } catch {
+    return lang;
+  }
+}
+
 export function App({ page }: { page: PageData }) {
   const [stage, setStage] = useState<Stage>("idle");
   const stageRef = useRef(stage);
@@ -74,7 +94,42 @@ export function App({ page }: { page: PageData }) {
   const [episode, setEpisode] = useState<{ key: number; jwt: () => Promise<string> } | null>(null);
   const [onAir, setOnAir] = useState<OnAir>(null);
   const [ended, setEnded] = useState(false);
+  // Which part of the article's series is on: the next one starts inside the TV, as a new episode.
+  const [part, setPart] = useState(page.part);
+  const episodePage = useMemo(() => ({ ...page, part }), [page, part]);
+  const continuing = useRef(false);
+  /** The article's next part: a new plan and a new video session, without leaving the TV. */
+  function nextPart() {
+    track("next_part_started", { part: part + 1, vibe });
+    continuing.current = true;
+    setPart(part + 1);
+    setOnAir(null);
+    setEnded(false);
+    setEpisode({ key: Date.now(), jwt: tokenSource() });
+  }
   const [toast, setToast] = useState<string | null>(null);
+  // The other languages this article is written in, for the language picker: Wikipedia's own list.
+  const [languages, setLanguages] = useState<{ lang: string; name: string; title: string }[]>([]);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/languages?${new URLSearchParams({ slug: page.slug, lang: page.lang })}`)
+      .then((r) => r.json() as Promise<{ languages?: typeof languages }>)
+      .then((d) => live && setLanguages(d.languages ?? []))
+      .catch(() => {}); // the picker then only shows this page's language
+    return () => {
+      live = false;
+    };
+  }, [page.slug, page.lang]);
+  /** Open this article in another language: its episode is then told in that language. */
+  function changeLanguage(lang: string) {
+    const to = languages.find((l) => l.lang === lang);
+    if (!to) return;
+    track("language_changed", { from: page.lang, to: lang });
+    const q = new URLSearchParams();
+    if (lang !== "en") q.set("lang", lang);
+    if (vibe !== "auto") q.set("vibe", vibe);
+    location.href = `/wiki/${encodeURIComponent(to.title.replace(/ /g, "_"))}${q.size ? `?${q}` : ""}`;
+  }
   const [line, setLine] = useState(0);
   const screen = useRef<HTMLDivElement | null>(null);
   const stopReading = useRef<(() => Promise<void>) | null>(null);
@@ -132,6 +187,7 @@ export function App({ page }: { page: PageData }) {
     if (!page.autoWatch || !page.watchable) return;
     const url = new URL(location.href);
     url.searchParams.delete("watch");
+    url.searchParams.delete("part");
     history.replaceState(null, "", url);
     const t = setTimeout(() => start("link"), 700);
     return () => clearTimeout(t);
@@ -201,6 +257,8 @@ export function App({ page }: { page: PageData }) {
   }
 
   async function onReady() {
+    // A next part starts on a TV that is already open.
+    if (continuing.current) return void (continuing.current = false);
     // Let the set hunt for the signal for a moment, even when planning is quick.
     const wait = Math.max(0, 1700 - (performance.now() - readingSince.current));
     await new Promise((r) => setTimeout(r, wait));
@@ -213,6 +271,8 @@ export function App({ page }: { page: PageData }) {
   }
 
   async function onFail(message: string) {
+    // A next part that fails leaves the TV open, on its own "Technical difficulties" card.
+    if (continuing.current) return void (continuing.current = false);
     await stopReading.current?.();
     stopReading.current = null;
     unfreezePage();
@@ -241,6 +301,7 @@ export function App({ page }: { page: PageData }) {
     setEpisode(null);
     setOnAir(null);
     setEnded(false);
+    setPart(page.part);
     setStage("idle");
     setTimeout(() => document.querySelectorAll(".wtv-airing").forEach((el) => el.classList.remove("wtv-airing", "wtv-airing-head")), 6000);
   }
@@ -317,6 +378,20 @@ export function App({ page }: { page: PageData }) {
               </select>
             </label>
           )}
+          {stage === "idle" && (
+            <label className="wtv-vibe wtv-lang" title="Language: the article, and its episode, in another language">
+              <span className="wtv-sr">Language</span>
+              <span className="wtv-vibe-emoji" aria-hidden="true">🌐</span>
+              <select value={page.lang} onChange={(e) => changeLanguage(e.target.value)}>
+                <option value={page.lang}>{ownName(page.lang)}</option>
+                {languages.map((l) => (
+                  <option key={l.lang} value={l.lang}>
+                    {capital(l.name, l.lang)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {stage === "idle" && featured ? (
             <button id="wtv-watch-btn" type="button" className="wtv-watch" onClick={() => watchFeatured("button")} title={`Watch today's featured article: ${featured.title} (W)`}>
               <span className="wtv-watch-icon">▶</span>
@@ -365,8 +440,10 @@ export function App({ page }: { page: PageData }) {
       {episode && (
         <PikaH3FlexProvider key={episode.key} jwtToken={episode.jwt}>
           <Episode
-            page={page}
+            page={episodePage}
+            onNextPart={nextPart}
             vibe={vibe}
+            onVibe={changeVibe}
             audio={tvAudio}
             mode={stage === "idle" ? "closing" : stage}
             onReady={() => void onReady()}

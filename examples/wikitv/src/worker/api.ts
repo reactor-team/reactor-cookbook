@@ -1,8 +1,9 @@
 import { generateText, Output } from "ai";
 import { z } from "zod";
 import { MODEL_NAME } from "@reactor-models/pika-h3-flex/core";
-import { UA, cleanLang, digest, digestBudget, episodeLength, fetchArticle } from "./article";
+import { UA, articleLanguages, cleanLang, cleanPart, digest, digestBudget, episodeLength, fetchArticle } from "./article";
 import { llmCall, visionCall } from "./llm";
+import { EPISODE } from "../shared/config";
 import {
   assemblePrompt,
   checkScript,
@@ -19,10 +20,11 @@ import {
   SCRIPT_SYSTEM,
   scriptMessage,
   SENSITIVITY_SYSTEM,
+  type EpisodePart,
   type PlanResponse,
   type Vibe,
 } from "../shared/show";
-import { ChapterSchema, FaceSchema, PictureCheckSchema, PlanSchema, ScriptSchema, SensitivitySchema, ShotSchema } from "../shared/schemas";
+import { FaceSchema, KeptChapterSchema, PictureCheckSchema, PlanSchema, ScriptSchema, SensitivitySchema, ShotSchema } from "../shared/schemas";
 
 const json = (data: unknown, status = 200, extra: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
@@ -80,7 +82,7 @@ function fitLength<T>(chapters: T[], max: number): T[] {
  * style, gets that plan again: it costs no language-model call and comes back at once.
  */
 export async function plan(req: Request, env: Env): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; model?: unknown; fresh?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; part?: unknown; model?: unknown; fresh?: unknown } | null;
   // Local dev only: try another model per request ({"model": "@cf/…"}), or plan again ({"fresh": true}).
   const trying = import.meta.env.DEV && (typeof body?.model === "string" || body?.fresh === true);
   if (import.meta.env.DEV && typeof body?.model === "string") env = { ...env, PLAN_MODEL: body.model as Env["PLAN_MODEL"] };
@@ -91,11 +93,21 @@ export async function plan(req: Request, env: Env): Promise<Response> {
   // The key changes with the planner's instructions and its model, so a plan written by older ones is never reused.
   const blank = { title: "", description: "", digest: "", pictures: "", vibe, length: { min: 0, max: 0 }, lang };
   const version = await fingerprint(env.PLAN_MODEL, planSystem(false), planSystem(true), planMessage({ ...blank, serious: false }), planMessage({ ...blank, serious: true }), JSON.stringify(z.toJSONSchema(PlanSchema)));
-  return cached(env, trying ? null : `plan/${version}/${lang}/${vibe}/${slug}`, () => planFresh(env, slug, vibe, lang));
+  const key = (n: number) => `plan/${version}/${lang}/${vibe}/${n > 1 ? `part${n}/` : ""}${slug}`;
+  const n = cleanPart(body.part);
+  if (n === 1) return cached(env, trying ? null : key(1), () => planFresh(env, slug, vibe, lang));
+  // Part 1's planner listed the article's stories: a later part tells its own, and none of the ones before it.
+  const res = await cached(env, key(1), () => planFresh(env, slug, vibe, lang));
+  const first = (await res.json()) as Partial<PlanResponse> & { error?: string };
+  if (!first.plan) return json({ error: first.error ?? "The showrunner failed." }, res.status === 200 ? 502 : res.status);
+  const series = first.plan.parts;
+  if (!series[n - 1]) return json({ error: `This article is told in ${series.length} part${series.length > 1 ? "s" : ""}.` }, 404);
+  const told = series.slice(0, n - 1).map((story, i) => (i === 0 ? `${story} (${first.plan!.facts.join(" ")})`.slice(0, 1800) : story));
+  return cached(env, trying ? null : key(n), () => planFresh(env, slug, vibe, lang, { n, told, hook: series[n - 1] }, series));
 }
 
 /** One quick language-model call that turns the article into an episode plan. */
-async function planFresh(env: Env, slug: string, vibe: Vibe, lang: string): Promise<Response> {
+async function planFresh(env: Env, slug: string, vibe: Vibe, lang: string, part?: EpisodePart, series?: string[]): Promise<Response> {
   const article = await fetchArticle(slug, lang);
   if (!article) return json({ error: "That article wandered off." }, 404);
 
@@ -112,10 +124,10 @@ async function planFresh(env: Env, slug: string, vibe: Vibe, lang: string): Prom
     const { output } = await llmCall(env, env.PLAN_MODEL, (model) => generateText({
       model,
       system: planSystem(serious),
-      prompt: planMessage({ title: article.title, description: article.description, digest: digest(article, digestBudget(length.max)), pictures, vibe, serious, length, lang }),
+      prompt: planMessage({ title: article.title, description: article.description, digest: digest(article, digestBudget(length.max)), pictures, vibe, serious, length, lang, part, sections: article.sections.filter((s) => s.index > 0 && s.text.length >= 400).length }),
       output: Output.object({ schema: PlanSchema }),
-      // About 250 tokens a chapter, plus the bible.
-      maxOutputTokens: 1500 + length.max * 350,
+      // About 250 tokens a chapter, plus the bible, the hook, the facts and the story: with room to spare, so a rich plan is never cut off.
+      maxOutputTokens: 2400 + length.max * 400,
     }), trace);
     if (!output?.chapters?.length) return json({ error: "The showrunner came back empty-handed." }, 502);
     // Never send the video model a picture of a person (it would copy their face), or one it can't film from.
@@ -139,7 +151,10 @@ async function planFresh(env: Env, slug: string, vibe: Vibe, lang: string): Prom
     const facts = output.facts?.length === output.chapters.length ? fitLength(output.facts, length.max) : [];
     // A voice under five words ("host") says nothing about it: leave it out rather than repeat it in every clip.
     const voice = (output.voice ?? "").trim().split(/\s+/).length >= 5 ? output.voice.trim() : "";
-    const response: PlanResponse = { plan: { ...output, voice, facts, chapters }, serious, model: trace.model ?? env.PLAN_MODEL, ms: Date.now() - started };
+    // The article's stories, one per part: part 1's planner lists them, and the later parts keep that list.
+    // A real teaser is a sentence: "None." is the planner saying there is no other story.
+    const parts = series ?? [output.hook, ...(output.parts ?? []).slice(1).map((p) => p.trim().slice(0, 300)).filter((p) => p.split(/\s+/).length >= 6)].slice(0, EPISODE.maxParts);
+    const response: PlanResponse = { plan: { ...output, voice, facts, chapters, parts, next: parts[part?.n ?? 1] ?? "" }, serious, model: trace.model ?? env.PLAN_MODEL, ms: Date.now() - started };
     return json(response);
   } catch (error) {
     console.error("plan failed", error);
@@ -183,7 +198,7 @@ const DirectorBody = z.object({
   bible: upTo(4000),
   /** The plan's voice. Optional, so an open page from before it existed still works. */
   voice: upTo(400).optional(),
-  chapter: ChapterSchema,
+  chapter: KeptChapterSchema,
   number: z.number().int().positive(),
   total: z.number().int().positive(),
   picture: upTo(400).optional(),
@@ -276,6 +291,14 @@ async function scriptFresh(env: Env, model: string, request: z.infer<typeof Scri
 }
 
 /** Fetch a Wikimedia picture for the browser to use as a reference. Only Wikimedia hosts are allowed. */
+/** The languages this article can be read, and so watched, in. */
+export async function languages(url: URL): Promise<Response> {
+  const slug = url.searchParams.get("slug")?.trim();
+  if (!slug) return json({ error: "Missing article." }, 400);
+  const list = await articleLanguages(slug, cleanLang(url.searchParams.get("lang")));
+  return json({ languages: list }, 200, { "cache-control": "public, max-age=3600" });
+}
+
 export async function image(url: URL): Promise<Response> {
   const src = url.searchParams.get("src") ?? "";
   if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(src)) return new Response("Not a Wikimedia image.", { status: 400 });
@@ -286,7 +309,7 @@ export async function image(url: URL): Promise<Response> {
 }
 
 /** Model for the picture check: a quick yes/no, so the fast model is enough. */
-const PICTURE_CHECK_MODEL = "google/gemini-2.5-flash-lite";
+const PICTURE_CHECK_MODEL = "google/gemini-3.5-flash-lite";
 /** How long the plan waits, after the planner, for picture checks still running. */
 const PICTURE_CHECK_GRACE_MS = 1000;
 

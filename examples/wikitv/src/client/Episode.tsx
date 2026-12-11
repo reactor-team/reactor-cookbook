@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PikaH3FlexMainVideoView, usePikaH3Flex, usePikaH3FlexMessage, usePikaH3FlexTrack } from "@reactor-models/pika-h3-flex";
-import { VIBES, applyScript, musicBed, spokenLine, type ScriptEdit, type ClipFormat, type MusicCue, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
+import { VIBES, applyScript, clipSeconds, musicBed, spokenLine, type ScriptEdit, type ClipFormat, type MusicCue, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
 import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy } from "./PoweredBy";
 import { Icon } from "./icons";
-import { FilmStrip, Narration, ProgramTime, chapterStart, timecode, type Clock, type StripState as ChapterState } from "./Player";
+import { FilmStrip, Narration, ProgramTime, timecode, type Clock, type StripState as ChapterState } from "./Player";
 import { crtOff, crtOn, flip, glide, highlightSection } from "./transitions";
 import { HostCatcher, type HostCrop } from "./host";
 import { EpisodeRecorder } from "./recorder";
@@ -16,7 +16,10 @@ import { APP, EPISODE } from "../shared/config";
 
 // Pacing lives in src/shared/config.ts (EPISODE).
 const CLIPS_AHEAD = EPISODE.clipsAhead;
-const CLIP_SECONDS = EPISODE.clipSeconds;
+/** How long the end card waits before the article's next part starts by itself. */
+const NEXT_PART_SECONDS = 8;
+/** When chapter `i` starts, in seconds of programme: the lengths of the clips before it. */
+const startOf = (chapters: { line: string }[], i: number) => chapters.slice(0, i).reduce((s, c) => s + clipSeconds(c.line), 0);
 /** How long chapter 2 waits for the script editor before keeping the planner's script. */
 const SCRIPT_WAIT_MS = 12000;
 const RECENT_PROMPTS = EPISODE.recentPrompts;
@@ -44,7 +47,11 @@ export function Episode(props: {
   /** The page's shared audio element, unlocked during the Watch tap. */
   audio: HTMLAudioElement;
   vibe: Vibe;
+  /** The viewer picked another show style on the TV. */
+  onVibe: (vibe: Vibe) => void;
   mode: Mode;
+  /** Start the article's next part: the page mounts a new episode in this one's place. */
+  onNextPart: () => void;
   /** Planning and the Reactor session are both ready: the page can turn into the TV. */
   onReady: () => void;
   onFail: (message: string) => void;
@@ -104,6 +111,14 @@ export function Episode(props: {
   /** The script editor's pass over the plan; chapter 2 on waits for it (see editScript). */
   const scripted = useRef<Promise<ScriptEdit | null> | null>(null);
   const uploads = useRef(new Map<string, FileRef>());
+  // The show style the chapters still to film are planned in, the style being switched to
+  // while its plan is written, and the first chapter of the current style (see restyle).
+  const styled = useRef(vibe);
+  const [restyling, setRestyling] = useState<Vibe | null>(null);
+  const styleFrom = useRef(0);
+  // Which style each stretch of chapters is in, for the tag over the title.
+  const [styleCuts, setStyleCuts] = useState([{ at: 0, vibe }]);
+  const sending = useRef(false);
   // The host's face, caught from their first clips and sent with their later ones (see host.ts).
   const hostCatcher = useRef<HostCatcher | null>(null);
   const hostRef = useRef<{ ref: FileRef; clarity: number } | null>(null);
@@ -156,7 +171,7 @@ export function Episode(props: {
       const planning = fetch("/api/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ slug: page.slug, lang: page.lang, vibe }),
+        body: JSON.stringify({ slug: page.slug, lang: page.lang, vibe, part: page.part }),
       }).then(async (res) => {
         const data = (await res.json()) as Partial<PlanResponse> & { error?: string };
         if (!res.ok || !data.plan) throw new Error(data.error ?? "The showrunner failed.");
@@ -171,7 +186,7 @@ export function Episode(props: {
         const p = await planning;
         planRef.current = p;
         scripted.current = editScript(p);
-        hostCatcher.current = new HostCatcher(p.bible.slice(0, 1500), (crop) => void keepHost(crop));
+        castHost(p);
         setPlan(p);
         setStates(p.chapters.map(() => "waiting"));
         step("Warming up the GPUs");
@@ -260,11 +275,13 @@ export function Episode(props: {
         track("episode_on_air", { seconds_to_picture: secondsSince(watchedAt.current), chapters: planRef.current?.chapters.length, serious: seriousRef.current });
       }
       if (i !== undefined) {
-        setClock({ chapter: i, startedAt: performance.now(), done: false });
+        const aired = planRef.current?.chapters ?? [];
+        setClock({ chapter: i, startedAt: performance.now(), done: false, seconds: clipSeconds(aired[i]?.line ?? ""), before: startOf(aired, i) });
         // A frame for the chapter's print, unless it was skipped before then: the frame would be the next chapter's.
         setTimeout(() => airing.current === id && grabFrame(i), 3000);
         const video = pictureEl.current?.querySelector("video");
-        if (planRef.current?.chapters[i]?.host && video) hostCatcher.current?.watch(video);
+        // After a switch of style, the clips still to air from the old one show the old host.
+        if (planRef.current?.chapters[i]?.host && video && i >= styleFrom.current) hostCatcher.current?.watch(video);
         else hostCatcher.current?.stop();
         setOnAir((prev) => {
           if (prev === null && pictureEl.current) crtOn(pictureEl.current);
@@ -405,9 +422,11 @@ export function Episode(props: {
     const pending = scripted.current;
     if (!pending) return;
     scripted.current = null;
+    const before = planRef.current;
     const edit = await pending;
     const p = planRef.current;
-    if (!edit || !p || edit.order.length !== p.chapters.length) return;
+    // The style was switched meanwhile: the edit was of the old script.
+    if (!edit || !p || p !== before || edit.order.length !== p.chapters.length) return;
     const next = { ...p, chapters: applyScript(p.chapters, edit) };
     planRef.current = next;
     setPlan(next);
@@ -456,6 +475,12 @@ export function Episode(props: {
     } catch {
       say("director: request failed; improvising");
     }
+    // The style was switched while the director wrote: this chapter is scripted again, from the new plan.
+    if (planRef.current !== p) {
+      preparing.current = false;
+      setTick((n) => n + 1);
+      return;
+    }
     if (!text) text = fallbackPrompt(chapter, p, format, page.lang);
     say(`script  ch${index + 1} (${((performance.now() - t0) / 1000).toFixed(1)}s, ${format.kind}${from ? " +tail" : ""}${host ? " +host" : ""}${pic ? " +picture" : ""})`);
     prepared.current = { index, format, text, picture: pic, from, host };
@@ -476,14 +501,84 @@ export function Episode(props: {
   }
 
   /** A better crop of the host's face: upload it, and use it for the host's next chapters. */
-  async function keepHost(crop: HostCrop) {
+  async function keepHost(crop: HostCrop, catcher: HostCatcher) {
     try {
       const ref = await latest.current.model.uploadFile(new File([crop.blob], "host.jpg", { type: "image/jpeg" }), { name: "host.jpg" });
+      // A new style has a new host: a face caught for the old one is dropped.
+      if (hostCatcher.current !== catcher) return;
       hostRef.current = { ref, clarity: crop.clarity };
       setHostThumb(crop.url);
       say(`host    face caught (clarity ${crop.clarity}/3): later chapters keep it`);
     } catch {
       say("host    face caught but upload failed");
+    }
+  }
+
+  /** Start looking for the face of this plan's host. */
+  function castHost(p: Plan) {
+    hostCatcher.current?.stop();
+    const catcher: HostCatcher = new HostCatcher(p.bible.slice(0, 1500), (crop) => void keepHost(crop, catcher));
+    hostCatcher.current = catcher;
+    hostRef.current = null;
+    setHostThumb(null);
+  }
+
+  // The viewer picked another show style while the episode is on.
+  useEffect(() => {
+    if (vibe !== styled.current) void restyle(vibe);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vibe]);
+
+  /**
+   * Tell the rest of the episode in another show style. The chapters already
+   * filmed or sent stay as they are. The planner plans the article in the new
+   * style (often from the cache), and that plan's chapters, from the same point
+   * in the story on, replace the ones not sent yet, with its show, host, cast
+   * and look. The first of them is a hard cut, and the director starts fresh.
+   */
+  async function restyle(v: Vibe) {
+    styled.current = v;
+    if (!planRef.current || over.current || phaseRef.current !== "live") return;
+    setRestyling(v);
+    say(`style   switching to ${VIBES[v].label}`);
+    const t0 = performance.now();
+    try {
+      const res = await fetch("/api/plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slug: page.slug, lang: page.lang, vibe: v, part: page.part }),
+      });
+      const data = (await res.json()) as Partial<PlanResponse> & { error?: string };
+      if (!res.ok || !data.plan) throw new Error(data.error ?? String(res.status));
+      const p = planRef.current;
+      // Another style was picked meanwhile, or the episode is over.
+      if (styled.current !== v || unmounted.current || over.current || !p) return;
+      const at = nextIndex.current + (sending.current ? 1 : 0);
+      if (at >= p.chapters.length) {
+        say("style   every chapter is already filmed: the next episode gets the new style");
+        return;
+      }
+      const to = data.plan.chapters;
+      const from = Math.min(to.length - 1, Math.round((at * to.length) / p.chapters.length));
+      const rest = to.slice(from).map((c, i) => (i === 0 ? { ...c, cut: true } : c));
+      const next = { ...data.plan, chapters: [...p.chapters.slice(0, at), ...rest] };
+      planRef.current = next;
+      setPlan(next);
+      setStates((all) => [...all.slice(0, at), ...rest.map((): ChapterState => "waiting")]);
+      seriousRef.current = Boolean(data.serious);
+      setSerious(Boolean(data.serious));
+      scripted.current = null;
+      prepared.current = null;
+      recent.current = [];
+      styleFrom.current = at;
+      setStyleCuts((cuts) => [...cuts, { at, vibe: v }]);
+      castHost(next);
+      say(`style   ${VIBES[v].label} from ch${at + 1} (${((performance.now() - t0) / 1000).toFixed(1)}s${data.cached ? ", from the cache" : ""}): ${next.show}`);
+      setTick((n) => n + 1);
+    } catch (e) {
+      say(`style   could not switch: ${e instanceof Error ? e.message : e}; the episode carries on as it was`);
+    } finally {
+      if (styled.current === v) setRestyling(null);
     }
   }
 
@@ -576,10 +671,11 @@ export function Episode(props: {
 
   async function send(next: Prepared) {
     setEnqueuing(true);
+    sending.current = true;
     const m = latest.current.model;
     const p = planRef.current!;
     const t0 = performance.now();
-    const params: Record<string, unknown> = { prompt: next.text, seconds: CLIP_SECONDS };
+    const params: Record<string, unknown> = { prompt: next.text, seconds: clipSeconds(p.chapters[next.index].line) };
     if (next.format.kind === "ref2va") {
       // The host first (<Picture 1>), then the article picture.
       const images: FileRef[] = next.host ? [next.host] : [];
@@ -606,7 +702,7 @@ export function Episode(props: {
     let record = describeSent(params);
     if (!reply) {
       say(`enqueue refused for ch${next.index + 1}; retrying as a plain clip`);
-      const plain = { prompt: fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" }, page.lang), seconds: CLIP_SECONDS };
+      const plain = { prompt: fallbackPrompt(p.chapters[next.index], p, { kind: "t2va" }, page.lang), seconds: clipSeconds(p.chapters[next.index].line) };
       reply = await m.enqueue(plain).catch(() => undefined);
       record = describeSent(plain);
     }
@@ -625,6 +721,7 @@ export function Episode(props: {
       setState(next.index, "failed");
     }
     nextIndex.current = next.index + 1;
+    sending.current = false;
     setEnqueuing(false);
     // If that was the last chapter and it couldn't be sent, no later clip will end the episode.
     wrapUp();
@@ -806,12 +903,36 @@ export function Episode(props: {
 
   const chapter: PlannedChapter | null = onAir !== null && plan ? plan.chapters[onAir] : null;
   const total = plan?.chapters.length ?? 0;
+  // The style of the chapter on air: after a switch, the old one plays out first.
+  const airStyle = VIBES[styleCuts.findLast((c) => c.at <= (onAir ?? 0))?.vibe ?? vibe];
   const airedCount = states.filter((s) => s === "aired").length;
   const canSave = recording && (phase === "ended" || phase === "error");
   const showTuning = phase === "tuning" || (phase === "live" && onAir === null && !waitingForReel);
 
-  const wikipedia = `https://${page.lang}.wikipedia.org/wiki/${encodeURIComponent(page.slug.replace(/ /g, "_"))}`;
   const live = phase === "live";
+  // The article has another story to tell: where its next part plays.
+  const nextPart = Boolean(plan?.next);
+  // When the episode ends and the article has a next part, it starts by itself after a short count, unless the viewer stays.
+  const [autoNext, setAutoNext] = useState<number | null>(null);
+  useEffect(() => {
+    if (phase !== "ended" || !nextPart) return;
+    setAutoNext(NEXT_PART_SECONDS);
+    const id = setInterval(() => setAutoNext((n) => (n === null ? null : Math.max(0, n - 1))), 1000);
+    return () => clearInterval(id);
+  }, [phase, nextPart]);
+  useEffect(() => {
+    if (autoNext === 0 && nextPart) props.onNextPart();
+  }, [autoNext, nextPart]);
+  const styleTitle = serious ? `This topic is serious, so ${APP.name} plays it straight whatever the style.` : `Show style: ${VIBES[vibe].label}. Pick another for the chapters still to come.`;
+  const stylePicker = (
+    <select value={vibe} disabled={!live || serious} onChange={(e) => props.onVibe(e.target.value as Vibe)}>
+      {(Object.keys(VIBES) as Vibe[]).map((v) => (
+        <option key={v} value={v}>
+          {VIBES[v].emoji} {VIBES[v].label}
+        </option>
+      ))}
+    </select>
+  );
 
   return (
     <>
@@ -865,7 +986,7 @@ export function Episode(props: {
                         <span className="wtv-ch-body">
                           <strong>{c.title}</strong>
                           <span className="wtv-ch-meta">
-                            <span className="wtv-ch-time">{timecode(chapterStart(i))}</span>
+                            <span className="wtv-ch-time">{timecode(startOf(plan.chapters, i))}</span>
                             <span className="wtv-ch-state">{STATE_LABEL[states[i] ?? "waiting"]}</span>
                           </span>
                         </span>
@@ -917,6 +1038,12 @@ export function Episode(props: {
               <>
                 <div className="wtv-shade" aria-hidden="true" />
                 <div className={`wtv-now${stripOpen ? "" : " wtv-now-low"}`}>
+                  <div className="wtv-now-style" key={`s-${airStyle.label}-${serious}`}>
+                    <span aria-hidden="true">{serious ? "🎞️" : airStyle.emoji}</span> {serious ? "Played straight" : airStyle.label}
+                  </div>
+                  <h1 className="wtv-now-title">{page.title}</h1>
+                  {captions && <Narration key={`cc-${onAir}`} line={chapter.line} clock={clock} />}
+                  {/* Under the title and the narration, so it stays put while the lines above it change length. */}
                   <div className="wtv-now-kicker" key={`k-${onAir}`}>
                     <span className="wtv-now-eq" aria-hidden="true">
                       <i /><i /><i /><i /><i />
@@ -930,10 +1057,10 @@ export function Episode(props: {
                       </span>
                     </button>
                   </div>
-                  <h1 className="wtv-now-title">{page.title}</h1>
-                  {captions && <Narration key={`cc-${onAir}`} line={chapter.line} clock={clock} />}
                 </div>
-                {(waitingForReel || skipping) && <div className="wtv-osd-wait">{waitingForReel ? "Rolling the next reel…" : "Skipping to the next chapter…"}</div>}
+                {(waitingForReel || skipping || restyling) && (
+                  <div className="wtv-osd-wait">{waitingForReel ? "Rolling the next reel…" : skipping ? "Skipping to the next chapter…" : `Switching to ${VIBES[restyling!].emoji} ${VIBES[restyling!].label}…`}</div>
+                )}
               </>
             )}
             {showTuning && (
@@ -958,16 +1085,23 @@ export function Episode(props: {
                 {/* The signal ends the way it began: in snow, which settles to a faint hiss under the card. */}
                 <Static />
                 <div className="wtv-end-card">
-                  <div className="wtv-end-kicker">That&apos;s all, folks</div>
+                  <div className="wtv-end-kicker">{nextPart ? "To be continued" : "That\u2019s all, folks"}</div>
                   <div className="wtv-end-title">{plan?.show}</div>
-                  <p>An episode about <b>{page.title}</b>, from its Wikipedia article.</p>
+                  {nextPart ? (
+                    <p><b>Next, part {page.part + 1} of {plan?.parts.length}:</b> {plan?.next}</p>
+                  ) : (
+                    <p>{page.part > 1 ? `Part ${page.part} of an episode` : "An episode"} about <b>{page.title}</b>, from its Wikipedia article.</p>
+                  )}
                   <div className="wtv-end-actions">
-                    <button type="button" className="wtv-btn wtv-btn-primary" onClick={() => void close()}>← Back to the article</button>
+                    {/* The next part is an episode of its own: a new plan and a new video session. */}
+                    {nextPart && <button type="button" className="wtv-btn wtv-btn-primary" onClick={props.onNextPart}>▶ Watch part {page.part + 1}{autoNext !== null ? ` in ${autoNext}` : ""}</button>}
+                    {nextPart && autoNext !== null && <button type="button" className="wtv-btn" onClick={() => setAutoNext(null)}>Stay here</button>}
+                    <button type="button" className={`wtv-btn${nextPart ? "" : " wtv-btn-primary"}`} onClick={() => void close()}>← Back to the article</button>
                     {canSave && (
-                      <button type="button" className="wtv-btn" onClick={() => setSharing(true)}>📤 Share</button>
+                      <button type="button" className="wtv-btn" onClick={() => { setAutoNext(null); setSharing(true); }}>📤 Share</button>
                     )}
                     {canSave && (
-                      <button type="button" className="wtv-btn wtv-btn-download" onClick={() => void download()} disabled={saving}>⬇ Download</button>
+                      <button type="button" className="wtv-btn wtv-btn-download" onClick={() => { setAutoNext(null); void download(); }} disabled={saving}>⬇ Download</button>
                     )}
                     <a className="wtv-btn" href={`/wiki/Special:Random?watch=1&vibe=${vibe}`}>🎲 Random article</a>
                   </div>
@@ -999,14 +1133,14 @@ export function Episode(props: {
             )}
           </div>
           <div className="wtv-top">
-            <a className="wtv-source" href={wikipedia} target="_blank" rel="noopener">
-              <span className="wtv-source-w" aria-hidden="true">W</span>
-              Read on Wikipedia
-              <Icon name="out" size={17} />
-            </a>
+            {/* The same picker as on the article's bar. On a narrower screen it is the switch beside the volume. */}
+            <label className="wtv-vibe" title={styleTitle}>
+              <span className="wtv-sr">Show style</span>
+              {stylePicker}
+            </label>
             <form className="wtv-search" action="/w/index.php" method="get" role="search">
               <Icon name="search" size={19} />
-              <input ref={searchRef} name="search" type="search" placeholder="Search Wikipedia" aria-label="Search Wikipedia" autoComplete="off" />
+              <input ref={searchRef} name="search" type="search" placeholder="Search Wiki" aria-label="Search Wikipedia" autoComplete="off" />
               {page.lang !== "en" && <input type="hidden" name="lang" value={page.lang} />}
               <kbd className="wtv-kbd" aria-hidden="true">⌘K</kbd>
             </form>
@@ -1026,21 +1160,29 @@ export function Episode(props: {
         <div className={`wtv-tv-controls${stripOpen ? "" : " wtv-strip-off"}`}>
           {plan && live && (
             <FilmStrip
-              id={`${page.slug}:${plan.show}`}
+              id={page.slug}
               titles={plan.chapters.map((c) => c.title)}
               notes={plan.chapters.map((c) => c.line)}
               states={states}
               stills={plan.chapters.map((c, i) => frames[i] ?? (c.pictureSrc ? `/api/image?src=${encodeURIComponent(c.pictureSrc)}` : null))}
               clock={clock}
+              next={plan.next ? { part: page.part + 1, teaser: plan.next, go: props.onNextPart } : null}
               onOpen={openChapter}
             />
           )}
           <div className="wtv-transport">
             <div className="wtv-transport-left">
               <span className="wtv-timecode">
-                {plan ? <ProgramTime clock={phase === "ended" ? { chapter: total - 1, startedAt: 0, done: true } : clock} chapters={total} /> : <span className="wtv-time"><b>00:00</b></span>}
+                {plan ? <ProgramTime clock={phase === "ended" ? { chapter: total - 1, startedAt: 0, done: true, seconds: 0, before: startOf(plan.chapters, total) } : clock} total={startOf(plan.chapters, total)} /> : <span className="wtv-time"><b>00:00</b></span>}
               </span>
               <Volume audio={props.audio} muted={muted} onMuted={setMuted} />
+              {/* The show style, and a switch: the chapters not filmed yet are told in the new one. */}
+              <label className={`wtv-style${serious ? " wtv-style-off" : ""}`} title={styleTitle}>
+                <span className="wtv-sr">Show style</span>
+                <span aria-hidden="true">{VIBES[vibe].emoji}</span>
+                <span className="wtv-style-name" aria-hidden="true">{serious ? "Played straight" : VIBES[vibe].label}</span>
+                {stylePicker}
+              </label>
             </div>
             <div className="wtv-transport-mid">
               <button

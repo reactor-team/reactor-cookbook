@@ -47,10 +47,11 @@ function makeOverlay() {
 
 /** How far, in snow pixels, a picture of snow reaches past the screen on every side, so it can be moved around. */
 export const SNOW_PAD = 48;
+/** How many screen pixels one pixel of snow covers: coarse, like the real thing. */
+export const SNOW_PIXEL = 4;
 
 /**
- * One picture of snow, made once, a third of the size it is shown at: coarse,
- * like the real thing. Snow comes in streaks: a row's brightness carries along
+ * One picture of snow, made once, and shown SNOW_PIXEL times larger. Snow comes in streaks: a row's brightness carries along
  * it. Also used by the TV's own snow (Static.tsx).
  */
 export function drawSnow(canvas: HTMLCanvasElement, w: number, h: number) {
@@ -79,12 +80,12 @@ export function drawSnow(canvas: HTMLCanvasElement, w: number, h: number) {
  * nothing is drawn again.
  */
 export function moveSnow(canvas: HTMLCanvasElement) {
-  const x = -((Math.random() * 2 * SNOW_PAD) | 0) * 3;
-  const y = -((Math.random() * 2 * SNOW_PAD) | 0) * 3;
+  const x = -((Math.random() * 2 * SNOW_PAD) | 0) * SNOW_PIXEL;
+  const y = -((Math.random() * 2 * SNOW_PAD) | 0) * SNOW_PIXEL;
   // Mirrored, it turns about its left edge, so it moves its own width back.
   const mirror = Math.random() < 0.5;
-  const back = mirror ? canvas.width * 3 : 0;
-  canvas.style.transform = `translate3d(${x + back}px, ${y}px, 0) scale(${mirror ? -3 : 3}, 3)`;
+  const back = mirror ? canvas.width * SNOW_PIXEL : 0;
+  canvas.style.transform = `translate3d(${x + back}px, ${y}px, 0) scale(${mirror ? -SNOW_PIXEL : SNOW_PIXEL}, ${SNOW_PIXEL})`;
 }
 
 /**
@@ -135,7 +136,7 @@ function tune(page: HTMLElement): () => Promise<void> {
   const overlay = makeOverlay();
   const H = window.innerHeight;
 
-  drawSnow(overlay.canvas, Math.ceil(window.innerWidth / 3) + 2 * SNOW_PAD, Math.ceil(H / 3) + 2 * SNOW_PAD);
+  drawSnow(overlay.canvas, Math.ceil(window.innerWidth / SNOW_PIXEL) + 2 * SNOW_PAD, Math.ceil(H / SNOW_PIXEL) + 2 * SNOW_PAD);
   page.style.willChange = "transform";
 
   // Moments the signal dips, at random, rarer as it gets closer.

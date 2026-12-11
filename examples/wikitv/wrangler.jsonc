@@ -25,7 +25,7 @@
   "vars": {
     // DeepSeek V4.1 Flash on Workers AI: no key and no credits.
     "PLAN_MODEL": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
-    "DIRECTOR_MODEL": "google/gemini-2.5-flash-lite",
+    "DIRECTOR_MODEL": "google/gemini-3.5-flash-lite",
     // Rewrites the planned voiceover as one script, while chapter 1 builds (about 3 s).
     "SCRIPT_MODEL": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
     // Finds the host's face in the video, to keep the host the same.

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { drawSnow, moveSnow, SNOW_PAD } from "./signal";
+import { drawSnow, moveSnow, SNOW_PAD, SNOW_PIXEL } from "./signal";
 
 /**
  * Old-TV snow on the TV's screen: the same streaky snow, scanlines and slow hum
@@ -12,7 +12,7 @@ export function Static({ faint = false }: { faint?: boolean }) {
     const canvas = ref.current;
     if (!canvas) return;
     // Big enough for the whole window, so it covers the screen at any size.
-    drawSnow(canvas, Math.ceil(window.innerWidth / 3) + 2 * SNOW_PAD, Math.ceil(window.innerHeight / 3) + 2 * SNOW_PAD);
+    drawSnow(canvas, Math.ceil(window.innerWidth / SNOW_PIXEL) + 2 * SNOW_PAD, Math.ceil(window.innerHeight / SNOW_PIXEL) + 2 * SNOW_PAD);
     let raf = 0;
     const tick = () => {
       moveSnow(canvas);

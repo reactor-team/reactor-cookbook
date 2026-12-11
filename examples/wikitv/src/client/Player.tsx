@@ -5,12 +5,11 @@
 // every chapter ran its full clip: chapter n starts at n × clip length.
 
 import { memo, useEffect, useMemo, useRef, useState } from "react";
-import { EPISODE } from "../shared/config";
+import { clipSeconds } from "../shared/show";
 
-const CLIP_SECONDS = EPISODE.clipSeconds;
 
 /** Where the broadcast is: the chapter on air (in running order), when its clip started, and whether it has played out. */
-export type Clock = { chapter: number; startedAt: number; done: boolean };
+export type Clock = { chapter: number; startedAt: number; done: boolean; /** This clip's length. */ seconds: number; /** The length of the chapters before it. */ before: number };
 
 /** Re-render a few times a second while `active`, and return the current time. */
 function useNow(active: boolean, every = 200): number {
@@ -25,16 +24,14 @@ function useNow(active: boolean, every = 200): number {
 
 /** Seconds into the current clip, from 0 to the clip's length. */
 function intoClip(clock: Clock, now: number): number {
-  if (clock.done) return CLIP_SECONDS;
-  return Math.min(CLIP_SECONDS, Math.max(0, (now - clock.startedAt) / 1000));
+  if (clock.done) return clock.seconds;
+  return Math.min(clock.seconds, Math.max(0, (now - clock.startedAt) / 1000));
 }
 
 export function programSeconds(clock: Clock | null, now: number): number {
   if (!clock) return 0;
-  return clock.chapter * CLIP_SECONDS + intoClip(clock, now);
+  return clock.before + intoClip(clock, now);
 }
-
-export const chapterStart = (index: number) => index * CLIP_SECONDS;
 
 export function timecode(seconds: number): string {
   const s = Math.max(0, Math.floor(seconds));
@@ -42,13 +39,13 @@ export function timecode(seconds: number): string {
 }
 
 /** The running time, "07:12 / 16:36". */
-export function ProgramTime({ clock, chapters }: { clock: Clock | null; chapters: number }) {
+export function ProgramTime({ clock, total }: { clock: Clock | null; total: number }) {
   const now = useNow(Boolean(clock) && !clock?.done, 500);
   return (
     <span className="wtv-time" aria-label="Running time">
       <b>{timecode(programSeconds(clock, now))}</b>
       <i>/</i>
-      <span>{timecode(chapters * CLIP_SECONDS)}</span>
+      <span>{timecode(total)}</span>
     </span>
   );
 }
@@ -62,7 +59,7 @@ export function ProgramTime({ clock, chapters }: { clock: Clock | null; chapters
 export function Narration({ line, clock }: { line: string; clock: Clock | null }) {
   const now = useNow(Boolean(clock) && !clock?.done);
   const words = line.split(/\s+/).filter(Boolean);
-  const progress = clock ? intoClip(clock, now) / (CLIP_SECONDS * 0.9) : 0;
+  const progress = clock ? intoClip(clock, now) / (clock.seconds * 0.9) : 0;
   const reached = Math.min(words.length, Math.ceil(progress * words.length));
   const from = Math.max(0, reached - 3);
   return (
@@ -128,8 +125,11 @@ export function FilmStrip({
   states,
   stills,
   clock,
+  next,
   onOpen,
 }: {
+  /** The article's next part, when it has one: a last note that skips to it. */
+  next?: { part: number; teaser: string; go: () => void } | null;
   id: string;
   titles: string[];
   /** What each chapter will say, written on its sticky note until it has a picture. */
@@ -142,7 +142,7 @@ export function FilmStrip({
   const now = useNow(Boolean(clock) && !clock?.done, 250);
   const list = useRef<HTMLOListElement>(null);
   const onAir = clock?.chapter ?? -1;
-  const into = clock ? intoClip(clock, now) / CLIP_SECONDS : 0;
+  const into = clock ? intoClip(clock, now) / clock.seconds : 0;
 
   // Keep the print on air in the middle of the row.
   useEffect(() => {
@@ -164,6 +164,7 @@ export function FilmStrip({
             index={i}
             title={title}
             note={notes[i]}
+            start={notes.slice(0, i).reduce((t: number, line) => t + clipSeconds(line ?? ""), 0)}
             state={state}
             still={stills[i] ?? null}
             played={i < onAir || state === "aired" ? 1 : i === onAir ? into : 0}
@@ -172,6 +173,19 @@ export function FilmStrip({
           />
         );
       })}
+      {next && (
+        <li className="wtv-print-slot wtv-reel-next" style={{ "--wtv-tilt": "2.2deg" } as React.CSSProperties}>
+          <button type="button" className="wtv-print wtv-note" onClick={next.go} title={`Skip to part ${next.part}: ${next.teaser}`}>
+            <span className="wtv-note-tape" aria-hidden="true" />
+            <span className="wtv-note-top">
+              <span className="wtv-print-n">▶</span>
+              <span className="wtv-note-stamp">NEXT</span>
+            </span>
+            <span className="wtv-print-title">Part {next.part}</span>
+            <span className="wtv-note-text">{next.teaser}</span>
+          </button>
+        </li>
+      )}
     </ol>
   );
 }
@@ -186,6 +200,7 @@ const Print = memo(function Print({
   index,
   title,
   note,
+  start,
   state,
   still,
   played,
@@ -196,6 +211,8 @@ const Print = memo(function Print({
   index: number;
   title: string;
   note: string | undefined;
+  /** When this chapter starts, in seconds of programme. */
+  start: number;
   state: StripState;
   still: string | null;
   /** How much of this chapter has aired, from 0 to 1. */
@@ -207,16 +224,14 @@ const Print = memo(function Print({
   const tilt = useMemo(() => (random(seed(id))() - 0.5) * 5.2, [id]);
   const wave = useMemo(() => bars(id), [id]);
   const label = STRIP_LABEL[state];
-  const n = String(index + 1).padStart(2, "0");
   return (
     <li className={`wtv-print-slot wtv-reel-${state}`} style={{ "--wtv-tilt": `${tilt.toFixed(2)}deg` } as React.CSSProperties}>
       {still ? (
         <button type="button" className="wtv-print" onClick={() => onOpen(index)} title={`${title}: show the prompt this clip was filmed from`}>
           <span className="wtv-print-exposure" aria-hidden="true">
             <img src={still} alt="" loading="lazy" />
-            <span className="wtv-print-stamp">{label ?? timecode(chapterStart(index))}</span>
+            <span className="wtv-print-stamp">{label ?? timecode(start)}</span>
           </span>
-          <span className="wtv-print-n">{n}</span>
           <span className="wtv-print-title">{title}</span>
         </button>
       ) : (
@@ -224,8 +239,7 @@ const Print = memo(function Print({
         <button type="button" className="wtv-print wtv-note" onClick={() => onOpen(index)} title={`${title}: show the prompt this clip was filmed from`}>
           <span className="wtv-note-tape" aria-hidden="true" />
           <span className="wtv-note-top">
-            <span className="wtv-print-n">{n}</span>
-            <span className="wtv-note-stamp">{label ?? timecode(chapterStart(index))}</span>
+            <span className="wtv-note-stamp">{label ?? timecode(start)}</span>
           </span>
           <span className="wtv-print-title">{title}</span>
           {note ? <span className="wtv-note-text">{note}</span> : null}

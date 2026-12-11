@@ -3,7 +3,7 @@
 // /wiki/ links stay on this site, images and edit links point to Wikipedia,
 // Wikipedia's scripts and logos are removed, and the WikiTV script is added.
 
-import { UA, cleanLang } from "./article";
+import { UA, cleanLang, cleanPart } from "./article";
 import { isVibe, type Analytics, type PageData } from "../shared/show";
 import { APP, reactorUrl } from "../shared/config";
 import { markSvg } from "../shared/mark";
@@ -161,6 +161,7 @@ function pageData(
     lang,
     watchable: page.ns0 && !page.mainPage && !page.disambig && url.pathname.startsWith("/wiki/"),
     autoWatch: url.searchParams.has("watch"),
+    part: cleanPart(url.searchParams.get("part")),
     mobile: page.mobile,
     mainPage: page.mainPage,
     vibe: isVibe(vibe) ? vibe : "auto",

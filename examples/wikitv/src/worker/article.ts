@@ -24,6 +24,26 @@ export function cleanLang(lang: string | undefined | null): string {
   return lang && /^[a-z]{2,3}(-[a-z]+)?$/.test(lang) ? lang : "en";
 }
 
+/** A language an article is also written in: the edition's code, the language's own name, and the article's title there. */
+/** Which part a request asks for: a whole number from 1 to the most parts an article gets. */
+export function cleanPart(value: unknown): number {
+  const n = Math.floor(Number(value));
+  return n >= 1 && n <= EPISODE.maxParts ? n : 1;
+}
+
+export type ArticleLanguage = { lang: string; name: string; title: string };
+
+/** The other language editions that have this article, from Wikipedia's own list of them (its "languages" menu). */
+export async function articleLanguages(slug: string, lang: string): Promise<ArticleLanguage[]> {
+  type Links = { query?: { pages?: { langlinks?: { lang: string; title: string; autonym?: string }[] }[] } };
+  const url = `https://${lang}.wikipedia.org/w/api.php?action=query&prop=langlinks&lllimit=500&llprop=autonym&redirects=1&format=json&formatversion=2&titles=${encodeURIComponent(slug.replace(/_/g, " "))}`;
+  const links = (await get<Links>(url))?.query?.pages?.[0]?.langlinks ?? [];
+  return links
+    .filter((l) => cleanLang(l.lang) === l.lang && l.title)
+    .map((l) => ({ lang: l.lang, name: l.autonym || l.lang, title: l.title }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
 async function get<T>(url: string): Promise<T | null> {
   const res = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, cf: { cacheTtl: 3600, cacheEverything: true } });
   if (!res.ok) return null;
@@ -115,12 +135,12 @@ const REAL_SECTION = 400;
 export function episodeLength(a: Article): { min: number; max: number } {
   const real = a.sections.filter((s) => s.index > 0 && s.text.length >= REAL_SECTION).length;
   const max = Math.min(EPISODE.maxChapters, Math.max(EPISODE.minChapters, Math.round(6 + real * 0.75)));
-  return { min: Math.max(EPISODE.minChapters, max - 4), max };
+  return { min: EPISODE.minChapters, max };
 }
 
-/** How much of the article the planner reads for an episode of `chapters`: more chapters need more material. */
+/** How much of the article the planner reads for an episode of `chapters`. A short episode still reads far into it: its one story may start anywhere. */
 export function digestBudget(chapters: number): number {
-  return Math.min(24000, Math.max(9000, 1800 + chapters * 1100));
+  return Math.min(24000, 9000 + chapters * 1100);
 }
 
 /** The words of an article worth sending to the planner: lead plus a slice of each section. */

@@ -29,18 +29,23 @@ export const APP = {
 /** Pacing of an episode. See docs/EPISODES.md for how these interact. */
 export const EPISODE = {
   /**
-   * Fewest and most chapters in an episode. Each chapter is one clip of
-   * `clipSeconds`. A short article gets the fewest; a longer one gets six, plus
-   * three for every four sections with real text, up to the most (see
-   * `episodeLength()` in src/worker/article.ts). The most is three minutes:
-   * past that the planner stops telling a story and tours the article's sections.
+   * Fewest and most chapters in an episode. Each chapter is one clip, as long
+   * as its line takes to say (`clipSeconds()` in src/shared/show.ts, usually 12
+   * to 15 seconds), so an episode is 60 to 90 seconds: short enough to watch to
+   * the end and send to a friend. With more room the planner stops telling one
+   * story and tours the article's sections (see `episodeLength()` in
+   * src/worker/article.ts).
    */
-  minChapters: 9,
-  maxChapters: 15,
+  minChapters: 5,
+  maxChapters: 6,
+  /**
+   * Most parts an article is told in. An episode is one short story; when the
+   * planner finds another whole story in the article, the end card offers it as
+   * the next part, planned and filmed as an episode (and video session) of its own.
+   */
+  maxParts: 3,
   /** Clips kept queued (being built or built) ahead of the one on air. */
   clipsAhead: 2,
-  /** Seconds per chapter. Pika H3 Flex accepts whole seconds from 5 to 15. The planner's prompt (src/shared/show.ts) asks for lines that fit this length: change both together. */
-  clipSeconds: 12,
   /** How many of the latest prompts the director sees, for continuity. */
   recentPrompts: 3,
 } as const;

@@ -541,7 +541,7 @@ ul.wtv-steps li.doing { color: var(--wtv-white); }
   .wtv-volume, .wtv-tv .wtv-key-save { display: none; }
   .wtv-shade { background: linear-gradient(180deg, rgba(1,12,27,0) 45%, rgba(2,9,17,.85)); }
   .wtv-now { left: 10px; right: 10px; bottom: 8px; }
-  .wtv-now-kicker, h1.wtv-now-title { display: none; }
+  .wtv-now-kicker, .wtv-now-style, h1.wtv-now-title { display: none; }
   .wtv-captions { font-size: 13px; gap: 6px; margin: 0; }
   .wtv-osd-wait, .wtv-unmute { top: 8px; right: 8px; }
   .wtv-tuning { padding: 8px; }
@@ -984,20 +984,32 @@ ol.wtv-intro-steps li::marker { font: 600 13px var(--wtv-mono); color: var(--wtv
 
 /* Top right: the source article and search, on the ident's centre line: the bar is 116px tall and this row 52px. */
 .wtv-top { position: absolute; z-index: 8; top: calc((116px - 52px) / 2); right: var(--wtv-inset); height: 52px; display: flex; align-items: center; gap: 23px; }
-.wtv-top a.wtv-source, .wtv-top a.wtv-source:visited { margin: 0; padding: 0 12px; font: 470 16px var(--wtv-face); letter-spacing: -.02em; gap: 10px; color: var(--wtv-white); text-shadow: 0 1px 4px rgba(0,0,0,.6); }
-.wtv-top .wtv-source-w { font: 500 24px/1 var(--wtv-book); letter-spacing: -.03em; }
-.wtv-top .wtv-source .wtv-icon { color: var(--wtv-white); }
 .wtv-top .wtv-search { flex: none; width: 260px; height: 48px; border-radius: 26px; background: linear-gradient(180deg, rgba(56,41,42,.9), rgba(24,15,18,.9)); border-color: rgba(255,230,206,.36); box-shadow: 0 4px 12px rgba(0,0,0,.32); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .wtv-top .wtv-search input { font-size: 16px; }
 .wtv-top .wtv-search:focus-within { border-color: var(--wtv-gold); }
 .wtv-top .wtv-kbd { border-radius: 9px; background: rgba(255,240,222,.13); }
+/* The title block at 70% on a wide screen: more of the picture shows. The box is widened to match, so lines break where they did. */
+@media (min-width: 1001px) {
+  .wtv-tv:not(.wtv-mode-pip) .wtv-now { scale: .7; transform-origin: left bottom; max-width: min(68.5%, 1086px); }
+}
+/* The show style, as on the article's bar. Below 1001px .wtv-top is hidden, and the switch by the volume takes over. */
+.wtv-top .wtv-vibe select { height: 48px; border-radius: 26px; font-size: 15px; }
+.wtv-top .wtv-vibe select:disabled { opacity: .6; cursor: default; }
+@media (min-width: 1001px) {
+  .wtv-tv:not(.wtv-mode-pip) .wtv-style { display: none; }
+}
+@media (max-width: 1100px) {
+  .wtv-top { gap: 12px; }
+  .wtv-top .wtv-search { width: 170px; }
+  .wtv-top .wtv-kbd { display: none; }
+}
 
 /* The article's name and the narration. */
 .wtv-tv { --wtv-print-w: clamp(100px, min(9.5cqw, 15vh), 152px); --wtv-print-h: calc(var(--wtv-print-w) * 1.218); --wtv-under: calc(clamp(8px, .75cqw, 12px) + 100px + 40px); }
-.wtv-now { left: var(--wtv-inset); right: auto; max-width: min(48%, 760px); bottom: calc(var(--wtv-under) + var(--wtv-print-h) + clamp(28px, 3.8cqw, 60px)); transition: translate .45s var(--wtv-ease); }
+.wtv-now { left: var(--wtv-inset); right: auto; max-width: min(48%, 760px); bottom: calc(var(--wtv-under) + var(--wtv-print-h) + clamp(46px, 5.6cqw, 88px)); transition: translate .45s var(--wtv-ease); }
 /* With the prints put away the title drops to sit just over the camera: moved with translate, so the drop costs no layout. */
-.wtv-now.wtv-now-low { translate: 0 calc(var(--wtv-print-h) + clamp(28px, 3.8cqw, 60px) - 40px); }
-.wtv-now-kicker { pointer-events: auto; display: flex; align-items: center; gap: 14px; margin: 0 0 clamp(4px, 1cqw, 16px) 12px; font: 650 15px var(--wtv-face); letter-spacing: .117em; text-transform: uppercase; color: #ff935f; overflow: visible; }
+.wtv-now.wtv-now-low { translate: 0 calc(var(--wtv-print-h) + clamp(46px, 5.6cqw, 88px) - 40px); }
+.wtv-now-kicker { pointer-events: auto; display: flex; align-items: center; gap: 14px; margin: clamp(10px, 1.3cqw, 20px) 0 0 12px; font: 650 15px var(--wtv-face); letter-spacing: .117em; text-transform: uppercase; color: #ff935f; overflow: visible; }
 .wtv-now-kicker b { font-weight: 650; color: #ff935f; letter-spacing: inherit; text-transform: none; }
 .wtv-now-kicker b { text-transform: uppercase; }
 .wtv-now-eq { display: flex; align-items: center; gap: 2px; height: 22px; }
@@ -1014,6 +1026,8 @@ button.wtv-now-ch {
 button.wtv-now-ch:focus-visible { outline: 2px solid var(--wtv-gold); outline-offset: 3px; border-radius: 4px; }
 .wtv-strip-chevron { display: grid; place-items: center; color: #f6d6c5; transition: transform .3s var(--wtv-ease); }
 button.wtv-now-ch[aria-expanded="false"] .wtv-strip-chevron { transform: rotate(180deg); }
+/* The show style, as a tag over the title. */
+.wtv-now-style { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 clamp(2px, .5cqw, 8px) 12px; padding: 5px 12px 5px 10px; border-radius: 999px; background: rgba(12,8,8,.55); border: 1px solid rgba(255,147,95,.45); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); font: 650 13px var(--wtv-face); letter-spacing: .1em; text-transform: uppercase; color: #ffd5b3; white-space: nowrap; animation: wtv-rise .5s ease both; }
 h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wtv-book); letter-spacing: -.047em; color: var(--wtv-white); text-shadow: 0 4px 14px rgba(27,8,14,.25); padding-bottom: .08em; }
 .wtv-captions { display: block; max-width: 34ch; margin: clamp(4px, .6cqw, 10px) 0 0 12px; font: 430 clamp(15px, min(1.5cqw, 2.4vh), 24px)/1.4 var(--wtv-face); letter-spacing: -.0225em; text-shadow: 0 1px 12px rgba(20,8,10,.55); }
 .wtv-said { color: #faece1; }
@@ -1038,8 +1052,18 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
   list-style: none; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; scroll-padding: 0 var(--wtv-inset);
   transition: max-height .45s var(--wtv-ease), opacity .3s; max-height: 600px;
 }
+/* The prints sit in the middle of the row; a row too long for the screen starts at its left edge and scrolls. */
+.wtv-prints { justify-content: safe center; }
 .wtv-prints::-webkit-scrollbar { display: none; }
+/* The last note skips to the article's next part, on a note of another colour. */
+.wtv-reel-next .wtv-print.wtv-note { cursor: pointer; background: linear-gradient(170deg, rgba(255,255,255,.3), transparent 22%), linear-gradient(-48deg, rgba(160,60,20,.25) 0, rgba(255,200,170,0) 16%), #ffb38a; }
+.wtv-reel-next .wtv-print.wtv-note:hover { transform: rotate(0deg) translateY(-4px); }
+.wtv-reel-next .wtv-print-n { color: #a8401a; }
 .wtv-strip-off .wtv-prints .wtv-print { display: none; }
+/* The strip's box reaches up over the chapter line (room for the print on air, which stands taller),
+   and would take the clicks meant for it. Only the prints themselves take clicks. */
+.wtv-prints { pointer-events: none; }
+.wtv-prints > * { pointer-events: auto; }
 .wtv-print-slot { flex: 0 0 var(--wtv-print-w); display: flex; flex-direction: column; margin: 0; min-width: 0; transition: flex-basis .45s var(--wtv-ease); }
 .wtv-print-slot.wtv-reel-onair { flex-basis: calc(var(--wtv-print-w) * 1.277); }
 .wtv-print {
@@ -1070,13 +1094,13 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 }
 .wtv-print-n { position: absolute; left: 0; width: 21.3cqw; bottom: 9.2cqw; text-align: center; font: 550 7.45cqw/1 var(--wtv-mono); letter-spacing: -.035em; color: #675f58; }
 .wtv-print-title {
-  position: absolute; left: 17cqw; right: 3.7cqw; bottom: 5.3cqw; text-align: center; font: 650 13.8cqw/1.2 var(--wtv-hand); letter-spacing: -.017em; color: var(--wtv-ink);
+  position: absolute; left: 5cqw; right: 5cqw; bottom: 5.3cqw; text-align: center; font: 650 13.8cqw/1.2 var(--wtv-hand); letter-spacing: -.017em; color: var(--wtv-ink);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transform: rotate(-1.3deg);
 }
-/* On air: lifted, straight, its number circled and its name underlined in orange. */
+/* On air: lifted, straight, its name underlined in orange. */
 .wtv-reel-onair .wtv-print { transform: none; box-shadow: 0 1px .5px #d6c3a9, -1px 4px 6px rgba(6,3,8,.8), -6px 16px 26px rgba(10,5,8,.7), inset 0 0 0 .85px rgba(255,255,255,.5); }
 .wtv-reel-onair .wtv-print-n { left: 3cqw; width: 12cqw; height: 12cqw; bottom: 6.6cqw; display: grid; place-items: center; box-sizing: border-box; border: 1.6px solid #ee5a24; border-radius: 50%; color: #ee5a24; font-size: 6.4cqw; font-weight: 650; }
-.wtv-reel-onair .wtv-print-title { left: 18cqw; right: 6cqw; padding-bottom: .5cqw; background: linear-gradient(#ee5a24, #ee5a24) 0 100% / 100% 2px no-repeat; border-radius: 1px; color: #2a1d1c; }
+.wtv-reel-onair .wtv-print-title { left: 6cqw; right: 6cqw; padding-bottom: .5cqw; background: linear-gradient(#ee5a24, #ee5a24) 0 100% / 100% 2px no-repeat; border-radius: 1px; color: #2a1d1c; }
 /* Not filmed yet: the print is still developing. */
 .wtv-reel-waiting .wtv-print-exposure img, .wtv-reel-writing .wtv-print-exposure img, .wtv-reel-building .wtv-print-exposure img { filter: sepia(.6) saturate(.5) brightness(.55) blur(1px); }
 .wtv-reel-waiting .wtv-print-stamp, .wtv-reel-writing .wtv-print-stamp, .wtv-reel-building .wtv-print-stamp { color: rgba(255,220,190,.7); text-shadow: none; font-weight: 500; }
@@ -1090,6 +1114,7 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 }
 .wtv-note-tape { position: absolute; top: -2.5cqw; left: 50%; width: 38cqw; height: 11cqw; margin-left: -19cqw; transform: rotate(-3deg); background: rgba(255,250,235,.55); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .wtv-note-top { display: flex; align-items: baseline; justify-content: space-between; gap: 4cqw; }
+.wtv-note-top > :only-child { margin-left: auto; }
 .wtv-note .wtv-print-n { position: static; width: auto; font-size: 7.4cqw; color: #8a6d1d; text-align: left; }
 .wtv-note-stamp { font: 500 7.2cqw/1 var(--wtv-mono); color: #8a6d1d; white-space: nowrap; }
 .wtv-note .wtv-print-title { position: static; text-align: left; font-size: 15.5cqw; line-height: 1; color: #2b2210; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; transform: rotate(-1.5deg); padding: 0; background: none; }
@@ -1129,6 +1154,20 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 .wtv-tv .wtv-timecode .wtv-time i { color: #8c6f5d; text-shadow: none; }
 .wtv-tv .wtv-timecode .wtv-time span { color: #d9b79b; }
 .wtv-volume { gap: 11px; color: #f9f1e8; filter: drop-shadow(0 1px 1px rgba(4,3,3,.89)); }
+/* The show style: a second window beside the timecode, with a native select laid over it. */
+.wtv-style {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; height: 42px; padding: 0 30px 0 12px; border-radius: 9px; max-width: 220px;
+  font: 500 15px var(--wtv-face); color: #ffd5b3; white-space: nowrap; cursor: pointer;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23d9b79b' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") right 12px center no-repeat, linear-gradient(180deg, #181313, #1d1918 50%, #171414 52%, #0f0d0d);
+  box-shadow: 0 0 0 2px #0a0909, 0 0 0 3.35px #3a3736, 0 1.5px 1px 3px rgba(255,255,255,.11), inset 0 2px 6px rgba(9,6,3,.96);
+}
+.wtv-style:hover { color: #fff1e2; }
+.wtv-style:focus-within { outline: 2px solid var(--wtv-gold); outline-offset: 4px; }
+.wtv-style-name { overflow: hidden; text-overflow: ellipsis; }
+.wtv-style select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.wtv-style select:disabled { cursor: default; }
+.wtv-style select option { background: var(--wtv-ink); color: var(--wtv-paper); }
+.wtv-style-off { padding-right: 12px; background-image: linear-gradient(180deg, #181313, #1d1918 50%, #171414 52%, #0f0d0d); color: #d9b79b; cursor: default; }
 .wtv-volume input {
   width: 87px; height: 20px;
   background: linear-gradient(#f8e1ca, #f8e1ca) 1px 50% / calc(var(--wtv-level, 100%) - 2px) 3.5px no-repeat, linear-gradient(#090709, #090709) 0 50% / 100% 6px no-repeat;
@@ -1173,11 +1212,13 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 .wtv-tv.wtv-mode-pip .wtv-transport { justify-content: space-between; gap: 6px; }
 .wtv-tv.wtv-mode-pip .wtv-transport-mid { gap: 10px; margin: 0; }
 .wtv-tv.wtv-mode-pip .wtv-timecode { height: 28px; padding: 0 8px; }
+.wtv-tv.wtv-mode-pip .wtv-style { height: 28px; padding: 0 8px; background-image: linear-gradient(180deg, #181313, #0f0d0d); }
+.wtv-tv.wtv-mode-pip .wtv-style-name { display: none; }
 .wtv-tv.wtv-mode-pip .wtv-timecode .wtv-time { font-size: 13px; }
 .wtv-tv.wtv-mode-pip .wtv-key-round { width: 30px; height: 30px; box-shadow: 0 0 0 2.5px #0b0a0a, 0 0 0 3.5px #3a3736; }
 .wtv-tv.wtv-mode-pip .wtv-key-main { width: 38px; height: 38px; box-shadow: 0 0 0 3px #0b0a0a, 0 0 0 4px #3a3736; }
 .wtv-tv.wtv-mode-pip .wtv-transport-right .wtv-key { width: 34px; height: 30px; }
-.wtv-tv.wtv-mode-pip .wtv-now-kicker { display: none; }
+.wtv-tv.wtv-mode-pip .wtv-now-kicker, .wtv-tv.wtv-mode-pip .wtv-now-style { display: none; }
 .wtv-tv.wtv-mode-pip .wtv-now { max-width: none; right: 10px; bottom: 8px; translate: none; }
 .wtv-tv.wtv-mode-pip .wtv-captions { max-width: none; font-size: 12.5px; margin: 0; }
 .wtv-tv.wtv-mode-pip .wtv-tv-controls { padding: 6px 4px 2px; }
@@ -1204,6 +1245,8 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
   .wtv-transport { justify-content: space-between; min-height: 0; gap: 6px; padding: 4px 0; }
   .wtv-transport-mid { gap: 12px; margin: 0; }
   .wtv-timecode { height: 30px; padding: 0 8px; }
+  .wtv-style { height: 30px; padding: 0 8px; background-image: linear-gradient(180deg, #181313, #0f0d0d); }
+  .wtv-style-name { display: none; }
   .wtv-tv .wtv-timecode .wtv-time { font-size: 13px; }
   .wtv-key-round { width: 34px; height: 34px; box-shadow: 0 0 0 3px #0b0a0a, 0 0 0 4px #3a3736; }
   .wtv-key-main { width: 44px; height: 44px; box-shadow: 0 0 0 3px #0b0a0a, 0 0 0 4px #3a3736; }
@@ -1348,6 +1391,8 @@ a.wtv-powered, a.wtv-powered:visited { color: #e9d9cf; }
 .wtv-vibe select:focus:not(:focus-visible) { outline: none; }
 .wtv-vibe:focus-within .wtv-vibe-emoji { outline: none; border-color: rgba(255,138,82,.7); box-shadow: 0 0 0 3px rgba(255,138,82,.22); }
 /* The key's colour is two layers under the arrow: each needs its own size and place. */
+/* The language picker: a long language name must not push the bar's other keys out. */
+.wtv-lang select { max-width: 150px; text-overflow: ellipsis; }
 .wtv-vibe select { padding-right: 34px; background-position: right 14px center, 0 0, 0 0; background-size: auto, 100% 100%, 100% 100%; background-repeat: no-repeat; }
 .wtv-btn:focus-visible, a.wtv-btn:focus-visible, .wtv-off:focus-visible { outline: none; box-shadow: var(--wtv-key-shadow), 0 0 0 3px rgba(255,138,82,.28); }
 /* Top right, beside search: opens the control room. */
