@@ -16,8 +16,6 @@ import { APP, EPISODE } from "../shared/config";
 
 // Pacing lives in src/shared/config.ts (EPISODE).
 const CLIPS_AHEAD = EPISODE.clipsAhead;
-/** How long the end card waits before the article's next part starts by itself. */
-const NEXT_PART_SECONDS = 8;
 /** When chapter `i` starts, in seconds of programme: the lengths of the clips before it. */
 const startOf = (chapters: { line: string }[], i: number) => chapters.slice(0, i).reduce((s, c) => s + clipSeconds(c.line), 0);
 /** How long chapter 2 waits for the script editor before keeping the planner's script. */
@@ -52,6 +50,8 @@ export function Episode(props: {
   mode: Mode;
   /** Start the article's next part: the page mounts a new episode in this one's place. */
   onNextPart: () => void;
+  /** The page's language picker, shown beside the show style: picking a language starts the episode again in it. */
+  languagePicker: React.ReactNode;
   /** Planning and the Reactor session are both ready: the page can turn into the TV. */
   onReady: () => void;
   onFail: (message: string) => void;
@@ -912,17 +912,31 @@ export function Episode(props: {
   const live = phase === "live";
   // The article has another story to tell: where its next part plays.
   const nextPart = Boolean(plan?.next);
-  // When the episode ends and the article has a next part, it starts by itself after a short count, unless the viewer stays.
-  const [autoNext, setAutoNext] = useState<number | null>(null);
+  // With two chapters to go, the next part is planned and its script edited: both are kept on the server,
+  // so when that part starts it has them at once and goes straight to filming.
+  const preparedNext = useRef(false);
   useEffect(() => {
-    if (phase !== "ended" || !nextPart) return;
-    setAutoNext(NEXT_PART_SECONDS);
-    const id = setInterval(() => setAutoNext((n) => (n === null ? null : Math.max(0, n - 1))), 1000);
-    return () => clearInterval(id);
+    if (!plan?.next || preparedNext.current || onAir === null || onAir < total - 2) return;
+    preparedNext.current = true;
+    const t0 = performance.now();
+    void fetch("/api/plan", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ slug: page.slug, lang: page.lang, vibe, part: page.part + 1 }),
+    })
+      .then((res) => res.json() as Promise<Partial<PlanResponse>>)
+      .then((data) => {
+        if (!data.plan) return;
+        say(`part ${page.part + 1} planned ahead (${((performance.now() - t0) / 1000).toFixed(1)}s)`);
+        return editScript(data.plan);
+      })
+      .catch(() => {}); // the next part then plans itself when it starts
+  }, [plan, onAir, total]);
+
+  // When the episode ends and the article has a next part, that part starts at once: the end card is for the last part.
+  useEffect(() => {
+    if (phase === "ended" && nextPart) props.onNextPart();
   }, [phase, nextPart]);
-  useEffect(() => {
-    if (autoNext === 0 && nextPart) props.onNextPart();
-  }, [autoNext, nextPart]);
   const styleTitle = serious ? `This topic is serious, so ${APP.name} plays it straight whatever the style.` : `Show style: ${VIBES[vibe].label}. Pick another for the chapters still to come.`;
   const stylePicker = (
     <select value={vibe} disabled={!live || serious} onChange={(e) => props.onVibe(e.target.value as Vibe)}>
@@ -1080,28 +1094,21 @@ export function Episode(props: {
                 </div>
               </div>
             )}
-            {phase === "ended" && (
+            {phase === "ended" && !nextPart && (
               <div className="wtv-overlay wtv-ended">
                 {/* The signal ends the way it began: in snow, which settles to a faint hiss under the card. */}
                 <Static />
                 <div className="wtv-end-card">
-                  <div className="wtv-end-kicker">{nextPart ? "To be continued" : "That\u2019s all, folks"}</div>
+                  <div className="wtv-end-kicker">That&apos;s all, folks</div>
                   <div className="wtv-end-title">{plan?.show}</div>
-                  {nextPart ? (
-                    <p><b>Next, part {page.part + 1} of {plan?.parts.length}:</b> {plan?.next}</p>
-                  ) : (
-                    <p>{page.part > 1 ? `Part ${page.part} of an episode` : "An episode"} about <b>{page.title}</b>, from its Wikipedia article.</p>
-                  )}
+                  <p>{page.part > 1 ? `Part ${page.part} of an episode` : "An episode"} about <b>{page.title}</b>, from its Wikipedia article.</p>
                   <div className="wtv-end-actions">
-                    {/* The next part is an episode of its own: a new plan and a new video session. */}
-                    {nextPart && <button type="button" className="wtv-btn wtv-btn-primary" onClick={props.onNextPart}>▶ Watch part {page.part + 1}{autoNext !== null ? ` in ${autoNext}` : ""}</button>}
-                    {nextPart && autoNext !== null && <button type="button" className="wtv-btn" onClick={() => setAutoNext(null)}>Stay here</button>}
-                    <button type="button" className={`wtv-btn${nextPart ? "" : " wtv-btn-primary"}`} onClick={() => void close()}>← Back to the article</button>
+                    <button type="button" className="wtv-btn wtv-btn-primary" onClick={() => void close()}>← Back to the article</button>
                     {canSave && (
-                      <button type="button" className="wtv-btn" onClick={() => { setAutoNext(null); setSharing(true); }}>📤 Share</button>
+                      <button type="button" className="wtv-btn" onClick={() => setSharing(true)}>📤 Share</button>
                     )}
                     {canSave && (
-                      <button type="button" className="wtv-btn wtv-btn-download" onClick={() => { setAutoNext(null); void download(); }} disabled={saving}>⬇ Download</button>
+                      <button type="button" className="wtv-btn wtv-btn-download" onClick={() => void download()} disabled={saving}>⬇ Download</button>
                     )}
                     <a className="wtv-btn" href={`/wiki/Special:Random?watch=1&vibe=${vibe}`}>🎲 Random article</a>
                   </div>
@@ -1138,6 +1145,7 @@ export function Episode(props: {
               <span className="wtv-sr">Show style</span>
               {stylePicker}
             </label>
+            {props.languagePicker}
             <form className="wtv-search" action="/w/index.php" method="get" role="search">
               <Icon name="search" size={19} />
               <input ref={searchRef} name="search" type="search" placeholder="Search Wiki" aria-label="Search Wikipedia" autoComplete="off" />

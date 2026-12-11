@@ -128,8 +128,25 @@ export function App({ page }: { page: PageData }) {
     const q = new URLSearchParams();
     if (lang !== "en") q.set("lang", lang);
     if (vibe !== "auto") q.set("vibe", vibe);
+    // Picked on the TV: the episode starts again in that language.
+    if (stage !== "idle") q.set("watch", "1");
     location.href = `/wiki/${encodeURIComponent(to.title.replace(/ /g, "_"))}${q.size ? `?${q}` : ""}`;
   }
+  // The same picker on the article's bar and on the TV.
+  const languagePicker = (
+    <label className="wtv-vibe wtv-lang" title="Language: the article, and its episode, in another language">
+      <span className="wtv-sr">Language</span>
+      <span className="wtv-vibe-emoji" aria-hidden="true">🌐</span>
+      <select value={page.lang} onChange={(e) => changeLanguage(e.target.value)}>
+        <option value={page.lang}>{ownName(page.lang)}</option>
+        {languages.map((l) => (
+          <option key={l.lang} value={l.lang}>
+            {capital(l.name, l.lang)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
   const [line, setLine] = useState(0);
   const screen = useRef<HTMLDivElement | null>(null);
   const stopReading = useRef<(() => Promise<void>) | null>(null);
@@ -378,20 +395,7 @@ export function App({ page }: { page: PageData }) {
               </select>
             </label>
           )}
-          {stage === "idle" && (
-            <label className="wtv-vibe wtv-lang" title="Language: the article, and its episode, in another language">
-              <span className="wtv-sr">Language</span>
-              <span className="wtv-vibe-emoji" aria-hidden="true">🌐</span>
-              <select value={page.lang} onChange={(e) => changeLanguage(e.target.value)}>
-                <option value={page.lang}>{ownName(page.lang)}</option>
-                {languages.map((l) => (
-                  <option key={l.lang} value={l.lang}>
-                    {capital(l.name, l.lang)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          {stage === "idle" && languagePicker}
           {stage === "idle" && featured ? (
             <button id="wtv-watch-btn" type="button" className="wtv-watch" onClick={() => watchFeatured("button")} title={`Watch today's featured article: ${featured.title} (W)`}>
               <span className="wtv-watch-icon">▶</span>
@@ -442,6 +446,7 @@ export function App({ page }: { page: PageData }) {
           <Episode
             page={episodePage}
             onNextPart={nextPart}
+            languagePicker={languagePicker}
             vibe={vibe}
             onVibe={changeVibe}
             audio={tvAudio}

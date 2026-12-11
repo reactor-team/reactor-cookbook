@@ -96,9 +96,11 @@ the clip ends. An episode runs 60 to 90 seconds.
 
 An article usually holds more than one story. Part 1's planner lists them
 (`parts` in the plan, at most `EPISODE.maxParts`), and tells the first. When
-there is another, the end card and a last note on the film strip offer the
-next part, inside the TV (a link can also open one, `?part=2`), and the end card starts it by itself after a count
-of 8 seconds unless the viewer stays: an episode of its own, with a new plan and a new video
+there is another, it starts by itself the moment the episode ends, inside
+the TV, and a last note on the film strip skips to it sooner (a link can
+also open one, `?part=2`). With two chapters to go, the page asks for the
+next part's plan and script edit, so they are in the cache when it starts.
+It is an episode of its own, with a new plan and a new video
 session. `/api/plan` plans a later part from part 1's list: it is told the
 story to tell, and what the earlier parts told, so it repeats none of it.
 
@@ -228,7 +230,9 @@ the host stands or walks slowly and handles nothing for effect.
 The bar has a language picker beside the show style. It lists the languages
 the article on screen is written in, fetched from Wikipedia's own list for
 that article (`articleLanguages()` in `src/worker/article.ts`, served at
-`/api/languages`), and picking one opens the article in that edition.
+`/api/languages`), and picking one opens the article in that edition. The
+same picker is on the playback screen's top row, where picking a language
+starts the episode again from that edition.
 
 An article from another Wikipedia (`?lang=cs`) gets an episode in its own
 language. `languageName()` turns the edition's code into the language's English

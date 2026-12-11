@@ -1001,7 +1001,7 @@ ol.wtv-intro-steps li::marker { font: 600 13px var(--wtv-mono); color: var(--wtv
 @media (max-width: 1100px) {
   .wtv-top { gap: 12px; }
   .wtv-top .wtv-search { width: 170px; }
-  .wtv-top .wtv-kbd { display: none; }
+  .wtv-top .wtv-kbd { display: none; } .wtv-top .wtv-vibe select { max-width: 170px; text-overflow: ellipsis; } .wtv-top .wtv-lang select { max-width: 112px; }
 }
 
 /* The article's name and the narration. */
