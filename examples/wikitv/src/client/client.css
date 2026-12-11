@@ -1022,8 +1022,10 @@ ol.wtv-intro-steps li::marker { font: 600 13px var(--wtv-mono); color: var(--wtv
 /* The article's name and the narration. */
 .wtv-tv { --wtv-print-w: clamp(100px, min(9.5cqw, 15vh), 152px); --wtv-print-h: calc(var(--wtv-print-w) * 1.218); --wtv-under: calc(clamp(8px, .75cqw, 12px) + 72px + 40px); }
 .wtv-now { left: var(--wtv-inset); right: auto; max-width: min(48%, 760px); bottom: calc(var(--wtv-under) + var(--wtv-print-h) + clamp(46px, 5.6cqw, 88px)); transition: translate .45s var(--wtv-ease); }
-/* With the prints put away the title drops to sit just over the camera: moved with translate, so the drop costs no layout. */
-.wtv-now.wtv-now-low { translate: 0 calc(var(--wtv-print-h) + clamp(46px, 5.6cqw, 88px) - 40px); }
+/* With the prints put away the title drops to sit just over the camera: moved with translate, so the drop costs no layout.
+   The camera's top edge stands .31 of a print above the transport (.wtv-tv-controls::before), so the drop is the rest of
+   the print, less a little air: the chapter line, which brings the prints back, must stay clear of that edge. */
+.wtv-now.wtv-now-low { translate: 0 calc(var(--wtv-print-h) * .69 + clamp(46px, 5.6cqw, 88px) - clamp(20px, 2.2cqw, 34px)); }
 .wtv-now-kicker { pointer-events: auto; display: flex; align-items: center; gap: 14px; margin: clamp(10px, 1.3cqw, 20px) 0 0 12px; font: 650 15px var(--wtv-face); letter-spacing: .117em; text-transform: uppercase; color: #ff935f; overflow: visible; }
 .wtv-now-kicker b { font-weight: 650; color: #ff935f; letter-spacing: inherit; text-transform: none; }
 .wtv-now-kicker b { text-transform: uppercase; }
