@@ -1,29 +1,11 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { APP } from "../shared/config";
+import { useRef, useState } from "react";
 import { track } from "./analytics";
 
-// Sharing an episode. The video only exists in this browser (see recorder.ts),
-// and a post can't carry a file from a web link, so there are two ways out:
-//
-//  - The device's own share sheet, with the video file attached. Phones, and
-//    Safari and Chrome on desktop, can hand a file to Messages, Instagram,
-//    TikTok, WhatsApp and the like.
-//  - A post on a network, which carries a link to the article (whoever opens it
-//    gets a fresh episode). Because the video can't go with it, posting also
-//    saves the video to the device, once, so it is there to attach and isn't
-//    lost when the tab is closed.
-
-export type ShareInfo = {
-  /** The episode's show name, e.g. "The Emu War: Live at Five". */
-  show: string;
-  /** The article's title. */
-  title: string;
-  /** The link a friend can open to watch the article themselves. */
-  url: string;
-  /** "mp4" or "webm": decides whether the device can share the file. */
-  extension: "mp4" | "webm";
-};
+// Sharing an episode, from the end card. What a friend gets is the link, which
+// films the article again for them: the video only exists in this browser (see
+// recorder.ts). On a computer the link is copied. On a phone or tablet the
+// device's own share sheet opens, with the video attached where the browser can
+// hand over a file, so it can go to Messages, Instagram, TikTok and the like.
 
 /** The link that opens this article on WikiTV and starts an episode. */
 export function watchUrl(page: { slug: string; lang: string }, vibe: string): string {
@@ -34,155 +16,67 @@ export function watchUrl(page: { slug: string; lang: string }, vibe: string): st
   return url.toString();
 }
 
-/** The post's words. `text` leads into the link, which each network adds; `line` is the same without that lead-in, for a title. */
-const POST = { line: "You can now watch Wikipedia as if it was a TV show", text: "You can now watch Wikipedia as if it was a TV show, check it out:" };
+/** The words that go with the link in the share sheet. */
+const POST = "You can now watch Wikipedia as if it was a TV show, check it out:";
 
-const mimeOf = (extension: ShareInfo["extension"]) => (extension === "mp4" ? "video/mp4" : "video/webm");
+/** Whether this is a touch device with a share sheet: there the end card shares, anywhere else it copies. */
+const hasShareSheet = () => typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches;
 
-/** Whether this browser can hand the finished video to a share sheet. */
-function canShareFile(extension: ShareInfo["extension"]): boolean {
-  if (typeof navigator.share !== "function" || typeof navigator.canShare !== "function") return false;
+/** Whether that share sheet takes the finished video ("mp4" or "webm"). If it does, Share is also how the video is saved. */
+export function sharesVideo(extension: "mp4" | "webm"): boolean {
+  if (!hasShareSheet() || typeof navigator.canShare !== "function") return false;
   try {
-    return navigator.canShare({ files: [new File([], `x.${extension}`, { type: mimeOf(extension) })] });
+    return navigator.canShare({ files: [new File([], `x.${extension}`, { type: `video/${extension}` })] });
   } catch {
     return false;
   }
 }
 
-type Post = { line: string; text: string };
-const NETWORKS: { name: string; href: (post: Post, url: string) => string }[] = [
-  { name: "X", href: (p, u) => `https://twitter.com/intent/tweet?text=${encodeURIComponent(p.text)}&url=${encodeURIComponent(u)}` },
-  { name: "Bluesky", href: (p, u) => `https://bsky.app/intent/compose?text=${encodeURIComponent(`${p.text} ${u}`)}` },
-  { name: "Reddit", href: (p, u) => `https://www.reddit.com/submit?url=${encodeURIComponent(u)}&title=${encodeURIComponent(p.line)}` },
-  { name: "WhatsApp", href: (p, u) => `https://wa.me/?text=${encodeURIComponent(`${p.text} ${u}`)}` },
-  // These two take a link and nothing else: the person writes the post.
-  { name: "LinkedIn", href: (_p, u) => `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(u)}` },
-  { name: "Facebook", href: (_p, u) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(u)}` },
-];
-
-/**
- * The share panel: the video through the device's share sheet where it can,
- * and posts that save the video as they open.
- */
-export function SharePanel(props: {
-  info: ShareInfo;
-  /** The finished recording as a file (the recorder has stopped by now). */
-  file: () => Promise<File | null>;
-  /** Save the recording to the device. True if it was saved. */
-  onDownload: () => Promise<boolean>;
-  onClose: () => void;
+/** The link to this episode beside its key: Copy link on a computer, Share on a phone. */
+export function ShareLink(props: {
+  url: string;
+  /** The finished recording as a file, when the share sheet takes one (see sharesVideo). */
+  video: (() => Promise<File | null>) | null;
 }) {
-  const { info, onClose } = props;
+  const [sheet] = useState(hasShareSheet);
   const [copied, setCopied] = useState(false);
-  const [manual, setManual] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  // Posting saves the video once; later posts reuse the file.
-  const [saved, setSaved] = useState<"no" | "saving" | "yes" | "failed">("no");
-  const first = useRef<HTMLElement | null>(null);
-  const [native] = useState(() => canShareFile(info.extension));
-  const post: Post = POST;
+  const field = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    first.current?.focus({ preventScroll: true });
-    // Capture phase, so Esc closes only this panel and not the TV under it.
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.stopImmediatePropagation();
-      onClose();
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [onClose]);
-
-  async function shareVideo() {
-    if (busy) return;
-    setBusy(true);
-    setNote(null);
+  async function copy() {
     try {
-      const file = await props.file();
-      if (!file) return setNote("The recording isn't available.");
-      await navigator.share({ files: [file], text: `${post.text} ${info.url}` });
+      await navigator.clipboard.writeText(props.url);
+      track("episode_shared", { method: "copy_link" });
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // No clipboard here: leave the link selected, ready to copy by hand.
+      field.current?.select();
+    }
+  }
+
+  async function share() {
+    setBusy(true);
+    try {
+      const file = await props.video?.();
+      await navigator.share(file ? { files: [file], text: `${POST} ${props.url}` } : { text: POST, url: props.url });
       track("episode_shared", { method: "share_sheet" });
-      onClose();
     } catch (e) {
-      // Closing the share sheet is not a failure.
-      if (!(e instanceof DOMException && e.name === "AbortError")) setNote("Your device wouldn't open its share sheet. Post below instead.");
+      // Closing the sheet is not a failure. If it never opened, the link is copied instead.
+      if (!(e instanceof DOMException && e.name === "AbortError")) await copy();
     } finally {
       setBusy(false);
     }
   }
 
-  /** A post is opening: save the video alongside it, the first time only. */
-  async function save() {
-    if (saved === "saving" || saved === "yes") return;
-    setSaved("saving");
-    setSaved((await props.onDownload().catch(() => false)) ? "yes" : "failed");
-  }
-
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(info.url);
-      track("episode_shared", { method: "copy_link" });
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    } catch {
-      setManual(true);
-    }
-  }
-
-  return createPortal(
-    <>
-      <div className="wtv-remix-catch" onClick={onClose} aria-hidden="true" />
-      <div className="wtv-remix wtv-share" role="dialog" aria-modal="true" aria-labelledby="wtv-share-title">
-        <button type="button" className="wtv-remix-close" onClick={onClose} aria-label="Close">✕</button>
-        <div className="wtv-intro-kicker">Share</div>
-        <h2 id="wtv-share-title" className="wtv-remix-title">{info.show}</h2>
-        <p className="wtv-remix-lede">Your episode of {info.title}.</p>
-
-        {native && (
-          <button ref={(el) => void (first.current = el)} type="button" className="wtv-remix-action" onClick={() => void shareVideo()} disabled={busy}>
-            <span className="wtv-remix-icon" aria-hidden="true">📤</span>
-            <span>
-              <b>{busy ? "Opening…" : "Share the video"}</b>
-              <small>Opens your device's share sheet with the video attached: Messages, Instagram, TikTok…</small>
-            </span>
-          </button>
-        )}
-        {note && <p className="wtv-share-note" role="status">{note}</p>}
-
-        <div className="wtv-share-label">Post about it</div>
-        <div className="wtv-share-grid">
-          {NETWORKS.map((n, i) => (
-            <a key={n.name} ref={!native && i === 0 ? (el) => void (first.current = el) : undefined} className="wtv-btn" href={n.href(post, info.url)} target="_blank" rel="noopener noreferrer" onClick={() => { track("episode_shared", { method: n.name }); void save(); }}>
-              {n.name}
-            </a>
-          ))}
-        </div>
-        {saved === "yes" ? (
-          <p className="wtv-share-ok" role="status">✓ Video saved to your device. Attach it to your post.</p>
-        ) : saved === "failed" ? (
-          <p className="wtv-share-note" role="status">The video didn't save.{" "}
-            <button type="button" className="wtv-fork" onClick={() => { setSaved("no"); void save(); }}>Try again</button>
-          </p>
-        ) : (
-          <p className="wtv-remix-fine wtv-share-hint">Posting also saves the video to your device, so you can attach it.</p>
-        )}
-
-        <button type="button" className="wtv-remix-action wtv-share-copy" onClick={() => void copyLink()}>
-          <span className="wtv-remix-icon" aria-hidden="true">🔗</span>
-          <span>
-            <b>{copied ? "Link copied" : "Copy the link"}</b>
-            <small>Anyone who opens it gets this article as a new episode.</small>
-          </span>
-        </button>
-        {manual && <textarea className="wtv-remix-manual" readOnly value={info.url} rows={2} ref={(el) => el?.select()} aria-label="Link to this episode" />}
-        <p className="wtv-remix-fine">
-          Just want the file?{" "}
-          <button type="button" className="wtv-fork" onClick={() => void props.onDownload()}>Download the video</button>
-        </p>
-      </div>
-    </>,
-    document.body,
+  return (
+    <div className="wtv-end-link">
+      {/* Shown without "https://", so the article's name fits; the key copies the whole link. */}
+      <input ref={field} readOnly value={props.url.replace(/^https?:\/\//, "")} aria-label="Link to this episode" onFocus={(e) => e.currentTarget.select()} />
+      <button type="button" className="wtv-btn" onClick={() => void (sheet ? share() : copy())} disabled={busy}>
+        {copied ? "✓ Copied" : sheet ? "📤 Share" : "🔗 Copy link"}
+      </button>
+      <span className="wtv-sr" role="status">{copied ? "Link copied" : ""}</span>
+    </div>
   );
 }

@@ -9,7 +9,7 @@ import { crtOff, crtOn, flip, glide, highlightSection } from "./transitions";
 import { HostCatcher, type HostCrop } from "./host";
 import { EpisodeRecorder } from "./recorder";
 import { Timeshift } from "./timeshift";
-import { SharePanel, watchUrl } from "./Share";
+import { ShareLink, sharesVideo, watchUrl } from "./Share";
 import { track } from "./analytics";
 import { untilStill } from "./signoff";
 import { Topics } from "./Topics";
@@ -111,7 +111,6 @@ function Episode(props: {
   const recorder = useRef<EpisodeRecorder | null>(null);
   const [recording, setRecording] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [sharing, setSharing] = useState(false);
   const readyRef = useRef(0);
 
   const planRef = useRef<Plan | null>(null);
@@ -134,10 +133,18 @@ function Episode(props: {
   // The player: where the broadcast is, a frame from each chapter that has aired, and the viewer's settings.
   const [clock, setClock] = useState<Clock | null>(null);
   const [frames, setFrames] = useState<Record<number, string>>({});
-  // The control room (every chapter's prompt, the script, the log) is a drawer on wide
-  // screens, where the film strip carries the chapters; narrower, it is the list under the picture.
-  const [guideOpen, setGuideOpen] = useState(() => !matchMedia("(min-width: 1001px)").matches);
+  // The control room (every chapter's prompt, the script, the log) starts put away: a drawer
+  // on wide screens, a list under the picture on narrower ones. A key opens it on both.
+  const [guideOpen, setGuideOpen] = useState(false);
+  // The control room shows the chapters, or behind its "i" key the script, the log and the credits.
+  const [guideAbout, setGuideAbout] = useState(false);
   const [stripOpen, setStripOpen] = useState(true);
+  // A phone held upright asks the model for a 9:16 picture, which fills its screen. The picture's
+  // shape is fixed before the first clip is queued, so turning the phone later does not change it.
+  const [tall, setTall] = useState(() => matchMedia("(max-width: 640px) and (orientation: portrait)").matches);
+  const shaped = useRef(!tall);
+  const tallRef = useRef(tall);
+  tallRef.current = tall;
   const [fullscreen, setFullscreen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const chaptersRef = useRef<HTMLOListElement>(null);
@@ -230,6 +237,14 @@ function Episode(props: {
       // Hold the last frame instead of flashing black if the next reel is late.
       void m.setFlushOnClipEnd({ enabled: false });
       say("connected to Reactor");
+      // The model answers on the call: nothing back means it refused, and the picture stays 16:9.
+      if (!shaped.current)
+        void m.setCanvas({ aspect: "9:16" }).then((reply) => {
+          shaped.current = true;
+          if (!reply) setTall(false);
+          say(reply ? `picture ${reply.width}x${reply.height}` : "portrait refused: filming 16:9");
+          nudge();
+        });
     }
   }, [model.status]);
 
@@ -415,7 +430,7 @@ function Episode(props: {
       // Scripted to continue a clip that has since failed (its prompt and format name that clip's tail):
       // script it again, from where things stand now.
       const stale = () => Boolean(next.from && lostReels.current.has(next.from));
-      const room = () => phaseRef.current === "live" && latest.current.model.status === "ready" && queued.current.size < CLIPS_AHEAD;
+      const room = () => phaseRef.current === "live" && latest.current.model.status === "ready" && shaped.current && queued.current.size < CLIPS_AHEAD;
       await until(() => stopped() || stale() || (room() && (!next.from || built.current.has(next.from))));
       if (stopped()) return;
       if (!stale()) await send(next);
@@ -892,7 +907,7 @@ function Episode(props: {
       // Phones: a bit over half the width, clear of the home indicator. Desktop: a corner TV.
       const narrow = window.innerWidth < 700;
       const gap = narrow ? 10 : 20;
-      const w = narrow ? Math.round(window.innerWidth * 0.62) : Math.min(420, Math.max(280, window.innerWidth * 0.32));
+      const w = narrow ? Math.round(window.innerWidth * (tallRef.current ? 0.5 : 0.62)) : Math.min(420, Math.max(280, window.innerWidth * 0.32));
       box = { left: `${window.innerWidth - w - gap}px`, top: "", bottom: `calc(${gap}px + env(safe-area-inset-bottom, 0px))`, width: `${w}px`, height: "" };
     } else {
       const slot = slotRef.current?.getBoundingClientRect();
@@ -999,6 +1014,7 @@ function Episode(props: {
   const airStyle = VIBES[vibe];
   const airedCount = states.filter((s) => s === "aired").length;
   const canSave = recording && (phase === "ended" || phase === "error");
+  const shareVideo = canSave && !!recorder.current && sharesVideo(recorder.current.extension);
   const showTuning = phase === "tuning" || (phase === "live" && onAir === null && !waitingForReel);
 
   const live = phase === "live";
@@ -1043,16 +1059,28 @@ function Episode(props: {
   return (
     <>
       <div className={`wtv-backdrop wtv-mode-${mode}`} aria-hidden="true" />
-      <div className={`wtv-theater wtv-mode-${mode}${guideOpen ? "" : " wtv-guide-off"}`}>
+      <div className={`wtv-theater wtv-mode-${mode}${guideOpen ? "" : " wtv-guide-off"}${tall ? " wtv-tall" : ""}`}>
         <div className="wtv-stage">
           <div className="wtv-tv-slot" ref={slotRef} />
         </div>
-        <aside className="wtv-guide" aria-label="Episode guide" inert={!guideOpen}>
+        <aside className={`wtv-guide${guideAbout ? " wtv-guide-about" : ""}`} aria-label="Episode guide" inert={!guideOpen}>
           <div className="wtv-guide-top">
             <h2>Control room</h2>
-            <button type="button" className="wtv-round" onClick={() => setGuideOpen(false)} title="Hide the control room" aria-label="Hide the control room">
-              <Icon name="panelClose" size={19} />
-            </button>
+            <span className="wtv-guide-keys">
+              <button
+                type="button"
+                className={`wtv-round${guideAbout ? " on" : ""}`}
+                onClick={() => setGuideAbout((a) => !a)}
+                title={guideAbout ? "Back to the chapters" : "The script, the log and the credits"}
+                aria-label="The script, the log and the credits"
+                aria-pressed={guideAbout}
+              >
+                <Icon name="info" size={19} />
+              </button>
+              <button type="button" className="wtv-round" onClick={() => setGuideOpen(false)} title="Hide the control room" aria-label="Hide the control room">
+                <Icon name="panelClose" size={19} />
+              </button>
+            </span>
           </div>
           <div className="wtv-guide-head">
             <div className="wtv-guide-show">
@@ -1116,10 +1144,10 @@ function Episode(props: {
                 <p>{plan.bible}</p>
               </details>
             )}
-            <details className="wtv-log">
-              <summary>Control room log</summary>
+            <div className="wtv-log">
+              <span className="wtv-log-label">Control room log</span>
               <ControlRoomLog log={log} />
-            </details>
+            </div>
             <div className="wtv-guide-credit">
               <span>Filmed live with Pika H3 Flex on</span>
               <PoweredBy placement="guide" label={null} />
@@ -1129,7 +1157,7 @@ function Episode(props: {
         </aside>
       </div>
 
-      <div ref={tvRef} className={`wtv-tv wtv-mode-${mode}${paused ? " wtv-paused" : ""}`}>
+      <div ref={tvRef} className={`wtv-tv wtv-mode-${mode}${paused ? " wtv-paused" : ""}${tall ? " wtv-tall" : ""}`}>
         <div
           className="wtv-screen"
           ref={(el) => {
@@ -1138,7 +1166,7 @@ function Episode(props: {
           }}
         >
           <div className="wtv-picture" ref={pictureEl}>
-            {/* The view sets object-fit inline (contain), which letterboxes a frame that isn't quite 16:9. */}
+            {/* The view sets object-fit inline (contain), which letterboxes a frame that isn't quite the screen's shape. */}
             <PikaH3FlexMainVideoView className="wtv-video" muted videoObjectFit="cover" />
             {/* Paused: the frame the picture stopped on, then the recording of the rest of the clip (see timeshift.ts). */}
             <div className="wtv-hold" hidden={!holding} aria-hidden="true">
@@ -1203,11 +1231,10 @@ function Episode(props: {
                   <div className="wtv-end-title">{plan?.show}</div>
                   <p>{page.part > 1 ? `Part ${page.part} of an episode` : "An episode"} about <b>{page.title}</b>, from its Wikipedia article.</p>
                   <div className="wtv-end-actions">
-                    {canSave && (
-                      <button type="button" className="wtv-btn" onClick={() => setSharing(true)}>📤 Share</button>
-                    )}
-                    {canSave && (
-                      <button type="button" className="wtv-btn wtv-btn-download" onClick={() => void download()} disabled={saving}>⬇ Download</button>
+                    <ShareLink url={watchUrl(page, vibe)} video={shareVideo ? episodeFile : null} />
+                    {/* Where Share hands over the video, the share sheet is also how it is saved. */}
+                    {canSave && !shareVideo && (
+                      <button type="button" className="wtv-btn" onClick={() => void download()} disabled={saving}>⬇ Download</button>
                     )}
                     <a className="wtv-btn" href={`/wiki/Special:Random?watch=1&vibe=${vibe}`}>🎲 Random article</a>
                   </div>
@@ -1321,6 +1348,17 @@ function Episode(props: {
               <button type="button" className={`wtv-key wtv-key-cc${captions ? " on" : ""}`} onClick={() => setCaptions((c) => !c)} title="Captions" aria-pressed={captions}>
                 <span>CC</span>
               </button>
+              {/* Tablets and phones, where the top row's key is hidden: the control room, under the picture. */}
+              <button
+                type="button"
+                className={`wtv-key wtv-key-guide${guideOpen ? " on" : ""}`}
+                onClick={() => setGuideOpen((o) => !o)}
+                title="Control room: every chapter's prompt, the script and the log"
+                aria-label="Control room"
+                aria-pressed={guideOpen}
+              >
+                <Icon name={guideOpen ? "panelClose" : "panelOpen"} size={22} />
+              </button>
               <button
                 type="button"
                 className="wtv-key wtv-key-save"
@@ -1343,14 +1381,6 @@ function Episode(props: {
           </div>
         </div>
       </div>
-      {sharing && canSave && recorder.current && plan && (
-        <SharePanel
-          info={{ show: plan.show, title: page.title, url: watchUrl(page, vibe), extension: recorder.current.extension }}
-          file={episodeFile}
-          onDownload={download}
-          onClose={() => setSharing(false)}
-        />
-      )}
     </>
   );
 }

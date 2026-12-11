@@ -175,6 +175,7 @@ export function App({ page }: { page: PageData }) {
   const [featured, setFeatured] = useState<{ path: string; title: string } | null>(null);
   useEffect(() => {
     if (!page.mainPage) return;
+    document.title = APP.station; // some editions add a tag line the Worker can't tell from an article's name
     const a = document.querySelector<HTMLAnchorElement>("#mp-tfa b a[href], #mp-tfa p > a[href]");
     if (a) setFeatured({ path: new URL(a.href).pathname, title: a.textContent?.trim() || "today's featured article" });
   }, [page.mainPage]);

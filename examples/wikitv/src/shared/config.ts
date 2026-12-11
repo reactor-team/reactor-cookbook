@@ -3,11 +3,11 @@
 // data: no secrets, nothing that only exists in one of the two runtimes.
 
 export const APP = {
-  /** The app's name: in the tab title, the footer credit, the Remix panel and a downloaded episode's file name. */
+  /** The app's name: in the footer credit, the Remix panel and a downloaded episode's file name. */
   name: "WikiTV",
   /**
    * The station's name, spelled out beside the mark: in the bar, the header logo and
-   * the corner of a downloaded episode. The mark itself is drawn in src/shared/mark.ts.
+   * the corner of a downloaded episode. It also ends every tab's title. The mark itself is drawn in src/shared/mark.ts.
    * Here it is the address the app is served at, so a shared video says where to watch
    * more. A copy puts its own name or address here.
    */

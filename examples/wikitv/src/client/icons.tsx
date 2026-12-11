@@ -2,6 +2,7 @@
 
 const PATHS = {
   search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></>,
+  info: <><circle cx="12" cy="12" r="9" /><path d="M12 11v5.5M12 7.6v.1" /></>,
   panelClose: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M15 4v16M8.5 9.5 11 12l-2.5 2.5" /></>,
   panelOpen: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M15 4v16M10.5 9.5 8 12l2.5 2.5" /></>,
   sound: <><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" /><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /></>,

@@ -27,7 +27,11 @@ and the later chapters are filmed while the earlier ones play.
   tuner homes in, until it locks on. Then the page shrinks into a TV and the episode
   starts. A row of instant prints along the bottom shows the chapters as they
   are written, filmed and shown. Open a chapter to read the exact prompt its clip
-  was filmed from in the control room.
+  was filmed from in the control room. The control room starts closed; its
+  "i" key swaps the chapters for the script, the log and the credits.
+- **Upright on a phone.** A phone held upright asks the model for a 9:16
+  picture (`setCanvas`), so the episode fills the screen. Everything else gets
+  16:9.
 - **Read along.** The TV moves to a corner and the page follows the section on
   air.
 - **Turn it off.** The TV switches off like an old CRT, and the page comes back
@@ -37,13 +41,11 @@ and the later chapters are filmed while the earlier ones play.
   it is ready at once; nothing is uploaded.
 - **What to watch next.** The end card lays out five prints, picked at random
   from a list of a hundred curious topics. Each starts that article's episode.
-- **Share it.** 📤 Share on the end card opens the video in the device's own
-  share sheet (Messages, Instagram, TikTok, WhatsApp…) where the browser can
-  share files. Everywhere, there are ready-made posts for X, Bluesky, Reddit,
-  WhatsApp, LinkedIn and Facebook. A post carries a link to the article (whoever
-  opens it gets a fresh episode), not the video, since a web link can't attach
-  one. So opening a post also saves the video to the device, once, to attach.
-  Nothing is uploaded.
+- **Share it.** The end card shows the link to the episode: whoever opens it
+  gets the article filmed again for them. On a computer, 🔗 Copy link copies it.
+  On a phone or tablet, 📤 Share opens the device's own share sheet (Messages,
+  Instagram, TikTok, WhatsApp…), with the video attached where the browser can
+  share files. Nothing is uploaded.
 - **Show styles.** Nature documentary, breaking news, 3am infomercial, kids' TV,
   movie trailer, history reenactment, West Coast rap, Austrian bodybuilder, 80s
   glam rock, cooking show, sports commentary, film noir, telenovela or bedtime
@@ -226,7 +228,7 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/client/recorder.ts` | Records the episode with the WikiTV mark on it, for Download. |
 | `src/client/timeshift.ts` | Pause: the model has no pause, so the rest of the clip on air is recorded while the viewer is paused, and Play shows it from where the picture stopped. |
 | `src/client/Topics.tsx` | The end card's prints: a hundred topics people are curious about, five of them offered as what to watch next. |
-| `src/client/Share.tsx` | The share panel: the device's share sheet with the video, and posts that save the video as they open. |
+| `src/client/Share.tsx` | The end card's link to the episode, with Copy link on a computer and the device's share sheet on a phone. |
 | `src/client/signoff.ts` | Tells when the last clip has really finished playing, so the end card doesn't cut it off. |
 | `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |
 | `src/client/Static.tsx` | The snow on the TV's screen while it tunes in, signs off or fails: one picture of noise drawn once, and a CSS animation that jumps it about 25 times a second, so the compositor does it all. |

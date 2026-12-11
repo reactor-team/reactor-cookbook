@@ -252,8 +252,16 @@ ol.wtv-chapters {
 .wtv-ch-prompt pre { font: 11px/1.5 var(--wtv-mono); color: #c3d2e2; background: none; border: 0; border-left: 2px solid var(--wtv-gold); border-radius: 0; margin: 0; padding: 2px 0 2px 10px; max-height: 300px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .wtv-guide-foot { display: flex; flex-direction: column; gap: 10px; padding: 14px clamp(16px, 2.6vw, 46px) 26px clamp(16px, 2.4vw, 34px); border-top: 1px solid rgba(205,222,245,.1); }
-.wtv-bible summary, .wtv-log summary { cursor: pointer; color: #7f93a8; font: 500 12.5px var(--wtv-face); width: fit-content; }
-.wtv-bible summary:hover, .wtv-log summary:hover { color: var(--wtv-white); }
+.wtv-bible summary, .wtv-log-label { color: #7f93a8; font: 500 12.5px var(--wtv-face); width: fit-content; }
+.wtv-bible summary { cursor: pointer; }
+.wtv-bible summary:hover { color: var(--wtv-white); }
+/* The control room shows one of two things: the chapters, or behind its "i" key the script, the log and the credits. */
+.wtv-guide-keys { display: flex; gap: 8px; }
+.wtv-round.on { background: rgba(255,255,255,.14); }
+.wtv-guide:not(.wtv-guide-about) .wtv-guide-foot, .wtv-guide-about .wtv-guide-head, .wtv-guide-about ol.wtv-chapters, .wtv-guide-about .wtv-guide-empty { display: none; }
+.wtv-guide-about .wtv-guide-foot { flex: 1; min-height: 0; border-top: 0; padding-top: 0; }
+.wtv-guide-about .wtv-log { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.wtv-guide-about .wtv-log pre { flex: 1; min-height: 0; max-height: none; }
 .wtv-bible p { font-size: 12.5px; color: #c3d2e2; border-left: 2px solid var(--wtv-gold); padding: 4px 0 4px 10px; margin: 8px 0 0; max-height: 160px; overflow: auto; }
 .wtv-log pre { font: 11px/1.45 var(--wtv-mono); color: #9fb1c4; background: none; border: 0; border-left: 2px solid rgba(182,200,220,.25); margin: 8px 0 0; padding: 2px 0 2px 10px; border-radius: 0; max-height: 160px; overflow: auto; white-space: pre-wrap; }
 .wtv-guide-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font: 12.5px var(--wtv-face); color: #7f93a8; }
@@ -401,6 +409,11 @@ ul.wtv-steps li.doing { color: var(--wtv-white); }
 .wtv-end-card p { color: var(--wtv-sky); margin: 0 0 22px; font-size: 17px; }
 .wtv-end-card p b { color: var(--wtv-white); font-weight: 600; }
 .wtv-end-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+/* The link to this episode with its key: Copy link on a computer, Share on a phone (Share.tsx). */
+.wtv-end-link { flex: 1 1 280px; max-width: 430px; min-width: 0; display: flex; align-items: center; box-sizing: border-box; padding-left: 16px; border-radius: 999px; border: 1px solid rgba(255,230,206,.24); background: rgba(12,8,8,.5); }
+.wtv-end-link:focus-within { border-color: var(--wtv-gold); }
+.wtv-end-link input { flex: 1; min-width: 0; align-self: stretch; margin: 0; padding: 0 10px 0 0; border: 0; outline: 0; background: none; color: var(--wtv-sky); font: 13px var(--wtv-mono); text-overflow: ellipsis; }
+.wtv-end-link .wtv-btn { flex: none; margin: -1px; }
 /* What to watch next: a few prints from the list in Topics.tsx, each a link that starts its episode. */
 /* Wider than the card's text: the row is centred on the screen and the prints grow with it. */
 .wtv-topics { display: flex; gap: clamp(12px, 1.8cqw, 22px); justify-content: center; position: relative; left: 50%; translate: -50%; width: min(94cqw, 1040px); margin: 18px 0 4px; }
@@ -438,8 +451,10 @@ ul.wtv-steps li.doing { color: var(--wtv-white); }
 .wtv-tv.wtv-mode-pip .wtv-captions { font-size: 12.5px; gap: 6px; margin: 0; }
 .wtv-tv.wtv-mode-pip .wtv-osd-wait, .wtv-tv.wtv-mode-pip .wtv-unmute { top: 8px; right: 8px; font-size: 12px; height: auto; padding: 5px 10px; }
 .wtv-tv.wtv-mode-pip .wtv-tv-controls { position: static; gap: 0; padding: 4px 2px 0; }
-.wtv-tv.wtv-mode-pip .wtv-volume input, .wtv-tv.wtv-mode-pip .wtv-key-save, .wtv-tv.wtv-mode-pip .wtv-key-full { display: none; }
+.wtv-tv.wtv-mode-pip .wtv-volume input, .wtv-tv.wtv-mode-pip .wtv-key-save, .wtv-tv.wtv-mode-pip .wtv-key-full, .wtv-tv.wtv-mode-pip .wtv-key-guide { display: none; }
 .wtv-tv.wtv-mode-pip .wtv-transport { min-height: 0; }
+/* A small read-along window has no room for the whole row: the clock and the style key step out. */
+@container (max-width: 340px) { .wtv-mode-pip .wtv-timecode, .wtv-mode-pip .wtv-style { display: none; } }
 .wtv-tv.wtv-mode-pip .wtv-transport-left { gap: 6px; }
 .wtv-tv.wtv-mode-pip .wtv-key-main { width: 36px; height: 36px; }
 .wtv-tv.wtv-mode-pip .wtv-key-main .wtv-icon { width: 18px; height: 18px; }
@@ -450,7 +465,7 @@ ul.wtv-steps li.doing { color: var(--wtv-white); }
 .wtv-tv.wtv-mode-pip .wtv-tuning-article { font-size: 20px; margin: 4px 0 8px; }
 .wtv-tv.wtv-mode-pip .wtv-tuning-title { font-size: 10px; }
 .wtv-tv.wtv-mode-pip ul.wtv-steps, .wtv-tv.wtv-mode-pip .wtv-joke { font-size: 13px; }
-.wtv-tv.wtv-mode-pip .wtv-end-card p, .wtv-tv.wtv-mode-pip .wtv-end-kicker, .wtv-tv.wtv-mode-pip .wtv-end-credit { display: none; }
+.wtv-tv.wtv-mode-pip .wtv-end-card p, .wtv-tv.wtv-mode-pip .wtv-end-kicker, .wtv-tv.wtv-mode-pip .wtv-end-credit, .wtv-tv.wtv-mode-pip .wtv-end-link { display: none; }
 .wtv-tv.wtv-mode-pip .wtv-end-title { font-size: 20px; }
 .wtv-tv.wtv-mode-pip .wtv-btn { height: 32px; padding: 0 12px; font-size: 13px; }
 
@@ -581,7 +596,6 @@ ul.wtv-steps li.doing { color: var(--wtv-white); }
   .wtv-ch-body strong, .wtv-chapter.wtv-onair .wtv-ch-body strong { font-size: 16px; }
   .wtv-ch-prompt { padding-left: 6px; }
   .wtv-guide-foot { padding: 10px 12px calc(12px + env(safe-area-inset-bottom)); gap: 8px; }
-  .wtv-bible { display: none; }
 
   /* Read along: the player floats over the page; keep only the essential buttons. */
   .wtv-tv.wtv-mode-pip { padding: 4px; border-radius: 14px; }
@@ -749,13 +763,6 @@ button.wtv-fork { background: none; border: 0; padding: 0; margin: 0; cursor: po
 .wtv-bar-tag { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .wtv-bar-middle { overflow: hidden; }
 /* ---- Share: the Remix panel's card, with a row of network keys ---- */
-.wtv-share-label { margin: 10px 0 6px; font: 17px var(--wtv-tv); letter-spacing: .12em; text-transform: uppercase; color: #8f877b; }
-.wtv-share-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 10px; }
-.wtv-share-grid .wtv-btn, .wtv-share-grid a.wtv-btn { padding: 0 8px; font-size: 14px; }
-.wtv-share-note { margin: 0 0 8px; font-size: 12.5px; color: var(--wtv-marker); }
-.wtv-share .wtv-share-copy { margin-bottom: 0; }
-.wtv-share-ok { margin: 0 0 10px; font-size: 13px; color: #7ddc9a; }
-.wtv-share-hint { margin: 0 0 10px; }
 .wtv-remix-action:disabled { opacity: .6; cursor: default; }
 .wtv-remix-manual { width: 100%; margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--wtv-marker); background: #12100e; color: #e9e2d4; font: 12px/1.4 ui-monospace, Menlo, monospace; resize: vertical; }
 
@@ -832,8 +839,10 @@ button.wtv-fork { background: none; border: 0; padding: 0; margin: 0; cursor: po
   .wtv-watch { padding: 0 14px 0 9px; font-size: 15px; }
   .wtv-off { font-size: 15px; }
   .wtv-end-actions .wtv-btn { height: 36px; padding: 0 14px; font-size: 14px; }
-  /* Share, on the end card, has Download inside it. */
-  .wtv-end-actions .wtv-btn-download { display: none; }
+  /* No room for the link's text on a phone's picture: its key alone, which hands the link to the share sheet. */
+  .wtv-end-link { flex: none; padding: 0; border: 0; background: none; }
+  .wtv-end-link input { display: none; }
+  .wtv-end-link .wtv-btn { margin: 0; }
 }
 
 /* ---- Television.wiki: the article page in the broadcast's colours ----
@@ -911,8 +920,7 @@ a.wtv-powered, a.wtv-powered:visited { color: var(--wtv-sky); font-family: var(-
 .wtv-intro-ring { border-color: var(--wtv-gold); }
 .wtv-intro-card, .wtv-remix { background: linear-gradient(180deg, #071a2d, #040d19); border: 1px solid rgba(205,222,245,.16); box-shadow: 0 30px 70px -20px rgba(0,0,0,.8); }
 .wtv-intro-pointer { background: #071a2d; border-color: rgba(205,222,245,.16); }
-.wtv-intro-kicker, .wtv-share-label { font: 500 12px var(--wtv-mono); letter-spacing: .14em; color: var(--wtv-gold); }
-.wtv-share-label { color: #7f93a8; }
+.wtv-intro-kicker { font: 500 12px var(--wtv-mono); letter-spacing: .14em; color: var(--wtv-gold); }
 .wtv-intro-title, .wtv-remix-title { font-family: var(--wtv-face); font-weight: 650; letter-spacing: -.035em; color: var(--wtv-white); }
 .wtv-intro-title em { color: var(--wtv-gold); font-style: normal; }
 ol.wtv-intro-steps { color: var(--wtv-sky); }
@@ -932,7 +940,6 @@ ol.wtv-intro-steps li::marker { font: 600 13px var(--wtv-mono); color: var(--wtv
 .wtv-remix-action small { color: #8fa3b8; }
 .wtv-remix-icon { color: var(--wtv-gold); }
 .wtv-remix-manual { background: var(--wtv-night); border-color: var(--wtv-gold); color: var(--wtv-sky); font-family: var(--wtv-mono); }
-.wtv-share-note { color: var(--wtv-gold); }
 @media (max-width: 640px) {
   .wtv-vibe-emoji { background: var(--wtv-key); border-color: var(--wtv-key-edge); box-shadow: none; }
 }
@@ -1011,12 +1018,23 @@ ol.wtv-intro-steps li::marker { font: 600 13px var(--wtv-mono); color: var(--wtv
 .wtv-top .wtv-vibe select { height: 48px; border-radius: 26px; font-size: 15px; }
 .wtv-top .wtv-vibe select:disabled { opacity: .6; cursor: default; }
 @media (min-width: 1001px) {
-  .wtv-tv:not(.wtv-mode-pip) .wtv-style { display: none; }
+  .wtv-tv:not(.wtv-mode-pip) .wtv-style, .wtv-tv .wtv-key-guide { display: none; }
 }
-@media (max-width: 1100px) {
+/* The row shares its line with the two logos, which end 470px from the left. Up to 1280px its keys are
+   compact, and just above the tablet layout the search field and the style give a little more, so it stops short of them. */
+@media (max-width: 1280px) {
   .wtv-top { gap: 12px; }
   .wtv-top .wtv-search { width: 170px; }
   .wtv-top .wtv-kbd { display: none; } .wtv-top .wtv-vibe select { max-width: 170px; text-overflow: ellipsis; } .wtv-top .wtv-lang select { max-width: 112px; }
+}
+@media (max-width: 1060px) {
+  .wtv-top .wtv-search { width: 140px; padding-left: 13px; gap: 8px; }
+  .wtv-top .wtv-vibe:not(.wtv-lang) select { max-width: 144px; }
+}
+/* With the control room's drawer open the TV is narrower than the window: the search field goes, then the whole row. */
+@media (min-width: 1001px) {
+  @container (max-width: 1000px) { .wtv-top .wtv-search { display: none; } .wtv-top .wtv-vibe:not(.wtv-lang) select { max-width: 144px; } }
+  @container (max-width: 790px) { .wtv-top { display: none; } }
 }
 
 /* The article's name and the narration. */
@@ -1239,12 +1257,9 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 .wtv-tv.wtv-mode-pip .wtv-captions { max-width: none; font-size: 12.5px; margin: 0; }
 .wtv-tv.wtv-mode-pip .wtv-tv-controls { padding: 6px 4px 2px; }
 
-/* Tablets and phones: no prints; the control room is the chapter list under the picture. */
+/* Tablets and phones: no prints; the control room is the chapter list under the picture, opened by its key in the row. */
 @media (max-width: 1000px) {
   .wtv-prints, .wtv-top, .wtv-transport::before, .wtv-transport::after, .wtv-now-rule, button.wtv-now-ch .wtv-strip-chevron { display: none; }
-  /* Here the control room is the chapter list under the picture, and the two ways back to it
-     (the key in .wtv-top, a tap on a print) are hidden just above: so it has no key to hide it. */
-  .wtv-guide-top .wtv-round { display: none; }
   .wtv-tv { --wtv-under: 76px; }
   .wtv-tv-controls::before { height: 86px; }
   .wtv-bar-opening, .wtv-bar-theater { height: 76px; }
@@ -1253,6 +1268,40 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
   .wtv-now, .wtv-now.wtv-now-low { bottom: 100px; max-width: none; right: var(--wtv-inset); translate: none; }
   .wtv-transport { min-height: 76px; }
   .wtv-key-main { width: 58px; height: 58px; }
+  /* The picture is small here, so little goes over it: the narration and the chapter line. The style is on
+     its key, and the article's name and the show's are in the control room, which keeps to its list. */
+  .wtv-now-style, h1.wtv-now-title, .wtv-volume input, .wtv-meta-list > span:not(.wtv-nowrap) { display: none; }
+}
+/* Narrower, the row of keys has to fit the screen: the style is its emoji and the clock shows the time so far. */
+@media (max-width: 820px) {
+  .wtv-style { padding: 0 10px; background-image: linear-gradient(180deg, #181313, #0f0d0d); }
+  .wtv-style-name, .wtv-timecode .wtv-time i, .wtv-timecode .wtv-time span { display: none; }
+}
+/* Between a phone and a laptop the keys go under the picture, as on a phone, and no longer cover its foot.
+   (A phone held sideways is as wide, but its TV fills the screen: see the landscape rules.) */
+@media (min-width: 641px) and (max-width: 1000px) and (min-height: 521px) {
+  .wtv-theater { grid-template-rows: calc(min(56.25vw, 62dvh) + 76px) minmax(0, 1fr); }
+  .wtv-tv-controls { position: static; padding: 0 var(--wtv-inset); }
+  .wtv-tv-controls::before { display: none; }
+  .wtv-now, .wtv-now.wtv-now-low { bottom: 14px; }
+}
+/* With the control room put away, the picture keeps its shape and sits in the middle of the screen. */
+@media (max-width: 1000px) and (min-height: 521px) {
+  .wtv-guide-off.wtv-theater { grid-template-rows: calc(min(56.25vw, 62dvh) + 76px) 0; align-content: center; }
+}
+/* A phone held upright films in portrait (9:16, see Episode.tsx): the picture fills the screen above the keys,
+   or the top half with the control room open. The small read-along window is upright too. */
+.wtv-tall .wtv-video video { width: max(100cqw, 100cqh * 9 / 16) !important; height: max(100cqh, 100cqw * 16 / 9) !important; }
+.wtv-tall .wtv-hold canvas, .wtv-tall .wtv-hold video { width: max(100cqw, 56.25cqh); height: max(100cqh, 177.778cqw); }
+.wtv-tv.wtv-tall.wtv-mode-pip .wtv-screen { aspect-ratio: 9 / 16; }
+.wtv-tv.wtv-tall.wtv-mode-pip .wtv-volume, .wtv-tv.wtv-tall.wtv-mode-pip .wtv-captions { display: none; }
+@media (max-width: 1000px) and (min-height: 521px) {
+  .wtv-tall.wtv-theater { grid-template-rows: 54dvh minmax(0, 1fr); }
+  .wtv-tall.wtv-guide-off.wtv-theater { grid-template-rows: 1fr 0; }
+}
+/* Turned sideways after it began: the whole upright picture, with the screen's sides left dark. */
+@media (orientation: landscape) {
+  .wtv-tall .wtv-video video, .wtv-tall .wtv-hold canvas, .wtv-tall .wtv-hold video { width: 100cqw !important; height: 100cqh !important; object-fit: contain !important; }
 }
 @media (max-width: 640px) {
   .wtv-bar-opening, .wtv-bar-theater { pointer-events: auto; height: var(--wtv-bar-h); padding: 0 8px 0 10px; }
@@ -1261,45 +1310,49 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
   .wtv-transport { justify-content: space-between; min-height: 0; gap: 6px; padding: 4px 0; }
   .wtv-transport-mid { gap: 12px; margin: 0; }
   .wtv-timecode { height: 30px; padding: 0 8px; }
-  .wtv-style { height: 30px; padding: 0 8px; background-image: linear-gradient(180deg, #181313, #0f0d0d); }
-  .wtv-style-name { display: none; }
+  .wtv-style { height: 30px; padding: 0 8px; }
   .wtv-tv .wtv-timecode .wtv-time { font-size: 13px; }
   .wtv-key-round { width: 34px; height: 34px; box-shadow: 0 0 0 3px #0b0a0a, 0 0 0 4px #3a3736; }
   .wtv-key-main { width: 44px; height: 44px; box-shadow: 0 0 0 3px #0b0a0a, 0 0 0 4px #3a3736; }
   .wtv-transport-right .wtv-key { width: 38px; height: 34px; }
   .wtv-tv .wtv-key-full, .wtv-tv .wtv-key-save { display: none; }
   .wtv-now, .wtv-now.wtv-now-low { bottom: 8px; }
+  /* Over a phone's picture, the narration alone: the chapter on air is lit in the list just below. */
+  .wtv-now-kicker { display: none; }
+  .wtv-captions { max-width: none; margin: 0; font-size: 13.5px; }
+  .wtv-guide-top { height: 52px; }
+  /* The row has room for one more key or the clock, not both: the control room's key stays. */
+  .wtv-timecode { display: none; }
 }
 @media (orientation: landscape) and (max-height: 520px) {
   .wtv-bar-opening, .wtv-bar-theater { height: 52px; }
   .wtv-top { top: 0; }
-  .wtv-now, .wtv-now.wtv-now-low { bottom: 72px; translate: none; }
+  .wtv-tv .wtv-key-guide { display: none; }
+  .wtv-now, .wtv-now.wtv-now-low { bottom: 98px; translate: none; } /* clear of the keys' panel, which stands 90px high here */
 }
 
-/* Phones: both logos in full, just smaller, stacked: the station on top, Reactor under it. */
+/* Phones: both logos on one line, smaller, with no "powered by": the station, a hairline, Reactor.
+   The help and Remix keys step out, so the keys that are left fit and Watch is whole. */
 @media (max-width: 640px) {
-  .wtv-bar { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: 8px; row-gap: 4px; }
-  .wtv-bar .wtv-bar-logo { grid-area: 1 / 1; gap: 6px; }
+  .wtv-bar { gap: 8px; }
+  .wtv-bar .wtv-bar-logo { gap: 6px; }
   .wtv-bar .wtv-bar-logo .wtv-mark { height: 11px; }
   .wtv-bar .wtv-bar-word { display: inline; font-size: 14px; letter-spacing: -.035em; white-space: nowrap; }
-  .wtv-bar .wtv-powered-bar { grid-area: 2 / 1; display: inline-flex; align-items: center; gap: 4px; height: auto; margin: 0; padding: 0; border: 0; box-shadow: none; order: 0; opacity: .7; }
-  .wtv-bar .wtv-powered-bar .wtv-powered-label { display: inline; font-size: 9.5px; letter-spacing: .01em; }
-  .wtv-bar .wtv-powered-bar .wtv-r-symbol { width: 12px; height: 9px; }
+  .wtv-bar .wtv-powered-bar { display: inline-flex; align-items: center; gap: 4px; height: 13px; margin: 0; padding: 0 0 0 8px; border-left: 1px solid rgba(255,255,255,.45); box-shadow: none; order: 0; }
+  .wtv-bar .wtv-powered-bar .wtv-powered-label, .wtv-bar .wtv-help, .wtv-bar .wtv-remix-btn { display: none; }
+  .wtv-bar .wtv-powered-bar .wtv-r-symbol { width: 13px; height: 9.5px; }
   .wtv-bar .wtv-powered-bar .wtv-r-word { display: inline-block; width: 50px; height: 7.5px; }
-  .wtv-bar .wtv-bar-middle { grid-area: 1 / 2 / 3 / 3; min-width: 0; }
-  .wtv-bar .wtv-bar-actions { grid-area: 1 / 3 / 3 / 4; gap: 5px; --wtv-h-md: 36px; }
+  .wtv-bar .wtv-bar-actions { gap: 5px; --wtv-h-md: 36px; }
   .wtv-bar .wtv-vibe-emoji { width: 36px; height: 36px; font-size: 16px; }
   .wtv-bar .wtv-watch { padding: 0 12px 0 5px; gap: 6px; }
 }
-@media (max-width: 380px) {
-  .wtv-bar { padding-left: max(8px, env(safe-area-inset-left)); column-gap: 6px; }
-  .wtv-bar .wtv-bar-logo .wtv-mark { height: 9.5px; }
-  .wtv-bar .wtv-bar-word { font-size: 12.5px; }
-  .wtv-bar .wtv-powered-bar .wtv-powered-label { font-size: 8.5px; }
-  .wtv-bar .wtv-powered-bar .wtv-r-word { width: 44px; height: 6.6px; }
-  .wtv-bar .wtv-bar-actions { gap: 4px; --wtv-h-md: 34px; }
-  .wtv-bar .wtv-vibe-emoji { width: 34px; height: 34px; }
-  .wtv-bar .wtv-watch { padding-right: 10px; }
+/* The article's bar on a narrower phone: Reactor is its symbol, and on the narrowest the language key goes too.
+   The TV's bar has one key, so it keeps the wordmark. */
+@media (max-width: 410px) {
+  .wtv-bar:not(.wtv-bar-opening):not(.wtv-bar-theater) .wtv-r-word { display: none; }
+}
+@media (max-width: 340px) {
+  .wtv-bar:not(.wtv-bar-opening):not(.wtv-bar-theater) .wtv-lang { display: none; }
 }
 /* Tablets: Reactor's full wordmark too, so the station's name is set a little smaller. */
 @media (min-width: 641px) and (max-width: 1000px) {
@@ -1310,9 +1363,6 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 @media (min-width: 641px) and (max-width: 820px) {
   .wtv-bar .wtv-long { display: none; }
   .wtv-bar .wtv-short { display: inline; }
-}
-@media (max-width: 340px) {
-  .wtv-bar .wtv-help { display: none; }
 }
 
 /* ---- Instant Prints · the article page ----
@@ -1394,7 +1444,7 @@ a.wtv-powered, a.wtv-powered:visited { color: #e9d9cf; }
 .wtv-intro-spot { box-shadow: 0 0 0 200vmax rgba(20,15,16,.78); }
 .wtv-intro-dim, .wtv-remix-catch { background: rgba(20,15,16,.6); }
 .wtv-intro-title { font-family: var(--wtv-book); font-weight: 420; letter-spacing: -.03em; }
-.wtv-intro-fine, .wtv-remix-fine, .wtv-share-label, .wtv-remix-close, .wtv-remix-action small { color: #a8968d; }
+.wtv-intro-fine, .wtv-remix-fine, .wtv-remix-close, .wtv-remix-action small { color: #a8968d; }
 .wtv-intro-credit { border-top-color: rgba(255,230,206,.12); }
 .wtv-remix-action, a.wtv-remix-action, a.wtv-remix-action:visited { border-color: rgba(255,230,206,.12); }
 .wtv-demo-tv { background: linear-gradient(160deg, #3b3431, #171213); }

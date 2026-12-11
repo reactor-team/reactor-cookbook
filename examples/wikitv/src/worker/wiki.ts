@@ -61,9 +61,10 @@ export async function proxyWiki(req: Request, url: URL, dev: boolean, analytics:
     .on("link[rel=canonical]", { element: (el) => void (page.canonical = el.getAttribute("href") ?? "") })
     .on("title", {
       text(t) {
-        if (t.text) t.replace(t.text.replace(/ [-–—] Wiki[a-zà-ÿ]*$/i, ` · ${APP.name}`));
+        if (t.text) t.replace(titled(t.text));
       },
     })
+    .on('meta[property="og:title"]', { element: (el) => void el.setAttribute("content", titled(el.getAttribute("content") ?? "")) })
     .on("head", {
       element(el) {
         el.append(headTags(dev), { html: true });
@@ -241,6 +242,16 @@ const FOOTER_CREDIT = `<div class="wtv-footer-credit">
 </div>`;
 
 const LOGO_MOBILE = `<span class="wtv-wiki-logo wtv-wiki-logo-mobile" aria-label="${APP.station}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-word">${APP.station}</span></span>`;
+
+/**
+ * A page's title with the station's name where Wikipedia's was. Every edition ends its titles with
+ * its own name ("Octopus - Wikipedia", "Осьминоги — Википедия"); a title with no such ending is a
+ * main page, named for Wikipedia alone, and takes the station's name.
+ */
+function titled(title: string): string {
+  const own = title.replace(/ [-–—] [^-–—]+$/, "");
+  return own === title ? APP.station : `${own} · ${APP.station}`;
+}
 
 // The header logo slot, sized like Wikipedia's wordmark: the station mark, the name, and the tag line.
 const LOGO = `<span class="wtv-wiki-logo" aria-label="${APP.station}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-text"><span class="wtv-wiki-logo-word">${APP.station}</span><span class="wtv-wiki-logo-tag">The free encyclopedia, now on TV</span></span></span>`;
