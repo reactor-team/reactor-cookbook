@@ -6,7 +6,8 @@
 type Source = typeof MediaSource;
 const Sources: Source | undefined = (globalThis as { ManagedMediaSource?: Source }).ManagedMediaSource ?? globalThis.MediaSource;
 // WebM can be played while it is still being recorded (Media Source Extensions);
-// MP4 from a MediaRecorder cannot, so there Play waits for the clip to end.
+// MP4 from a MediaRecorder cannot, so there Play shows the recording only if the clip
+// has ended, and otherwise goes back to the live picture.
 const STREAMED = ["video/webm;codecs=vp8,opus", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8", "video/webm"];
 const WHOLE = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4"];
 const records = (type: string) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(type);
@@ -24,8 +25,6 @@ export class Timeshift {
   private chunks: Blob[] = [];
   private stopped: Promise<void>;
   private finished = false;
-  private whole: Promise<void>;
-  private wholeDone!: () => void;
   private source: MediaSource | null = null;
   private buffer: SourceBuffer | null = null;
   private appended = 0;
@@ -46,7 +45,6 @@ export class Timeshift {
       void this.append();
     };
     this.stopped = new Promise((done) => this.recorder.addEventListener("stop", () => done(), { once: true }));
-    this.whole = new Promise((done) => (this.wholeDone = done));
     this.recorder.start(250);
     el.disableRemotePlayback = true;
     if (streamed && Sources) {
@@ -93,16 +91,33 @@ export class Timeshift {
       this.url = URL.createObjectURL(new Blob(this.chunks, { type: this.type.split(";")[0] }));
       this.el.src = this.url;
     }
-    this.wholeDone();
   }
 
-  /** Play the recording; resolves when it has played to its end. */
+  /** The recording can be played now: it streams, or its clip has ended. */
+  get playable(): boolean {
+    return this.streamed || this.finished;
+  }
+
+  /**
+   * Play the recording; resolves when it has played to its end. It also resolves
+   * if the picture does not move for two seconds while it should be playing: a
+   * browser can record a format it then plays as sound without a picture, or not
+   * at all, and going back to the live picture beats a frozen one.
+   */
   async play() {
-    if (!this.streamed && !this.finished) await this.whole;
-    if (this.disposed) return;
+    if (this.disposed || !this.playable) return;
     const el = this.el;
     await new Promise<void>((done) => {
+      let frames = -1;
+      let still = 0;
+      const watch = setInterval(() => {
+        const now = el.getVideoPlaybackQuality?.().totalVideoFrames ?? el.currentTime;
+        still = el.paused || now !== frames ? 0 : still + 1;
+        frames = now;
+        if (still >= 2) over();
+      }, 1000);
       const over = () => {
+        clearInterval(watch);
         el.removeEventListener("ended", over);
         el.removeEventListener("error", over);
         done();
@@ -124,7 +139,6 @@ export class Timeshift {
   dispose() {
     if (this.disposed) return;
     this.disposed = true;
-    this.wholeDone();
     if (this.recorder.state !== "inactive") this.recorder.stop();
     this.tracks.forEach((t) => t.stop());
     this.el.pause();

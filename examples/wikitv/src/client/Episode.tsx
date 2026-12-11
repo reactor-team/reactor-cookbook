@@ -844,7 +844,7 @@ export function Episode(props: {
     shift.current = new Timeshift(holdEl.current, videoTrack, audioRef.current);
     shiftClip.current = id;
     setHolding(true);
-    say(`paused  ch${(chapterOf.current.get(id) ?? -1) + 1}${shift.current.streamed ? "" : " (replay waits for the clip to end)"}`);
+    say(`paused  ch${(chapterOf.current.get(id) ?? -1) + 1}${shift.current.streamed ? "" : " (no playback until the clip ends)"}`);
   }
   /** Let the broadcast go on: the next clip starts, now and after each one. */
   function goLive() {
@@ -885,9 +885,10 @@ export function Episode(props: {
     }
     if (replaying) return held.unhold();
     setReplaying(true);
-    say("resume  playing back from the pause");
+    say(held.playable ? "resume  playing back from the pause" : "resume  live (this browser can't play the clip back until it ends)");
     void held.play().then(() => {
       if (shift.current !== held) return;
+      // Played to its end, or could not be played: either way, back to the live picture.
       endShift();
       const after = afterShift.current;
       afterShift.current = null;
@@ -1372,7 +1373,7 @@ export function Episode(props: {
                 title={paused ? "Play (space)" : "Pause (space)"}
                 aria-label={paused ? "Play" : "Pause"}
               >
-                <Icon name={paused ? "play" : "pause"} size={28} />
+                <Icon name={paused ? "play" : "pause"} size={24} />
               </button>
               <button type="button" className="wtv-key wtv-key-round" disabled={!live || readyCount === 0 || skipping} onClick={skip} title="Skip to the next chapter" aria-label="Skip to the next chapter">
                 <Icon name="next" size={22} />

@@ -95,15 +95,27 @@ export async function plan(req: Request, env: Env): Promise<Response> {
   const version = await fingerprint(env.PLAN_MODEL, planSystem(false), planSystem(true), planMessage({ ...blank, serious: false }), planMessage({ ...blank, serious: true }), planMessage({ ...blank, serious: false, sections: 9 }), planMessage({ ...blank, serious: false, part: { n: 2, told: [""], hook: "", last: false } }), JSON.stringify(z.toJSONSchema(PlanSchema)));
   const key = (n: number) => `plan/${version}/${lang}/${vibe}/${n > 1 ? `part${n}/` : ""}${slug}`;
   const n = cleanPart(body.part);
-  if (n === 1) return cached(env, trying ? null : key(1), () => planFresh(env, slug, vibe, lang));
-  // Part 1's planner listed the article's stories: a later part tells its own, and none of the ones before it.
-  const res = await cached(env, key(1), () => planFresh(env, slug, vibe, lang));
-  const first = (await res.json()) as Partial<PlanResponse> & { error?: string };
-  if (!first.plan) return json({ error: first.error ?? "The showrunner failed." }, res.status === 200 ? 502 : res.status);
-  const series = first.plan.parts;
-  if (!series[n - 1]) return json({ error: `This article is told in ${series.length} part${series.length > 1 ? "s" : ""}.` }, 404);
-  const told = series.slice(0, n - 1).map((story, i) => (i === 0 ? `${story} (${first.plan!.facts.join(" ")})`.slice(0, 1800) : story));
-  return cached(env, trying ? null : key(n), () => planFresh(env, slug, vibe, lang, { n, told, hook: series[n - 1], last: n >= series.length }, series));
+  /**
+   * Part k's plan. Part 1's planner listed the article's stories; a later part tells its own, and is
+   * shown every chapter of the parts before it, with what it said, so it repeats none of them.
+   */
+  const make = async (k: number): Promise<Response> => {
+    const at = k === n && trying ? null : key(k);
+    if (k === 1) return cached(env, at, () => planFresh(env, slug, vibe, lang));
+    const told: string[] = [];
+    let series: string[] = [];
+    for (let j = 1; j < k; j++) {
+      const res = await make(j);
+      const earlier = (await res.json()) as Partial<PlanResponse> & { error?: string };
+      if (!earlier.plan) return json({ error: earlier.error ?? "The showrunner failed." }, res.status === 200 ? 502 : res.status);
+      if (j === 1) series = earlier.plan.parts;
+      if (!series[k - 1]) return json({ error: `This article is told in ${series.length} part${series.length > 1 ? "s" : ""}.` }, 404);
+      // What the part said, chapter by chapter: the lines are always there, and they are what the viewer heard.
+      told.push(`${series[j - 1]}\n${earlier.plan.chapters.map((c) => `  - "${c.title}": ${c.line}`).join("\n")}`.slice(0, 3000));
+    }
+    return cached(env, at, () => planFresh(env, slug, vibe, lang, { n: k, told, hook: series[k - 1], last: k >= series.length }, series));
+  };
+  return make(n);
 }
 
 /** One quick language-model call that turns the article into an episode plan. */
