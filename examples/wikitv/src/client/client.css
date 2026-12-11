@@ -410,7 +410,7 @@ ul.wtv-steps li.doing { color: var(--wtv-white); }
 .wtv-end-card p b { color: var(--wtv-white); font-weight: 600; }
 .wtv-end-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
 /* The link to this episode with its key: Copy link on a computer, Share on a phone (Share.tsx). */
-.wtv-end-link { flex: 1 1 280px; max-width: 430px; min-width: 0; display: flex; align-items: center; box-sizing: border-box; padding-left: 16px; border-radius: 999px; border: 1px solid rgba(255,230,206,.24); background: rgba(12,8,8,.5); }
+.wtv-end-link { flex: 0 0 min(430px, 100%); margin: 0 calc((100% - min(430px, 100%)) / 2); /* a line of its own, centred */ min-width: 0; display: flex; align-items: center; box-sizing: border-box; padding-left: 16px; border-radius: 999px; border: 1px solid rgba(255,230,206,.24); background: rgba(12,8,8,.5); }
 .wtv-end-link:focus-within { border-color: var(--wtv-gold); }
 .wtv-end-link input { flex: 1; min-width: 0; align-self: stretch; margin: 0; padding: 0 10px 0 0; border: 0; outline: 0; background: none; color: var(--wtv-sky); font: 13px var(--wtv-mono); text-overflow: ellipsis; }
 .wtv-end-link .wtv-btn { flex: none; margin: -1px; }
@@ -840,7 +840,7 @@ button.wtv-fork { background: none; border: 0; padding: 0; margin: 0; cursor: po
   .wtv-off { font-size: 15px; }
   .wtv-end-actions .wtv-btn { height: 36px; padding: 0 14px; font-size: 14px; }
   /* No room for the link's text on a phone's picture: its key alone, which hands the link to the share sheet. */
-  .wtv-end-link { flex: none; padding: 0; border: 0; background: none; }
+  .wtv-end-link { flex: none; margin: 0; padding: 0; border: 0; background: none; }
   .wtv-end-link input { display: none; }
   .wtv-end-link .wtv-btn { margin: 0; }
 }
@@ -1282,7 +1282,6 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 @media (min-width: 641px) and (max-width: 1000px) and (min-height: 521px) {
   .wtv-theater { grid-template-rows: calc(min(56.25vw, 62dvh) + 76px) minmax(0, 1fr); }
   .wtv-tv-controls { position: static; padding: 0 var(--wtv-inset); }
-  .wtv-tv.wtv-mode-theater .wtv-transport-right .wtv-key-full { border-radius: 3px 12px 12px 3px; } /* the group's last key here */
   .wtv-tv-controls::before { display: none; }
   .wtv-now, .wtv-now.wtv-now-low { bottom: 14px; }
 }
@@ -1290,12 +1289,18 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 @media (max-width: 1000px) and (min-height: 521px) {
   .wtv-guide-off.wtv-theater { grid-template-rows: calc(min(56.25vw, 62dvh) + 76px) 0; align-content: center; }
 }
-/* Tablets and phones: of the top row only the search stays, small, in the picture's top left corner
-   (the top right is where "Tap for sound" goes). Not on a phone held sideways, where the bar lies over the picture. */
+/* Tablets and phones: of the top row only the search stays, and it sits in the bar, to the right of the logos.
+   The bar's off key makes room for it: the TV is turned off by the last key of the row under the picture.
+   The search belongs to the TV, which is lifted over the bar so the field can be reached (fixed to the
+   window, so the screen does not clip it). Not on a phone held sideways, where the bar lies over the
+   picture and keeps its off key. */
 @media (max-width: 1000px) and (min-height: 521px) {
-  .wtv-tv:not(.wtv-mode-pip) .wtv-top { display: flex; top: 8px; left: 8px; right: auto; height: auto; }
+  .wtv-tv.wtv-mode-theater { z-index: 61; }
+  .wtv-tv.wtv-mode-theater .wtv-top { display: flex; position: fixed; top: calc((var(--wtv-bar-h) - 38px) / 2); right: 8px; left: auto; height: 38px; }
   .wtv-top > :not(.wtv-search) { display: none; }
   .wtv-top .wtv-search { width: 156px; height: 38px; padding-left: 12px; gap: 8px; }
+  .wtv-bar-opening .wtv-off, .wtv-bar-theater .wtv-off { display: none; }
+  .wtv-tv.wtv-mode-theater .wtv-key-close { display: grid; }
 }
 /* A phone held upright films in portrait (9:16, see Episode.tsx): the picture fills the screen above the keys,
    or the top half with the control room open. The small read-along window is upright too. */
@@ -1307,11 +1312,17 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
   .wtv-tall.wtv-theater { grid-template-rows: 54dvh minmax(0, 1fr); }
   .wtv-tall.wtv-guide-off.wtv-theater { grid-template-rows: 1fr 0; }
 }
+/* A short window: the end card gives up its kicker and its line about the article, so the prints clear the keys. */
+@media (max-height: 860px) { .wtv-end-card p, .wtv-end-kicker { display: none; } }
+/* The narrowest phones: the row has no room for the style key beside the off key. */
+@media (max-width: 350px) { .wtv-transport .wtv-style { display: none; } .wtv-transport { gap: 4px; } }
 /* Upright there is room for the chapter prints: three or so at a time in a row above the keys that scrolls sideways, put away with the control room open. */
 @media (max-width: 640px) and (min-height: 521px) {
   .wtv-tv.wtv-tall.wtv-mode-theater { --wtv-print-w: 104px; }
   .wtv-tv.wtv-tall.wtv-mode-theater .wtv-prints { display: flex; gap: 10px; margin: 0 -6px; padding: 6px 10px 0; scroll-padding: 0 10px; -webkit-overflow-scrolling: touch; }
   .wtv-theater.wtv-tall:not(.wtv-guide-off) + .wtv-tv .wtv-prints { display: none; }
+  /* A tap on the picture leaves it alone with the narration and the keys. */
+  .wtv-tv.wtv-tall.wtv-mode-theater.wtv-strip-hidden .wtv-prints { display: none; }
 }
 /* Turned sideways after it began: the whole upright picture, with the screen's sides left dark. */
 @media (orientation: landscape) {
@@ -1330,7 +1341,6 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
   .wtv-key-main { width: 44px; height: 44px; box-shadow: 0 0 0 3px #0b0a0a, 0 0 0 4px #3a3736; }
   .wtv-transport-right .wtv-key { width: 38px; height: 34px; }
   .wtv-tv .wtv-key-full, .wtv-tv .wtv-key-save { display: none; }
-  .wtv-transport-right .wtv-key-guide { border-radius: 3px 12px 12px 3px; }
   .wtv-now, .wtv-now.wtv-now-low { bottom: 8px; }
   /* Over a phone's picture, the narration alone: the chapter on air is lit in the list just below. */
   .wtv-now-kicker { display: none; }
@@ -1361,10 +1371,10 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
   .wtv-bar .wtv-vibe-emoji { width: 36px; height: 36px; font-size: 16px; }
   .wtv-bar .wtv-watch { padding: 0 12px 0 5px; gap: 6px; }
 }
-/* The article's bar on a narrower phone: Reactor is its symbol, and on the narrowest the language key goes too.
-   The TV's bar has one key, so it keeps the wordmark. */
+/* A narrower phone: Reactor is its symbol, which leaves room for the article's keys or the TV's search,
+   and on the narrowest the article's language key goes too. */
 @media (max-width: 410px) {
-  .wtv-bar:not(.wtv-bar-opening):not(.wtv-bar-theater) .wtv-r-word { display: none; }
+  .wtv-bar .wtv-powered-bar .wtv-r-word { display: none; }
 }
 @media (max-width: 340px) {
   .wtv-bar:not(.wtv-bar-opening):not(.wtv-bar-theater) .wtv-lang { display: none; }

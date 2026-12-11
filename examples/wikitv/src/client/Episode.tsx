@@ -1159,7 +1159,7 @@ function Episode(props: {
         </aside>
       </div>
 
-      <div ref={tvRef} className={`wtv-tv wtv-mode-${mode}${paused ? " wtv-paused" : ""}${tall ? " wtv-tall" : ""}`}>
+      <div ref={tvRef} className={`wtv-tv wtv-mode-${mode}${paused ? " wtv-paused" : ""}${tall ? " wtv-tall" : ""}${stripOpen ? "" : " wtv-strip-hidden"}`}>
         <div
           className="wtv-screen"
           ref={(el) => {
@@ -1167,7 +1167,8 @@ function Episode(props: {
             props.screenRef(el);
           }}
         >
-          <div className="wtv-picture" ref={pictureEl}>
+          {/* Upright on a phone, a tap on the picture puts the prints away, and a second tap brings them back. */}
+          <div className="wtv-picture" ref={pictureEl} onClick={(e) => tall && !(e.target as Element).closest("a, button") && setStripOpen((o) => !o)}>
             {/* The view sets object-fit inline (contain), which letterboxes a frame that isn't quite the screen's shape. */}
             <PikaH3FlexMainVideoView className="wtv-video" muted videoObjectFit="cover" />
             {/* Paused: the frame the picture stopped on, then the recording of the rest of the clip (see timeshift.ts). */}
