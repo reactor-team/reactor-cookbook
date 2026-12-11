@@ -963,7 +963,9 @@ function Episode(props: {
         searchRef.current?.focus();
         return;
       }
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      // Typing in a field is never a shortcut, wherever the event says it came from.
+      const typing = (el: unknown) => el instanceof Element && Boolean(el.closest("input, textarea, select, [contenteditable]"));
+      if (typing(e.target) || typing(document.activeElement) || e.isComposing) return;
       if (e.key === "Escape") void close();
       if ((e.key === " " || e.key === "k" || e.key === "K") && !e.metaKey && !e.ctrlKey && !e.altKey && (mode === "theater" || mode === "pip")) {
         // Space on a button, link or menu is that control's own key.
