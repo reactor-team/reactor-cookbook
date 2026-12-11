@@ -1,0 +1,125 @@
+# Instructions for coding agents
+
+WikiTV turns Wikipedia articles into live TV episodes, filmed in real time
+by Pika H3 Flex on Reactor. It has two parts: a Cloudflare Worker
+(`src/worker/`) that serves Wikipedia's pages on its own domain, and a browser
+script (`src/client/`) that the Worker adds to each page. People often ask an
+agent like you to copy and change it. This file tells you how.
+
+## Fork and deploy
+
+Do these in order. Ask the user before step 6 (it deploys to their account).
+
+1. **Copy the example out of the cookbook** (skip if you are already in a copy):
+
+   ```bash
+   npx degit reactor-team/reactor-cookbook/examples/wikitv my-wikitv
+   cd my-wikitv
+   ```
+
+2. **Install.** Node.js 22 or later (`mise install` reads `mise.toml`).
+
+   ```bash
+   npm install
+   ```
+
+   Recent npm versions ask before running install scripts. `package.json`
+   already allows the two that are needed (`workerd` and `esbuild`).
+
+3. **Secrets.** Ask the user for their Reactor API key (`rk_…`, from
+   https://reactor.inc under API Keys). Write it to `.dev.vars`, never to a
+   tracked file:
+
+   ```bash
+   cp .dev.vars.example .dev.vars   # then set REACTOR_API_KEY=rk_…
+   ```
+
+   No language-model key is needed: every model runs on the user's Cloudflare
+   account. The planner and the script editor run on Workers AI. The director
+   and the picture checks need AI Gateway credits (Cloudflare dashboard,
+   AI → AI Gateway); without them the app still works, with plainer shots.
+
+4. **Cloudflare login.** Local dev calls Workers AI and AI Gateway on the user's
+   account, so the user must be logged in:
+
+   ```bash
+   npx wrangler login     # the user approves in their browser
+   npx wrangler whoami    # if it lists several accounts, export CLOUDFLARE_ACCOUNT_ID
+   ```
+
+5. **Run and verify locally.**
+
+   ```bash
+   npm run dev            # http://localhost:5173
+   npm run smoke          # in another terminal; every line must say ok
+   ```
+
+   `npm run smoke` checks the proxy, the token, the planner and the director
+   without opening a video session. Then open http://localhost:5173 and press
+   **Watch** on an article: the first picture should come within about 15 s (or
+   about a minute on the Workers AI fallback).
+
+6. **Deploy** (after the user agrees):
+
+   ```bash
+   npx wrangler secret put REACTOR_API_KEY
+   npm run deploy
+   npm run smoke -- https://<worker>.<subdomain>.workers.dev
+   ```
+
+7. **Make it theirs.** Set `APP.name`, `APP.station`, `APP.sourceUrl`,
+   `APP.degitPath` and `APP.userAgent` in `src/shared/config.ts` (Wikimedia
+   requires a User-Agent that names the site), and change the Worker `name` in
+   `wrangler.jsonc`. `APP.station` is the name spelled out beside the mark in the
+   bar, the header and the recording; the mark is drawn in `src/shared/mark.ts`.
+
+## Where to change things
+
+| The user wants | Change |
+| --- | --- |
+| A different name, links, pacing | `src/shared/config.ts` |
+| A different mark (the logo in the bar, the header and the recording) | `MARK_LINES` in `src/shared/mark.ts`, and `public/favicon.svg` |
+| New show styles | `VIBES` in `src/shared/show.ts` (each has a `hint` with the format's moves, a `frame` that recasts the true story in the format's terms, the `broll` its crew shoots, and the host's `delivery`) |
+| Different planning or tone | `PLAN_INTRO`, `PLAN_FUNNY`, `PLAN_SERIOUS`, `PLAN_RULES` in `src/shared/show.ts`; `PlanSchema` in `src/shared/schemas.ts` |
+| How the voiceover flows from chapter to chapter | `SCRIPT_SYSTEM`, `scriptMessage()`, `checkScript()` in `src/shared/show.ts`; `ScriptSchema` in `src/shared/schemas.ts` |
+| Different shots | `DIRECTOR_SYSTEM`, `assemblePrompt()` in `src/shared/show.ts`; `ShotSchema` in `src/shared/schemas.ts` |
+| More or fewer acted scenes, and how the actors are directed | the "Film it like a movie" rule in `PLAN_RULES` and the "Direct the people" rule in `DIRECTOR_SYSTEM` in `src/shared/show.ts` |
+| Different B-roll (maps, flyovers, archive film) | the B-roll rules in `PLAN_RULES` and each style's `broll` in `src/shared/show.ts` |
+| Richer or plainer pictures (depth, light, weather, crowds, set pieces) | the rich-picture rule in `PLAN_RULES` and the cinematographer rule in `DIRECTOR_SYSTEM` in `src/shared/show.ts` |
+| What the host does on screen, and what is behind them | the host-chapter rule in `PLAN_RULES`, the host rule in `DIRECTOR_SYSTEM`, and the reminders at the end of `planMessage()` and `directorMessage()` |
+| What switching the show style on the TV does | `changeVibe()` and `restart()` in `src/client/App.tsx`; the `.wtv-vibe` picker in the TV's top row (`.wtv-style` beside the volume below 1001 px). See "Switching the style" in `docs/EPISODES.md`. |
+| Which language an episode is spoken in | `languageName()`, `inLanguage()` and `spokenLine()` in `src/shared/show.ts` |
+| Another content source (news, recipes, docs) | `fetchArticle()` and `digest()` in `src/worker/article.ts`; keep the `Article` shape. See `docs/EPISODES.md`. |
+| How long planned episodes are reused, or what they are keyed on | `CACHE_SECONDS`, `cached()` and the key in `plan()` in `src/worker/api.ts`; the `EPISODES` store in `wrangler.jsonc`. See "The cache" in `docs/EPISODES.md`. |
+| Another LLM or provider | `src/worker/llm.ts`, and `PLAN_MODEL` / `DIRECTOR_MODEL` / `VISION_MODEL` in `wrangler.jsonc` |
+| How the host's face is kept the same | `src/client/host.ts`, `face()` in `src/worker/api.ts`, `FaceSchema` in `src/shared/schemas.ts` |
+| The page-to-TV animation | `src/client/transitions.ts` |
+| What is planned before Watch is pressed, or planning only at Watch | `warm()` in `src/client/prefetch.ts` and the two effects that call it in `src/client/App.tsx`. See "Starting before Watch" in `docs/EPISODES.md`. |
+| The snow on the TV's screen while the episode is planned | `src/client/Static.tsx`, `wtv-snow` in `src/client/client.css` |
+| The downloaded file or its watermark | `src/client/recorder.ts` (`drawBug()` draws the mark) |
+| Pause and Play | `src/client/timeshift.ts`, and `pause()` / `play()` in `src/client/Episode.tsx` |
+| The topics offered on the end card | `TOPICS` in `src/client/Topics.tsx`: exact titles of English articles that have a lead picture |
+| How the episode is shared, or the words sent with the link | `src/client/Share.tsx` (`ShareLink`, `POST`) |
+| The look of the bar, TV, chapter prints and control room | `src/client/client.css` (all classes start with `wtv-`) |
+| Which Wikipedia parts are kept or replaced | the `HTMLRewriter` handlers in `src/worker/wiki.ts` |
+| Usage analytics (PostHog): turn on, add events, or remove | `POSTHOG_KEY` secret; `track()` and the event list in `src/client/analytics.ts`; the `/ingest` proxy in `src/worker/analytics.ts` |
+
+Read `docs/EPISODES.md` before changing the planner, the director or the
+episode loop: it explains the data at every step and why it is shaped that way.
+
+## Rules
+
+Keep these when you change the app. Each one has a reason.
+
+- **Keys stay on the server.** `REACTOR_API_KEY` is a Worker secret (`.dev.vars` locally) and only code in `src/worker/` reads it. Never send it to the browser or commit `.dev.vars`.
+- **One way to get a video session.** `token()` in `src/worker/api.ts` swaps the key for a short-lived token that allows one `reactor/pika-h3-flex` session, limited by `TOKEN_LIMIT`. Don't add another path.
+- **Language-model routes are guarded.** Every `POST /api/…` route passes `guard()` in `src/worker/api.ts` first: it answers this site's own pages only and is limited by `API_LIMIT`. These routes spend the account's AI credits, so a new one goes behind the same check (`src/worker/index.ts`).
+- **One place picks the language model:** `src/worker/llm.ts`. Route every text call through `llmCall()` and every picture call through `visionCall()`; both fall back (a Workers AI model to `GATEWAY_FALLBACK` first, everything to Workers AI in the end) if the provider fails, so the app keeps working.
+- **The facts come from the planner.** The script editor (`/api/script`) may reorder chapters and reword their lines once, before filming, but keeps each chapter's facts; after that, the director only fills in shot fields and `assemblePrompt()` adds the line as written. Don't let any other model rewrite a line, and don't make chapter 1 wait for the editor.
+- **No pictures of people go to the video model.** It copies faces. `checkPictures()` in `src/worker/api.ts` checks every article picture, in parallel with planning so it adds no time; the only face sent is the host's own, caught from an earlier clip.
+- **Serious topics are decided first.** `isSerious()` runs before planning, and a serious topic gets planner instructions with no comedy in them. Don't merge this into one prompt: small models ignore "be funny, except when…".
+- **Respect Wikipedia.** `src/worker/wiki.ts` keeps `/wiki/` links in the app, sends everything else to wikipedia.org, and keeps Wikimedia's logos off the page. The text is CC BY-SA: keep the attribution in the footer and in the README.
+- **Keep the credits.** Keep the "powered by Reactor" credit (`src/client/PoweredBy.tsx` and the footer in `src/worker/wiki.ts`) and the Remix panel (`src/client/Remix.tsx`) unless the user asks you to remove them. Add the user's names to `APP.credits` in `src/shared/config.ts` if they want; keep the original ones. Keep `NOTICE`.
+- **Analytics are the owner's, and off by default.** PostHog loads only when the Worker has a `POSTHOG_KEY` secret. Never put a key in a tracked file: a copy of the code would send its visitors' events to someone else's project. Send events with `track()`, list each one at the top of `src/client/analytics.ts`, and never put an API key, a session token or anything a visitor typed in an event.
+- **Schemas stay out of the page's script.** The zod schemas are in `src/shared/schemas.ts`, and only code in `src/worker/` imports it. The browser imports `src/shared/show.ts`: a schema written there sends zod and every field's instructions to each visitor (about 95 kB of script).
+- **Check before you finish.** Run `npm run check` and `npm run smoke`.

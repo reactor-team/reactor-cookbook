@@ -1,0 +1,42 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wikitv",
+  "main": "src/worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    // The root (→ Wikipedia's Main Page), Wikipedia pages and search, our API and the analytics proxy go through the Worker;
+    // everything else (landing page, client bundle) is served as static assets.
+    "run_worker_first": ["/", "/wiki/*", "/w/*", "/api/*", "/ingest/*"]
+  },
+  // Workers AI, for "@cf/…" models (see src/worker/llm.ts). Local dev calls it
+  // remotely, on the account you are logged in to with `wrangler login`.
+  "ai": { "binding": "AI", "remote": true },
+  // Planned episodes and script edits, kept for a day and shared by every visitor
+  // (see cached() in src/worker/api.ts). With no id here, `wrangler deploy` creates
+  // the store on your account the first time; local dev keeps its own on disk.
+  "kv_namespaces": [{ "binding": "EPISODES" }],
+  "ratelimits": [
+    // Each token can open one GPU session; cap how fast one IP can mint them.
+    { "name": "TOKEN_LIMIT", "namespace_id": "4201", "simple": { "limit": 6, "period": 60 } },
+    // Every other /api call that runs a language model (plan, script, director, face). An episode
+    // makes about 25 of them in its 60 to 90 seconds; this stops one IP running up the bill.
+    { "name": "API_LIMIT", "namespace_id": "4202", "simple": { "limit": 90, "period": 60 } }
+  ],
+  "vars": {
+    // DeepSeek V4.1 Flash on Workers AI: no key and no credits.
+    "PLAN_MODEL": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+    "DIRECTOR_MODEL": "google/gemini-3.5-flash-lite",
+    // Rewrites the planned voiceover as one script, while chapter 1 builds (about 3 s).
+    "SCRIPT_MODEL": "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+    // Finds the host's face in the video, to keep the host the same.
+    // Gemini 3.5 Flash boxes faces far more accurately than Flash Lite.
+    "VISION_MODEL": "google/gemini-3.5-flash"
+  },
+  "observability": { "enabled": true }
+  // Secret (npx wrangler secret put <NAME>): REACTOR_API_KEY.
+  // Optional: POSTHOG_KEY (and POSTHOG_HOST) for usage analytics; see .dev.vars.example.
+  // Locally they come from .dev.vars.
+}

@@ -18,6 +18,10 @@ Looking for the one reference frontend per API model — the templates
   itself with FastH3 Omni — reference-pinned cast, lip-synced dialogue, a whole
   sequence through the model's playout queue, and "what happens next"
   continuation from the last frame.
+- [`wikitv`](./wikitv): browse Wikipedia, press Watch, and the page
+  folds into a TV that plays the article as a live Pika H3 Flex episode. A
+  Cloudflare Worker proxies the real Wikipedia pages; an LLM plans the chapters
+  while the first ones are already on air.
 - [`talking-avatar`](./talking-avatar): a voice agent with a face. A LiveKit voice agent on
   OpenAI Realtime speaks through AURA, a real-time talking avatar on one B200, with
   LiveAvatar as an alternative model, and the agent, the page and a setup skill in

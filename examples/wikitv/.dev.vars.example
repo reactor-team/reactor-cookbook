@@ -1,0 +1,28 @@
+# Copy to .dev.vars for local development. In production, set these with
+# `npx wrangler secret put <NAME>`. Never commit real values.
+
+# Required. Stays in the Worker and is exchanged for short-lived, session-scoped
+# tokens in src/worker/api.ts. Make one at https://reactor.inc under API Keys.
+REACTOR_API_KEY=rk_your_api_key_here
+
+# No language-model key goes here: every model runs on your Cloudflare account, over
+# the Worker's AI binding. The planner and the script editor run on Workers AI. The
+# director and the picture checks call Gemini through Cloudflare AI Gateway: load AI
+# Gateway credits on the account (unified billing), or store a Google AI Studio key in
+# the gateway (BYOK). Without either, those two fall back to Workers AI. See
+# src/worker/llm.ts.
+
+# Optional: use a named gateway instead of the account's "default" one.
+# AI_GATEWAY_ID=
+
+# Optional, production only: your own domain (for example example.com). Page visits on
+# any other host, such as the workers.dev address or www., are redirected there.
+# CANONICAL_HOST=
+
+# Optional: usage analytics with PostHog. Your project's public key (phc_…). Without it the
+# app loads no analytics code and sends nothing. Events go through /ingest on your own
+# domain to PostHog; src/client/analytics.ts lists them.
+# POSTHOG_KEY=
+# Optional: PostHog's ingestion host. Default https://us.i.posthog.com (EU: https://eu.i.posthog.com).
+# POSTHOG_HOST=
+
