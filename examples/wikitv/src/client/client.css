@@ -836,7 +836,7 @@ button.wtv-fork { background: none; border: 0; padding: 0; margin: 0; cursor: po
   .wtv-end-actions .wtv-btn-download { display: none; }
 }
 
-/* ---- Wiki Television: the article page in the broadcast's colours ----
+/* ---- Television.wiki: the article page in the broadcast's colours ----
    The bar, its keys, the Watch button, the welcome card and the panels use the
    same night navy, Geist type and one gold as the theater, so the page and the
    episode read as one channel. The keys keep their shapes and sizes; only the
@@ -953,7 +953,7 @@ ol.wtv-intro-steps li::marker { font: 600 13px var(--wtv-mono); color: var(--wtv
 .wtv-wiki-logo-mobile .wtv-mark { height: 18px; }
 .skin-minerva .wtv-wiki-logo-mobile .wtv-wiki-logo-word { font-size: 18px; }
 
-/* ---- Wiki Television · Instant Prints: the episode as a darkroom ----
+/* ---- Television.wiki · Instant Prints: the episode as a darkroom ----
    The film fills the screen, darkened at its edges like a cinema. The article's
    name is set in a book serif over the narration. The chapters are instant
    prints laid along the top of a charcoal camera body, their names written by
@@ -1348,6 +1348,10 @@ h1.wtv-now-title { font: 390 clamp(40px, min(9.6cqw, 15vh), 154px)/1.12 var(--wt
 .wtv-bar-logo .wtv-mark { opacity: .85; }
 .wtv-bar .wtv-powered-bar { border-left-color: rgba(255,240,217,.2); }
 a.wtv-powered, a.wtv-powered:visited { color: #e9d9cf; }
+/* The two logos in the bar, the station's and Reactor's, are one colour: white at 60%, on the page and on the TV. */
+.wtv-bar .wtv-bar-logo, .wtv-bar a.wtv-powered-bar, .wtv-bar a.wtv-powered-bar:visited { color: #fff; opacity: .6; }
+.wtv-bar .wtv-bar-logo .wtv-mark, .wtv-bar .wtv-powered-bar .wtv-powered-label { opacity: 1; }
+.wtv-bar .wtv-powered-bar .wtv-r-symbol { filter: brightness(0) invert(1); opacity: 1; }
 .wtv-bar-tag { color: #cbb9b0; }
 .wtv-bar-tag::first-letter { color: inherit; }
 /* Metal keys. */

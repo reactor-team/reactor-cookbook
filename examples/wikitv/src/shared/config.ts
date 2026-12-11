@@ -8,8 +8,10 @@ export const APP = {
   /**
    * The station's name, spelled out beside the mark: in the bar, the header logo and
    * the corner of a downloaded episode. The mark itself is drawn in src/shared/mark.ts.
+   * Here it is the address the app is served at, so a shared video says where to watch
+   * more. A copy puts its own name or address here.
    */
-  station: "Wiki Television",
+  station: "Television.wiki",
   /** Where "View the code" and the agent prompt point. Change it to your fork. */
   sourceUrl: "https://github.com/reactor-team/reactor-cookbook/tree/main/examples/wikitv",
   /** `npx degit <this> my-app` copies just this example out of the cookbook. */
