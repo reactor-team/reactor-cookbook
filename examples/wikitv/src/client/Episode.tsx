@@ -1197,8 +1197,8 @@ function Episode(props: {
               <div className="wtv-overlay wtv-ended">
                 {/* The signal ends the way it began: in snow, which settles to a faint hiss under the card. */}
                 <Static />
-                <button type="button" className="wtv-btn wtv-btn-primary wtv-end-back" onClick={() => void close()}>← Back to the article</button>
                 <div className="wtv-end-card">
+                  <button type="button" className="wtv-btn wtv-btn-primary wtv-end-back" onClick={() => void close()}>← Back to the article</button>
                   <div className="wtv-end-kicker">That&apos;s all, folks</div>
                   <div className="wtv-end-title">{plan?.show}</div>
                   <p>{page.part > 1 ? `Part ${page.part} of an episode` : "An episode"} about <b>{page.title}</b>, from its Wikipedia article.</p>

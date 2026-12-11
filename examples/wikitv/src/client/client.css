@@ -404,17 +404,15 @@ ul.wtv-steps li.doing { color: var(--wtv-white); }
 /* What to watch next: a few prints from the list in Topics.tsx, each a link that starts its episode. */
 /* Wider than the card's text: the row is centred on the screen and the prints grow with it. */
 .wtv-topics { display: flex; gap: clamp(12px, 1.8cqw, 22px); justify-content: center; position: relative; left: 50%; translate: -50%; width: min(94cqw, 1040px); margin: 18px 0 4px; }
-.wtv-topics .wtv-print { flex: 0 1 clamp(104px, min(15cqw, 24cqh), 190px); width: auto; text-decoration: none; }
-/* The way back sits at the very top of the screen, between the ident and Turn off. */
-/* The card is centred in what is left under it. */
-.wtv-overlay.wtv-ended { box-sizing: border-box; padding-top: 70px; }
+.wtv-topics .wtv-print { flex: 0 1 clamp(104px, 14.3cqw, 190px); width: auto; text-decoration: none; }
+/* The way back comes first, above the kicker. The overlay's own padding keeps the card under the TV's top row. */
+/* The screen is as tall as 9/16 of its width. On one too short for everything, the line under the title goes first. */
+@container (max-width: 1066px) { .wtv-ended .wtv-end-card p { display: none; } .wtv-ended .wtv-end-title { margin-bottom: 16px; } }
 .wtv-ended .wtv-end-card { padding: 8px 20px; }
 .wtv-ended .wtv-end-card p { margin-bottom: 16px; }
-/* On a short screen the kicker would sit behind the button. */
-@container (max-height: 480px) { .wtv-ended .wtv-end-kicker { display: none; } }
-.wtv-end-back { position: absolute; z-index: 1; top: 22px; left: 50%; translate: -50%; white-space: nowrap; animation: wtv-rise .5s .6s ease both; }
-.wtv-tv.wtv-mode-pip .wtv-end-back { top: 8px; }
-.wtv-tv.wtv-mode-pip .wtv-overlay.wtv-ended { padding-top: 40px; }
+.wtv-end-card .wtv-end-back { margin: 0 auto 18px; white-space: nowrap; }
+/* On a short screen the kicker gives its room to the prints. */
+@container (max-width: 853px) { .wtv-ended .wtv-end-kicker { display: none; } .wtv-end-card .wtv-end-back { margin-bottom: 8px; } }
 .wtv-tv.wtv-mode-pip .wtv-topics { display: none; }
 .wtv-end-card a.wtv-powered { color: var(--wtv-sky); }
 .wtv-end-card .wtv-fork, .wtv-end-card a.wtv-fork { color: var(--wtv-gold); font-family: var(--wtv-face); }
