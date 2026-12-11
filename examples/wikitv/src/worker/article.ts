@@ -20,17 +20,22 @@ import { APP, EPISODE } from "../shared/config";
 export const UA = APP.userAgent;
 const SKIP = /^(See also|References|Notes|Further reading|External links|Bibliography|Sources|Citations|Footnotes|Explanatory notes|Works cited|Gallery)$/i;
 
+/**
+ * A Wikipedia edition's code, or "en". Most are a language code ("cs", "ceb"), but not all:
+ * "simple", "zh-min-nan" and "be-x-old" are editions too. The pattern only has to keep the
+ * host on wikipedia.org; an edition that doesn't exist is Wikipedia's to answer.
+ */
 export function cleanLang(lang: string | undefined | null): string {
-  return lang && /^[a-z]{2,3}(-[a-z]+)?$/.test(lang) ? lang : "en";
+  return lang && /^[a-z]{2,12}(-[a-z]{1,12}){0,2}$/.test(lang) ? lang : "en";
 }
 
-/** A language an article is also written in: the edition's code, the language's own name, and the article's title there. */
 /** Which part a request asks for: a whole number from 1 to the most parts an article gets. */
 export function cleanPart(value: unknown): number {
   const n = Math.floor(Number(value));
   return n >= 1 && n <= EPISODE.maxParts ? n : 1;
 }
 
+/** A language an article is also written in: the edition's code, the language's own name, and the article's title there. */
 export type ArticleLanguage = { lang: string; name: string; title: string };
 
 /** The other language editions that have this article, from Wikipedia's own list of them (its "languages" menu). */
@@ -127,15 +132,9 @@ function biggerThumb(src: string): string {
 /** A section with enough text to explain something, not just a heading or a line. */
 const REAL_SECTION = 400;
 
-/**
- * How many chapters an article can fill: about three per four sections with real
- * text, between EPISODE.minChapters and EPISODE.maxChapters. The planner gets a
- * range ending at that number, so a thin article isn't padded.
- */
-export function episodeLength(a: Article): { min: number; max: number } {
-  const real = a.sections.filter((s) => s.index > 0 && s.text.length >= REAL_SECTION).length;
-  const max = Math.min(EPISODE.maxChapters, Math.max(EPISODE.minChapters, Math.round(6 + real * 0.75)));
-  return { min: EPISODE.minChapters, max };
+/** How many sections of an article have real text: the planner uses it to judge how many stories the article holds. */
+export function fullSections(a: Article): number {
+  return a.sections.filter((s) => s.index > 0 && s.text.length >= REAL_SECTION).length;
 }
 
 /** How much of the article the planner reads for an episode of `chapters`. A short episode still reads far into it: its one story may start anywhere. */

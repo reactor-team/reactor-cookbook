@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PikaH3FlexProvider } from "@reactor-models/pika-h3-flex";
-import { VIBES, isVibe, type PageData, type Vibe } from "../shared/show";
+import type { PageData, Vibe } from "../shared/show";
 import { track } from "./analytics";
-import { Episode, type Mode, type OnAir } from "./Episode";
+import type { Mode, OnAir } from "./Episode";
 import { Intro, introSeen, markIntroSeen } from "./Intro";
 import { PoweredBy } from "./PoweredBy";
 import { RemixButton, RemixPanel } from "./Remix";
 import { freezePage, hidePageBehind, pageIntoScreen, pageOutOfScreen, unfreezePage } from "./transitions";
 import { APP } from "../shared/config";
 import { MARK_H, MARK_LINES, MARK_W } from "../shared/mark";
+
+// The TV, the player and the Pika H3 Flex SDK are most of this app's script, and only a visitor who
+// presses Watch needs them. They load on their own, shortly after the page has (see App), so every
+// Wikipedia page gets a small script and the TV is still there by the time Watch is pressed.
+let Episode: (typeof import("./Episode"))["default"] | null = null;
+const loadEpisode = () => import("./Episode").then((m) => void (Episode = m.default));
 
 type Stage = "idle" | Mode;
 /** What started an episode, for analytics. */
@@ -56,7 +61,7 @@ function startVibe(page: PageData): Vibe {
   if (new URLSearchParams(location.search).has("vibe")) return page.vibe;
   try {
     const saved = localStorage.getItem(VIBE_KEY);
-    return isVibe(saved) ? saved : page.vibe;
+    return saved && saved in page.styles ? (saved as Vibe) : page.vibe;
   } catch {
     return page.vibe;
   }
@@ -86,6 +91,7 @@ function ownName(lang: string): string {
 }
 
 export function App({ page }: { page: PageData }) {
+  const VIBES = page.styles;
   const [stage, setStage] = useState<Stage>("idle");
   const stageRef = useRef(stage);
   stageRef.current = stage;
@@ -96,15 +102,17 @@ export function App({ page }: { page: PageData }) {
   // Which part of the article's series is on: the next one starts inside the TV, as a new episode.
   const [part, setPart] = useState(page.part);
   const episodePage = useMemo(() => ({ ...page, part }), [page, part]);
-  const continuing = useRef(false);
-  /** The article's next part: a new plan and a new video session, without leaving the TV. */
-  function nextPart() {
-    track("next_part_started", { part: part + 1, vibe });
-    continuing.current = true;
-    setPart(part + 1);
+  /** Another episode without leaving the TV: a new plan and a new video session. */
+  function restart(toPart: number) {
+    setPart(toPart);
     setOnAir(null);
     setEnded(false);
     setEpisode({ key: Date.now(), jwt: tokenSource() });
+  }
+  /** The article's next part. */
+  function nextPart() {
+    track("next_part_started", { part: part + 1, vibe });
+    restart(part + 1);
   }
   const [toast, setToast] = useState<string | null>(null);
   // The other languages this article is written in, for the language picker: Wikipedia's own list.
@@ -224,7 +232,7 @@ export function App({ page }: { page: PageData }) {
         if (at === "idle") history.replaceState(null, "");
       } else if (location.hash !== hashAtStart.current) {
         // A link to a section of the article, in read-along: not a way out.
-      } else if (at === "reading" || at === "opening") {
+      } else if (at === "opening") {
         // The TV can't be closed while it tunes in (its off key is disabled too): keep the entry for later.
         history.pushState(WATCHING, "");
       } else {
@@ -250,8 +258,15 @@ export function App({ page }: { page: PageData }) {
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // Fetch the TV once Wikipedia has landed. If this fails, Watch asks again.
   useEffect(() => {
-    if (stage !== "reading" && stage !== "opening") return;
+    if (!page.watchable) return;
+    const t = setTimeout(() => void loadEpisode().catch(() => {}), 1500);
+    return () => clearTimeout(t);
+  }, [page.watchable]);
+
+  useEffect(() => {
+    if (stage !== "opening") return;
     const lines = READING_LINES(page.title);
     const id = setInterval(() => setLine((l) => Math.min(l + 1, lines.length - 1)), 1100);
     return () => clearInterval(id);
@@ -266,7 +281,6 @@ export function App({ page }: { page: PageData }) {
     setLine(0);
     setOnAir(null);
     setEnded(false);
-    setEpisode({ key: Date.now(), jwt: tokenSource() });
     hashAtStart.current = location.hash;
     // The TV's entry carries the watch link, so a reload starts the episode again instead of showing the article.
     if (history.state !== WATCHING) {
@@ -276,19 +290,20 @@ export function App({ page }: { page: PageData }) {
     }
     // Straight to the TV: it tunes in on its own screen, step by step, while the episode is planned.
     setStage("opening");
-    void (async () => {
+    const open = async () => {
+      setEpisode({ key: Date.now(), jwt: tokenSource() });
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
       if (screen.current) await pageIntoScreen(screen.current);
       if (stageRef.current === "opening") setStage("theater");
-    })();
-  }
-
-  // The TV is open from the moment Watch is pressed: it shows the planning, and a failure, on its own screen.
-  function onReady() {
-    continuing.current = false;
-  }
-  function onFail() {
-    continuing.current = false;
+    };
+    // The TV is loaded already, unless Watch was pressed in the page's first moments (or the link opened with it).
+    if (Episode) void open();
+    else
+      loadEpisode().then(open, () => {
+        setStage("idle");
+        leaveHistory();
+        setToast("The TV could not be loaded. Check your connection and try again.");
+      });
   }
 
   function onMode(next: "theater" | "pip", scrollTo: number | null) {
@@ -316,8 +331,12 @@ export function App({ page }: { page: PageData }) {
   }
 
   function changeVibe(v: Vibe) {
+    if (v === vibe) return;
     setVibe(v);
     track("vibe_changed", { vibe: v });
+    // Picked on the TV: the episode starts over in the new style. Each style tells the article as
+    // its own series, with its own host and parts, so it starts from part 1.
+    if (episode) restart(1);
     try {
       localStorage.setItem(VIBE_KEY, v);
     } catch {
@@ -330,7 +349,7 @@ export function App({ page }: { page: PageData }) {
   }
 
   const live = stage === "theater" || stage === "pip";
-  const busy = stage === "reading" || stage === "opening";
+  const busy = stage === "opening";
 
   return (
     <>
@@ -433,25 +452,23 @@ export function App({ page }: { page: PageData }) {
           titleSlot,
         )}
 
-      {episode && (
-        <PikaH3FlexProvider key={episode.key} jwtToken={episode.jwt}>
-          <Episode
-            page={episodePage}
-            onNextPart={nextPart}
-            languagePicker={languagePicker}
-            vibe={vibe}
-            onVibe={changeVibe}
-            audio={tvAudio}
-            mode={stage === "idle" ? "closing" : stage}
-            onReady={onReady}
-            onFail={onFail}
-            onAir={setOnAir}
-            onEnded={() => setEnded(true)}
-            onMode={onMode}
-            onClose={(y) => void onClose(y)}
-            screenRef={(el) => (screen.current = el)}
-          />
-        </PikaH3FlexProvider>
+      {episode && Episode && (
+        <Episode
+          key={episode.key}
+          jwt={episode.jwt}
+          page={episodePage}
+          onNextPart={nextPart}
+          languagePicker={languagePicker}
+          vibe={vibe}
+          onVibe={changeVibe}
+          audio={tvAudio}
+          mode={stage === "idle" ? "closing" : stage}
+          onAir={setOnAir}
+          onEnded={() => setEnded(true)}
+          onMode={onMode}
+          onClose={(y) => void onClose(y)}
+          screenRef={(el) => (screen.current = el)}
+        />
       )}
     </>
   );

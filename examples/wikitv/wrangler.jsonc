@@ -20,7 +20,10 @@
   "kv_namespaces": [{ "binding": "EPISODES" }],
   "ratelimits": [
     // Each token can open one GPU session; cap how fast one IP can mint them.
-    { "name": "TOKEN_LIMIT", "namespace_id": "4201", "simple": { "limit": 6, "period": 60 } }
+    { "name": "TOKEN_LIMIT", "namespace_id": "4201", "simple": { "limit": 6, "period": 60 } },
+    // Every other /api call that runs a language model (plan, script, director, face). An episode
+    // makes about 25 of them in its 60 to 90 seconds; this stops one IP running up the bill.
+    { "name": "API_LIMIT", "namespace_id": "4202", "simple": { "limit": 90, "period": 60 } }
   ],
   "vars": {
     // DeepSeek V4.1 Flash on Workers AI: no key and no credits.

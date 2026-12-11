@@ -6,9 +6,14 @@
 // later clip that shows the host.
 
 /** How often to grab a frame while the host is on screen. */
-const SAMPLE_MS = 700;
-/** At most this many frames being checked at once. */
-const IN_FLIGHT = 2;
+const SAMPLE_MS = 1500;
+/**
+ * The most frames one host is looked for in: about fifteen seconds of them on
+ * screen. Every frame is a call to a vision model (two when it passes the first
+ * look), so without a limit a host who never faces the camera would be asked
+ * about for the whole episode.
+ */
+const MAX_FRAMES = 10;
 /** Clarity scores run from 0 to 3 (see FACE_CLARITY in src/shared/show.ts). */
 const CLEAR_ENOUGH = 2;
 /** A sharp, front-on face: stop looking. */
@@ -72,7 +77,8 @@ function squareAround(box: Box, width: number, height: number) {
 
 export class HostCatcher {
   private timer: number | null = null;
-  private inFlight = 0;
+  private checking = false;
+  private frames = 0;
   private best: HostCrop | null = null;
 
   constructor(
@@ -86,9 +92,9 @@ export class HostCatcher {
     return this.best?.clarity ?? 0;
   }
 
-  /** Done once there is a sharp, front-on crop. */
+  /** Done once there is a sharp, front-on crop, or MAX_FRAMES have been looked at: then the best crop so far stays. */
   get settled(): boolean {
-    return this.clarity >= FRONT_ON;
+    return this.clarity >= FRONT_ON || this.frames >= MAX_FRAMES;
   }
 
   /** Start sampling `video` (the host is on screen). */
@@ -106,8 +112,9 @@ export class HostCatcher {
 
   private async sample(video: HTMLVideoElement) {
     if (this.settled) return this.stop();
-    if (this.inFlight >= IN_FLIGHT || !video.videoWidth || video.paused) return;
-    this.inFlight += 1;
+    if (this.checking || !video.videoWidth || video.paused) return;
+    this.checking = true;
+    this.frames += 1;
     try {
       const frame = document.createElement("canvas");
       frame.width = video.videoWidth;
@@ -148,7 +155,7 @@ export class HostCatcher {
     } catch {
       // A failed check just skips this frame.
     } finally {
-      this.inFlight -= 1;
+      this.checking = false;
     }
   }
 }

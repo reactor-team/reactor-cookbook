@@ -33,8 +33,7 @@ export const EPISODE = {
    * as its line takes to say (`clipSeconds()` in src/shared/show.ts, usually 12
    * to 15 seconds), so an episode is 60 to 90 seconds: short enough to watch to
    * the end and send to a friend. With more room the planner stops telling one
-   * story and tours the article's sections (see `episodeLength()` in
-   * src/worker/article.ts).
+   * story and tours the article's sections.
    */
   minChapters: 5,
   maxChapters: 6,

@@ -35,6 +35,8 @@ and the later chapters are filmed while the earlier ones play.
 - **Download it.** When the episode ends, ⬇ saves it as a video file with a
   small WikiTV mark in the corner. The browser records it while it plays, so
   it is ready at once; nothing is uploaded.
+- **What to watch next.** The end card lays out five prints, picked at random
+  from a list of a hundred curious topics. Each starts that article's episode.
 - **Share it.** 📤 Share on the end card opens the video in the device's own
   share sheet (Messages, Instagram, TikTok, WhatsApp…) where the browser can
   share files. Everywhere, there are ready-made posts for X, Bluesky, Reddit,
@@ -46,7 +48,7 @@ and the later chapters are filmed while the earlier ones play.
   movie trailer, history reenactment, West Coast rap, Austrian bodybuilder, 80s
   glam rock, cooking show, sports commentary, film noir, telenovela or bedtime
   story. The TV shows the style and lets you switch it while you watch: the
-  chapters not filmed yet are told in the new one. Serious topics (wars,
+  episode starts over in the new one. Serious topics (wars,
   disasters, victims, illness) always get a respectful documentary, whatever
   style you pick.
 - **Remix.** A small button in the bar helps visitors make their own copy.
@@ -159,8 +161,9 @@ name your site (Wikimedia asks every client to identify itself), and
 | `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model, called once per chapter. Default `google/gemini-3.5-flash-lite`. |
 | `VISION_MODEL` | `wrangler.jsonc` | Finds the host's face in the video. Default `google/gemini-3.5-flash`. |
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
-| `EPISODES` | `wrangler.jsonc` | A Workers KV store that keeps each planned episode for a day, so the next viewer of the same article and show style starts without waiting for the planner. `npm run deploy` creates it the first time. |
+| `EPISODES` | `wrangler.jsonc` | A Workers KV store that keeps each planned episode for a day (its plan, script edit and shots), so the next viewer of the same article and show style starts without a language-model call. `npm run deploy` creates it the first time. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
+| `API_LIMIT` | `wrangler.jsonc` | Allows 90 calls per visitor per minute to the routes that run a language model (plan, script, director, face). An episode makes about 25. |
 | `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |
 | `CANONICAL_HOST` | optional secret | Your own domain. Page visits on any other host (workers.dev, `www.`) are redirected there. |
 | `POSTHOG_KEY` | optional secret | A PostHog project key (`phc_…`). Turns on usage analytics: pageviews and episode events, sent through `/ingest` on your domain. Off without it. |
@@ -215,13 +218,14 @@ the prompts, the timings, and how to use another source than Wikipedia.
 | `src/worker/article.ts` | Fetches an article's text and pictures for the planner. |
 | `src/worker/llm.ts` | Chooses the language model. |
 | `src/worker/analytics.ts` | Optional PostHog analytics: the browser's settings and the `/ingest` proxy. |
-| `src/client/App.tsx` | The bar and the Watch flow. |
-| `src/client/Episode.tsx` | The episode: the clip queue, the TV and the control room. |
+| `src/client/App.tsx` | The bar and the Watch flow. It is the script every Wikipedia page loads. |
+| `src/client/Episode.tsx` | The episode: the clip queue, the TV and the control room. Loaded on its own, with the Pika H3 Flex SDK, shortly after the page. |
 | `src/client/Player.tsx` | The chapter prints, the narration followed word by word, and the programme clock. |
 | `src/client/icons.tsx` | The symbols on the player's keys. |
 | `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
 | `src/client/recorder.ts` | Records the episode with the WikiTV mark on it, for Download. |
 | `src/client/timeshift.ts` | Pause: the model has no pause, so the rest of the clip on air is recorded while the viewer is paused, and Play shows it from where the picture stopped. |
+| `src/client/Topics.tsx` | The end card's prints: a hundred topics people are curious about, five of them offered as what to watch next. |
 | `src/client/Share.tsx` | The share panel: the device's share sheet with the video, and posts that save the video as they open. |
 | `src/client/signoff.ts` | Tells when the last clip has really finished playing, so the end card doesn't cut it off. |
 | `src/client/transitions.ts` | The page-to-TV animations and the on-air highlight. |

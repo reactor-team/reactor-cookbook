@@ -156,6 +156,8 @@ article picture to Gemini Flash Lite and asks what kind of picture it is
 artwork without people, are used; pictures of people, maps, flags, charts and
 logos are dropped. The checks run in parallel with planning, so they add no
 time: a picture that isn't checked when the plan is ready is skipped. A
+picture's kind is kept for a month with the article's others, so another show
+style or part of the same article looks at none of them again. A
 portrait is the worst case: the video model copies the face, and a dictator's
 photo in a history chapter can turn the host into the dictator.
 
@@ -384,13 +386,15 @@ chapter. So the app catches the host's face from the first clip and sends it
 with the later ones. `HostCatcher` in `src/client/host.ts`:
 
 1. While a chapter with `host: true` plays, grabs a frame from the video about
-   every 0.7 seconds.
+   every 1.5 seconds, one at a time, and in at most 10 frames (`MAX_FRAMES`):
+   each is a call to a vision model, and a host who never faces the camera
+   would otherwise be asked about for the whole episode.
 2. Sends it to `/api/face`, where a vision model finds the host's head (a box)
    and rates how clear the face is, from 0 (hidden) to 3 (sharp and facing the
    camera).
 3. Skips heads that are too small, crops a square around the head, and checks
    the crop again, to catch a confident but wrong box.
-4. Keeps the clearest crop and stops at 3.
+4. Keeps the clearest crop, and stops at 3 or when the frames run out.
 
 `keepHost()` in `Episode.tsx` uploads the crop, shows it next to the show name
 in the guide, and every later chapter with the host on screen uses it. Box
@@ -408,6 +412,10 @@ WebRTC; the app doesn't edit video.
 
 The app keeps `EPISODE.clipsAhead` clips in the queue ahead of the one playing,
 and has the director write the next chapter while earlier clips are filmed.
+`produce()` in `Episode.tsx` is that production line, as one loop: script a
+chapter (`prepare()`), wait for room in the queue and, for a continuation, for
+the clip it continues to be built, then `send()` it. It starts when the plan
+arrives, so chapter 1 is scripted while the video session is still opening.
 
 A clip can also fail to build (`clip_failed`), and the viewer can skip one
 (Skip is the model's `stop`, which answers `clip_stopped`, not
@@ -431,23 +439,21 @@ recording is held, only once the picture has stopped.
 ### Switching the style
 
 The TV shows the show style twice: as a tag over the title on the picture,
-which names the style of the chapter on air, and as a picker. On a wide screen
+and as a picker. On a wide screen
 the picker is the one from the article's bar, in the row at the top of the
 picture; below 1001 px and in the small player it is a switch beside the
 volume. Picking another
-one while the episode is on calls `restyle()` in `Episode.tsx`. It asks
-`/api/plan` for the article in the new style (from the cache when someone has
-watched it that way today, otherwise about 25 s) while the episode carries on.
-When the plan comes, its chapters replace the ones not sent to the video model
-yet, starting at the same point in the story (the same fraction of the way
-through), with the new plan's show, bible, voice and cast. The first of them is
-a hard cut, the director's memory of recent clips is cleared, and the host's
-face is caught again, since a new style has a new host.
+one starts the episode over in that style: `changeVibe()` in `App.tsx` calls
+`restart()`, which gives the TV a new episode, with a new plan and a new video
+session, the same way the next part starts. The TV goes back to its tuning
+screen, for a few seconds when someone has watched the article in that style
+today (the plan and the shots come from the cache), otherwise for as long as a
+first episode takes.
 
-Clips already sent can't be changed, so one to three chapters in the old style
-still play after the switch. The two plans tell the article's story in their
-own order, so a fact can come up twice or be skipped at the join. The script
-editor does not run on the new chapters: the switch should not wait for it.
+Each style tells the article as its own series, with its own host, story and
+list of parts, so the new episode is that style's part 1, whichever part was
+on. Nothing of the old episode is kept: clips already sent to the video model
+can't be changed, and two plans joined in the middle repeat or skip facts.
 On a serious topic the switch is off, since every style gives the same
 documentary.
 
@@ -476,8 +482,21 @@ that plan back in a few hundredths of a second, with no call to the planner, the
 check for serious topics or the picture checks; `cached: true` in the answer
 says so, and the control room log shows "from the cache". The script editor's
 answer is kept the same way, under the text of its own request, so a plan from
-the cache finds its edit there too. The director is not cached: its request
-carries what the clip before it looked like.
+the cache finds its edit there too. So is the director's shot for each chapter.
+Its request carries what the clips before it looked like, but for a kept plan
+those are the same shots: chapter 1's request is the same for every viewer, and
+the later ones are too unless a clip failed or the host's face was caught at a
+different moment. An episode watched before starts with no language-model call
+at all. The shot is kept, not the prompt: `assemblePrompt()` runs on every
+request, so a change to it shows at once.
+
+Two answers are about the article and not the show style, and are kept apart
+from the plan so every style and part shares them: whether the topic is serious
+(a day), and what kind of picture each article picture is (a month).
+
+A later part's plan is kept under what the parts before it told. When an
+earlier part's plan runs out and is written again, the later parts are planned
+again too, and not paired with a story they were never written to follow.
 
 The plan's key also carries a fingerprint of the planner's instructions, its
 schema and `PLAN_MODEL`. Change any of them and every article is planned again;
@@ -485,8 +504,10 @@ nothing has to be cleared by hand. Everyone who watches a cached article in one
 style hears the same script for that day, though each clip is still filmed
 anew. An edit to the Wikipedia article shows up when the entry expires.
 
-`cached()` in `src/worker/api.ts` does all of it. Without the binding, or if
-the store fails, the routes work as they did. While `npm run dev` runs, send
+`cached()`, `recall()` and `keep()` in `src/worker/api.ts` do all of it. The
+store is written after the answer has gone out (`ctx.waitUntil`), so nobody
+waits for it. Without the binding, or if the store fails, the routes work as
+they did. While `npm run dev` runs, send
 `"fresh": true` in the body of `/api/plan` to plan again; local dev keeps its
 own store on disk, under `.wrangler/`.
 

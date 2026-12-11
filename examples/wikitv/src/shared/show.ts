@@ -170,8 +170,8 @@ export function looksSerious(text: string): boolean {
  */
 export function languageName(lang?: string): string {
   if (!lang || lang === "simple") return "English";
-  // Wikipedia's code for Cantonese isn't the standard one.
-  const code = lang === "zh-yue" ? "yue" : lang;
+  // Wikipedia's codes for Cantonese, Min Nan and Classical Chinese aren't the standard ones.
+  const code = { "zh-yue": "yue", "zh-min-nan": "nan", "zh-classical": "lzh" }[lang] ?? lang;
   try {
     const name = new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
     return name === code ? "English" : name.replace(/\s*\(.*$/, "");
@@ -742,7 +742,7 @@ export type PlanResponse = {
 /** Which part of an article's series an episode is, and what the parts before it told. */
 export type EpisodePart = { n: number; told: string[]; hook: string; /** No part follows this one. */ last: boolean };
 
-export type PageData = { /** Which part of the article's series to watch: 1 unless the link says otherwise. */ part: number; slug: string; title: string; lang: string; watchable: boolean; autoWatch: boolean; vibe: Vibe; mobile: boolean; mainPage: boolean; analytics: Analytics | null };
+export type PageData = { /** The show styles' names for the pickers. Their instructions stay in the Worker: the page's script imports no VIBES. */ styles: Record<Vibe, { label: string; emoji: string }>; /** Which part of the article's series to watch: 1 unless the link says otherwise. */ part: number; slug: string; title: string; lang: string; watchable: boolean; autoWatch: boolean; vibe: Vibe; mobile: boolean; mainPage: boolean; analytics: Analytics | null };
 
 /** Where the browser sends usage analytics (PostHog), when the Worker has a key. See src/worker/analytics.ts. */
 export type Analytics = { key: string; apiHost: string; uiHost: string };

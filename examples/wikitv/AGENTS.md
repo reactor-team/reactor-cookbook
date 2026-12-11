@@ -87,7 +87,7 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | Different B-roll (maps, flyovers, archive film) | the B-roll rules in `PLAN_RULES` and each style's `broll` in `src/shared/show.ts` |
 | Richer or plainer pictures (depth, light, weather, crowds, set pieces) | the rich-picture rule in `PLAN_RULES` and the cinematographer rule in `DIRECTOR_SYSTEM` in `src/shared/show.ts` |
 | What the host does on screen, and what is behind them | the host-chapter rule in `PLAN_RULES`, the host rule in `DIRECTOR_SYSTEM`, and the reminders at the end of `planMessage()` and `directorMessage()` |
-| What switching the show style on the TV does to the rest of an episode | `restyle()` in `src/client/Episode.tsx`; the `.wtv-vibe` picker in its top row (`.wtv-style` beside the volume below 1001 px). See "Switching the style" in `docs/EPISODES.md`. |
+| What switching the show style on the TV does | `changeVibe()` and `restart()` in `src/client/App.tsx`; the `.wtv-vibe` picker in the TV's top row (`.wtv-style` beside the volume below 1001 px). See "Switching the style" in `docs/EPISODES.md`. |
 | Which language an episode is spoken in | `languageName()`, `inLanguage()` and `spokenLine()` in `src/shared/show.ts` |
 | Another content source (news, recipes, docs) | `fetchArticle()` and `digest()` in `src/worker/article.ts`; keep the `Article` shape. See `docs/EPISODES.md`. |
 | How long planned episodes are reused, or what they are keyed on | `CACHE_SECONDS`, `cached()` and the key in `plan()` in `src/worker/api.ts`; the `EPISODES` store in `wrangler.jsonc`. See "The cache" in `docs/EPISODES.md`. |
@@ -97,6 +97,7 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
 | The snow on the TV's screen while the episode is planned | `src/client/Static.tsx`, `wtv-snow` in `src/client/client.css` |
 | The downloaded file or its watermark | `src/client/recorder.ts` (`drawBug()` draws the mark) |
 | Pause and Play | `src/client/timeshift.ts`, and `pause()` / `play()` in `src/client/Episode.tsx` |
+| The topics offered on the end card | `TOPICS` in `src/client/Topics.tsx`: exact titles of English articles that have a lead picture |
 | Where the episode can be shared, or the post text | `src/client/Share.tsx` (`NETWORKS`, `POST`) |
 | The look of the bar, TV, chapter prints and control room | `src/client/client.css` (all classes start with `wtv-`) |
 | Which Wikipedia parts are kept or replaced | the `HTMLRewriter` handlers in `src/worker/wiki.ts` |
@@ -111,6 +112,7 @@ Keep these when you change the app. Each one has a reason.
 
 - **Keys stay on the server.** `REACTOR_API_KEY` is a Worker secret (`.dev.vars` locally) and only code in `src/worker/` reads it. Never send it to the browser or commit `.dev.vars`.
 - **One way to get a video session.** `token()` in `src/worker/api.ts` swaps the key for a short-lived token that allows one `reactor/pika-h3-flex` session, limited by `TOKEN_LIMIT`. Don't add another path.
+- **Language-model routes are guarded.** Every `POST /api/…` route passes `guard()` in `src/worker/api.ts` first: it answers this site's own pages only and is limited by `API_LIMIT`. These routes spend the account's AI credits, so a new one goes behind the same check (`src/worker/index.ts`).
 - **One place picks the language model:** `src/worker/llm.ts`. Route every text call through `llmCall()` and every picture call through `visionCall()`; both fall back (a Workers AI model to `GATEWAY_FALLBACK` first, everything to Workers AI in the end) if the provider fails, so the app keeps working.
 - **The facts come from the planner.** The script editor (`/api/script`) may reorder chapters and reword their lines once, before filming, but keeps each chapter's facts; after that, the director only fills in shot fields and `assemblePrompt()` adds the line as written. Don't let any other model rewrite a line, and don't make chapter 1 wait for the editor.
 - **No pictures of people go to the video model.** It copies faces. `checkPictures()` in `src/worker/api.ts` checks every article picture, in parallel with planning so it adds no time; the only face sent is the host's own, caught from an earlier clip.
