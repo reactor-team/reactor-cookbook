@@ -10,6 +10,7 @@
     "preview": "npm run build && vite preview",
     "deploy": "npm run build && wrangler deploy",
     "types": "wrangler types src/worker/worker-configuration.d.ts",
+    "test": "node --import ./tests/resolve.mjs --test tests/*.test.mjs",
     "smoke": "node scripts/smoke.mjs"
   },
   "dependencies": {

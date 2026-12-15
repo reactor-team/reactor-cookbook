@@ -1,7 +1,7 @@
 import { analyticsConfig, ingest } from "./analytics";
 import { forgetKey, saveKey, status, token } from "./access";
 import { report } from "./capacity";
-import { card, director, face, guard, image, languages, plan, script, still } from "./api";
+import { card, episode, face, guard, image, languages, still } from "./api";
 import { cleanLang } from "./article";
 import { home } from "./home";
 import { proxyWiki } from "./wiki";
@@ -36,9 +36,7 @@ export default {
     if (pathname.startsWith("/api/") && req.method === "POST") {
       const refused = await guard(req, url, env);
       if (refused) return refused;
-      if (pathname === "/api/plan") return plan(req, env, ctx);
-      if (pathname === "/api/director") return director(req, env, ctx);
-      if (pathname === "/api/script") return script(req, env, ctx);
+      if (pathname === "/api/episode") return episode(req, env, ctx);
       if (pathname === "/api/face") return face(req, env);
       if (pathname === "/api/still") return still(req, env, ctx);
       if (pathname === "/api/key") return saveKey(req);

@@ -28,8 +28,8 @@
   "ratelimits": [
     // Each token can open one GPU session; cap how fast one IP can mint them.
     { "name": "TOKEN_LIMIT", "namespace_id": "4201", "simple": { "limit": 6, "period": 60 } },
-    // Every other /api call that runs a model (plan, script, director, face, the prints' stills). A part
-    // of an episode makes about 30 of them in its 60 to 90 seconds; this stops one IP running up the bill.
+    // Every other /api call that runs a model (the episode, the host's face, the prints' stills). A part
+    // of an episode makes about 25 of them in its 60 to 90 seconds; this stops one IP running up the bill.
     { "name": "API_LIMIT", "namespace_id": "4202", "simple": { "limit": 90, "period": 60 } }
   ],
   "vars": {

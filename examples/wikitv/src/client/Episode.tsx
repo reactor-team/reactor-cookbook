@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { PikaH3FlexMainVideoView, PikaH3FlexProvider, usePikaH3Flex, usePikaH3FlexMessage, usePikaH3FlexTrack } from "@reactor-models/pika-h3-flex";
-import { applyScript, assemblePrompt, clipSeconds, type ScriptEdit, type ClipFormat, type MusicCue, type PageData, type PlanResponse, type PlannedChapter, type Vibe } from "../shared/show";
+import type { PageData, PlannedChapter, Vibe } from "../shared/show";
 import { Static } from "./Static";
 import { MakeYourOwn, PoweredBy } from "./PoweredBy";
 import { Icon, type IconName } from "./icons";
-import { FilmStrip, Narration, ProgramTime, holdClock, resumeClock, timecode, type Clock, type StripState as ChapterState } from "./Player";
+import { FilmStrip, Narration, ProgramTime, holdClock, resumeClock, timecode, type StripState as ChapterState } from "./Player";
 import { crtOff, crtOn, flip, glide, highlightSection } from "./transitions";
 import { HostCatcher, type HostCrop } from "./host";
 import { EpisodeRecorder } from "./recorder";
@@ -13,54 +13,31 @@ import { ShareLink, sharesVideo, watchUrl } from "./Share";
 import { closingBy, takeClosingBy, track, type ClosedBy } from "./analytics";
 import { untilStill } from "./signoff";
 import { Topics } from "./Topics";
-import { ask, askPlan, clipFormat, directorBody, scriptBody, type ShotAnswer } from "./prefetch";
-import { relatedArticle, watchHref, type Article } from "./upnext";
+import { Broadcast, startOf, type ModelMessage, type Part, type Plan, type Stage } from "./broadcast";
+import { episodeFeed } from "./feed";
+import { relatedArticle, watchHref } from "./upnext";
 
 import { forgetKey, Refused, reportBusy, status as siteStatus, type Refusal } from "./access";
 import { BusyCard, KeyCard } from "./Gate";
 
-import { ACCESS, APP, EPISODE } from "../shared/config";
+import { ACCESS, APP } from "../shared/config";
 
-// Pacing lives in src/shared/config.ts (EPISODE).
-const CLIPS_AHEAD = EPISODE.clipsAhead;
+// The TV: the picture, the player's panel, the end card and the screens that say why no episode
+// could start. What plays on it, and when, is the production line's business (Broadcast in
+// broadcast.ts): this file opens the video session, hands the line what it needs from the page,
+// and draws what the line says is going on. Pacing lives in src/shared/config.ts (EPISODE).
+
 /**
  * The control room (every chapter's prompt to the video model, the script, the log) is a tool for
  * whoever works on the app: it is there under `npm run dev`, opened from the menu, and not in a
  * deployed build, where the TV has the whole stage.
  */
 const CONTROL_ROOM = import.meta.env.DEV;
-/** When chapter `i` starts, in seconds of programme: the lengths of the clips before it. */
-const startOf = (chapters: { line: string }[], i: number) => chapters.slice(0, i).reduce((s, c) => s + clipSeconds(c.line), 0);
-/** How long chapter 2 waits for the script editor before keeping the planner's script. */
-const SCRIPT_WAIT_MS = 12000;
-/** How long after a freshly written plan comes the episode asks for the script edit the Worker began with it. */
-const EDIT_HEAD_START_MS = 4000;
-const RECENT_PROMPTS = EPISODE.recentPrompts;
-/**
- * How long the TV waits at the end of a part for the viewer to say whether to go on (see takeBreak()). The
- * video session stays open meanwhile, so Continue only has to send the next chapter's prompt. An open session
- * holds a GPU that another viewer may be waiting for, so after this it closes, and Continue starts the next
- * part in a new one. Keep it short: every episode ends on this break, and most viewers have left by then.
- */
-const BREAK_WAIT_MS = 30_000;
 /** How many prints are drawn at once (developStills): enough to finish a part's strip well inside its first clip, few enough to leave the connections free. */
 const STILLS_AT_ONCE = 2;
 
-type Plan = PlanResponse["plan"];
 type Model = ReturnType<typeof usePikaH3Flex>;
-type FileRef = Awaited<ReturnType<Model["uploadFile"]>>;
-/** A chapter scripted and ready to send: its prompt and what goes with it, and the plan of the part it is in. */
-type Prepared = { index: number; plan: Plan; chapter: PlannedChapter; format: ClipFormat; text: string; picture: string | null; from: string | null; host: FileRef | null };
-/**
- * One part of the article's series, as this broadcast plays it: its plan (with the script editor's
- * pass) and where its chapters start in the running order. The parts play one after another in the
- * same video session, so the programme runs on from one into the next without a break.
- */
-/**
- * A run of chapters planned together: part `n` of `article`. The article's later parts join on in the same
- * session, and after its last part a related article does, as a programme of its own (joinNext).
- */
-type Part = { n: number; plan: Plan; start: number; article: Article; serious: boolean };
+type Upload = Awaited<ReturnType<Model["uploadFile"]>>;
 export type Mode = "opening" | "theater" | "pip" | "closing";
 export type OnAir = { show: string; chapter: number; total: number; title: string } | null;
 
@@ -83,6 +60,9 @@ const JOKES = [
 /** Reactor had no GPU free when the session was opened (429), which a later try may get. */
 const noGpu = (e: unknown): boolean => (e as { code?: string } | null)?.code === "RATE_LIMITED" || (e as { status?: number } | null)?.status === 429;
 const sleep = (ms: number) => new Promise((go) => setTimeout(go, ms));
+
+/** What the production line tells the TV, as this render's functions (see `tv` in Episode). */
+type TvSide = Pick<Stage, "picture" | "onProgramme" | "onChapters" | "onClipStarted" | "onClipOver" | "onLateReel" | "onPartEnded" | "onEnded">;
 
 function Episode(props: {
   page: PageData;
@@ -123,18 +103,7 @@ function Episode(props: {
   const audioRef = useRef<MediaStreamTrack | null>(null);
   audioRef.current = audioTrack ?? null;
 
-  const [phase, setPhase] = useState<"tuning" | "live" | "ended" | "error">("tuning");
   const [steps, setSteps] = useState<{ text: string; done: boolean }[]>([{ text: `Reading ${page.title}`, done: false }]);
-  const [plan, setPlan] = useState<Plan | null>(null);
-  const [serious, setSerious] = useState(false);
-  // Played straight only because the style is a children's show and this topic isn't for children.
-  const [plain, setPlain] = useState(false);
-  const seriousRef = useRef(false);
-  const [states, setStates] = useState<ChapterState[]>([]);
-  // What was actually sent to the video model for each chapter, shown in the guide.
-  const [sent, setSent] = useState<Record<number, string>>({});
-  const [onAir, setOnAir] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
   // No episode could start, for a reason the TV has a screen for: every GPU is busy (`wait` seconds
   // before another try), or the viewer needs their own Reactor key (see Gate.tsx).
   const [trouble, setTrouble] = useState<{ kind: Refusal; wait: number; sameToken?: boolean } | null>(null);
@@ -163,7 +132,6 @@ function Episode(props: {
   const [muted, setMuted] = useState(false);
   const [captions, setCaptions] = useState(true);
   const [joke, setJoke] = useState(0);
-  const [waitingForReel, setWaitingForReel] = useState(false);
   // Pause (see timeshift.ts): the viewer has paused; the recording of the clip they paused in,
   // which clip that is, what its end still has to do, and whether the recording is playing back.
   const [paused, setPaused] = useState(false);
@@ -186,47 +154,13 @@ function Episode(props: {
   const recordingsRef = useRef(recordings);
   recordingsRef.current = recordings;
   const [saving, setSaving] = useState(false);
-  const readyRef = useRef(0);
 
-  /** The running order: every part joined on so far, end to end (see Part). */
-  const planRef = useRef<Plan | null>(null);
-  const parts = useRef<Part[]>([]);
-  // The next part being joined on: which part it follows, and whether it was.
-  const joining = useRef<{ after: number; done: Promise<boolean> } | null>(null);
-  const joinPending = useRef(false);
-  // The article the channel would go on to next, for the end card.
-  const [nextUp, setNextUp] = useState<Article | null>(null);
-  /**
-   * How many parts of the running order the viewer has said yes to: the first, and one more for each
-   * Continue. A part after those is planned and its first chapter scripted, but nothing of it is filmed
-   * until the viewer says to go on, at the break the TV takes when the part before it ends.
-   */
-  const approved = useRef(1);
-  const [onBreak, setOnBreak] = useState(false);
-  const onBreakRef = useRef(false);
-  const breakTimer = useRef(0);
-  /** Where the part whose host is being looked for starts in the running order. */
-  const hostFor = useRef(0);
-  /** The last part joined on: the strip's last note and the end card are about what comes after it. */
-  const [lastPart, setLastPart] = useState(page.part);
-  const nextIndex = useRef(0);
-  const tip = useRef<string | null>(null);
-  const built = useRef(new Set<string>());
-  const chapterOf = useRef(new Map<string, number>());
-  const queuedAt = useRef(new Map<string, number>());
-  const recent = useRef<string[]>([]);
-  // The production line (see produce): the clips sent that have not started yet, and its wait for something to change.
-  const queued = useRef(new Set<string>());
-  const waiting = useRef(new Set<() => void>());
-  /** The script editor's pass over the plan; chapter 2 on waits for it (see editScript). */
-  const scripted = useRef<Promise<ScriptEdit | null> | null>(null);
-  const uploads = useRef(new Map<string, FileRef>());
+  const uploads = useRef(new Map<string, Upload>());
   // The host's face, caught from their first clips and sent with their later ones (see host.ts).
   const hostCatcher = useRef<HostCatcher | null>(null);
-  const hostRef = useRef<{ ref: FileRef; clarity: number } | null>(null);
+  const hostRef = useRef<{ ref: Upload; clarity: number } | null>(null);
   const [hostThumb, setHostThumb] = useState<string | null>(null);
-  // The player: where the broadcast is, a frame from each chapter that has aired, and the viewer's settings.
-  const [clock, setClock] = useState<Clock | null>(null);
+  // A frame from each chapter that has aired, and the viewer's settings.
   const [frames, setFrames] = useState<Record<number, string>>({});
   // Each print's picture, drawn from its chapter's beat once the first picture is on air (see developStills),
   // and the picture each print first showed: a print keeps it, so nothing on the strip changes under the viewer.
@@ -257,17 +191,8 @@ function Episode(props: {
   const [fullscreen, setFullscreen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const chaptersRef = useRef<HTMLOListElement>(null);
-  /** Clips the model has been sent that have not finished or failed. With every chapter sent and none left here, the episode is over. */
-  const pending = useRef(new Set<string>());
-  /** Clips that failed to build: a chapter scripted to continue one is scripted again. */
-  const lostReels = useRef(new Set<string>());
-  /** The clip on air, from its first frames until the model has sent its last. */
-  const airing = useRef<string | null>(null);
-  const over = useRef(false);
   const started = useRef(false);
-  // For analytics: when Watch was pressed, and when the first picture came up.
-  const watchedAt = useRef(performance.now());
-  const pictureAt = useRef<number | null>(null);
+  const unmounted = useRef(false);
   const secondsSince = (t: number | null) => (t === null ? 0 : Math.round((performance.now() - t) / 100) / 10);
   const lastScroll = useRef<number | null>(null);
   const tvRef = useRef<HTMLDivElement>(null);
@@ -279,7 +204,70 @@ function Episode(props: {
 
   const say = log.add;
   const step = (text: string) => setSteps((s) => [...s.map((x) => ({ ...x, done: true })), { text, done: false }]);
-  const setState = (i: number, s: ChapterState) => setStates((all) => all.map((x, j) => (j === i ? s : x)));
+
+  /**
+   * The production line (broadcast.ts), made once for this episode. It reaches the video session and
+   * the page through these functions; the ones that change from render to render go through `tv`,
+   * which always holds this render's.
+   */
+  const tv = useRef<TvSide>(null!);
+  const [b] = useState(
+    () =>
+      new Broadcast({
+        page,
+        vibe,
+        feed: (article, part) => episodeFeed({ slug: article.slug, lang: page.lang }, vibe, part),
+        related: (from, seen) => relatedArticle(page.lang, from, seen),
+        ready: () => latest.current.model.status === "ready" && shaped.current,
+        enqueue: (params) => latest.current.model.enqueue(params as Parameters<Model["enqueue"]>[0]),
+        host: () => hostRef.current?.ref ?? null,
+        disconnect: () => void latest.current.model.disconnect(),
+        playedOut: () => untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current),
+        paused: () => pausedRef.current,
+        say,
+        track,
+        picture: (src) => tv.current.picture(src),
+        onProgramme: (p) => tv.current.onProgramme(p),
+        onChapters: (chapters) => tv.current.onChapters(chapters),
+        onClipStarted: (id, index, at) => tv.current.onClipStarted(id, index, at),
+        onClipOver: () => tv.current.onClipOver(),
+        onLateReel: () => tv.current.onLateReel(),
+        onPartEnded: (part) => tv.current.onPartEnded(part),
+        onEnded: () => tv.current.onEnded(),
+      }),
+  );
+  const snap = useSyncExternalStore(b.subscribe, b.snapshot);
+  const { phase, plan, states, sent, onAir, clock, waitingForReel, onBreak, nextUp, lastPart, serious, plain, error } = snap;
+  tv.current = {
+    picture: upload,
+    onProgramme: castHost,
+    onChapters: (chapters) => void developStills(chapters),
+    onClipStarted(id, index, at) {
+      setSteps((st) => st.map((x) => ({ ...x, done: true })));
+      record();
+      // Paused between chapters, and a clip started all the same: keep it for Play.
+      if (pausedRef.current && !shift.current) startShift(id);
+      if (at.first) firstPicture.open();
+      if (index === undefined) return;
+      // A frame for the chapter's print, unless another chapter is on air by then: the frame would be that one's.
+      setTimeout(() => b.onAirClip === id && grabFrame(index), 3000);
+      const video = pictureEl.current?.querySelector("video");
+      if (at.host && video) hostCatcher.current?.watch(video);
+      else hostCatcher.current?.stop();
+      // The first picture of the broadcast: the screen comes on.
+      if (b.snapshot().onAir === null && pictureEl.current) crtOn(pictureEl.current);
+    },
+    onClipOver: () => hostCatcher.current?.stop(),
+    onLateReel: () => recorder.current?.pause(),
+    onPartEnded(part) {
+      hostCatcher.current?.stop();
+      void closeRecording(part);
+    },
+    onEnded() {
+      latest.current.props.onAir(null);
+      latest.current.props.onEnded();
+    },
+  };
 
   useEffect(() => {
     if (phase !== "tuning") return;
@@ -311,53 +299,27 @@ function Episode(props: {
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);
   }, []);
-  watched.current = { on_air: pictureAt.current !== null, chapters_aired: states.filter((s) => s === "aired" || s === "onair").length, chapters: plan?.chapters.length, seconds: secondsSince(pictureAt.current), ended: phase === "ended" };
+  watched.current = { on_air: b.pictureAt !== null, chapters_aired: states.filter((s) => s === "aired" || s === "onair").length, chapters: plan?.chapters.length, seconds: secondsSince(b.pictureAt), ended: phase === "ended" };
 
-  // Start at once: plan the episode and open the Reactor session in parallel.
+  // Start at once: the episode's plan and the Reactor session, side by side.
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    void (async () => {
-      // Usually asked for already, when the page landed (see prefetch.ts): this gets that answer.
-      const t0 = performance.now();
-      let editReady = 0;
-      const planning = askPlan(page, vibe, page.part).then(({ ok, data, at }) => {
-        if (!ok || !data.plan) throw new Error(data.error ?? "The showrunner failed.");
-        const waited = ((performance.now() - t0) / 1000).toFixed(1);
-        say(`plan (${((data.ms ?? 0) / 1000).toFixed(1)}s${data.cached ? ", from the cache" : ""}, ready ${waited}s after Watch): ${data.plan.show}, ${data.plan.chapters.length} chapters${data.serious ? ", played straight" : ""}`);
-        seriousRef.current = Boolean(data.serious);
-        setSerious(Boolean(data.serious));
-        setPlain(Boolean(data.plain));
-        editReady = data.cached ? 0 : at + EDIT_HEAD_START_MS;
-        return data.plan;
-      });
-      // A token that is refused (no free episodes left, Reactor turning sessions away) is shown at
-      // once, not when the plan is written.
-      const connecting = openSession();
-      connecting.catch(refuse);
-      try {
-        step("Pitching the episode");
-        const p = await planning;
+    // A token that is refused (no free episodes left, Reactor turning sessions away) is shown at
+    // once, not when the plan is written.
+    const connecting = openSession();
+    connecting.catch(refuse);
+    step("Pitching the episode");
+    // Usually asked for already, when the page landed (see feed.ts): this gets that answer.
+    b.start()
+      .then(async (p) => {
         if (refused.current) return;
-        parts.current = [{ n: page.part, plan: p, start: 0, article: { slug: page.slug, title: page.title }, serious: Boolean(seriousRef.current) }];
-        planRef.current = p;
-        // The Worker started the edit as it finished this plan (about 5 s on DeepSeek). For a plan just
-        // written, asking at once would start a second one; chapter 2 isn't scripted before then anyway.
-        scripted.current = new Promise((go) => setTimeout(go, Math.max(0, editReady - performance.now()))).then(() => editScript(p));
-        castHost(p);
-        void developStills(p.chapters);
-        setPlan(p);
-        setStates(p.chapters.map(() => "waiting"));
-        // Chapter 1 is scripted while the session opens: its director needs the plan, not the GPUs.
-        void produce();
         step("Warming up the GPUs");
         await connecting;
         step(`Filming “${p.chapters[0]?.title ?? "chapter 1"}”`);
-        setPhase("live");
-      } catch (e) {
-        refuse(e);
-      }
-    })();
+        b.goLive();
+      })
+      .catch(refuse);
     const leave = () => {
       // The tab was closed, or the viewer went to another page, with the TV on: say how far they got.
       sendClosed(takeClosingBy() ?? "left_page", true);
@@ -370,7 +332,7 @@ function Episode(props: {
       // Started again in this one's place (another style, the next part, another try): App.tsx said which.
       sendClosed(takeClosingBy() ?? "off_key");
       for (const url of Object.values(stillsRef.current)) URL.revokeObjectURL(url);
-      nudge();
+      b.dispose();
       recorder.current?.dispose();
       window.removeEventListener("pagehide", leave);
       void latest.current.model.disconnect();
@@ -432,8 +394,7 @@ function Episode(props: {
       setTrouble({ kind, wait: Math.min(120, Math.max(15, asked)), sameToken: !gaveUp.current });
     } else if (kind) setTrouble({ kind, wait: 0 });
     if (triedSession.current) void latest.current.model.disconnect();
-    setError(message);
-    setPhase("error");
+    b.fail(message);
     track(kind ? "episode_refused" : "episode_failed", kind ? { reason: kind } : { message, stage: "starting" });
   }
 
@@ -458,7 +419,7 @@ function Episode(props: {
           shaped.current = true;
           if (!reply) setTall(false);
           say(reply ? `picture ${reply.width}x${reply.height}` : "portrait refused: filming 16:9");
-          nudge();
+          b.nudge();
         });
     }
   }, [model.status]);
@@ -467,222 +428,41 @@ function Episode(props: {
     if (model.lastError) say(`error: ${model.lastError.message}`);
   }, [model.lastError]);
 
-  const phaseRef = useRef(phase);
-  phaseRef.current = phase;
   useEffect(() => {
-    if (model.status === "disconnected" && phaseRef.current === "live") {
+    // The line waits for the session to be ready, and looks again when that changes.
+    b.nudge();
+    if (model.status === "disconnected" && b.snapshot().phase === "live") {
       // A refused command (a full queue, say) is also in lastError, and stays there
       // until the next error: it is not why the signal went.
       const last = latest.current.model.lastError;
-      fail((last?.operation !== "sendCommand" && last?.message) || "We lost the signal.");
+      b.fail((last?.operation !== "sendCommand" && last?.message) || "We lost the signal.", "live");
     }
   }, [model.status]);
 
-  /** The broadcast broke after the TV came on: say why on the screen. */
-  function fail(message: string) {
-    track("episode_failed", { message, stage: "live", seconds: secondsSince(pictureAt.current) });
-    setError(message);
-    setPhase("error");
-  }
-
   usePikaH3FlexMessage((m) => {
-    if (m.type === "queue_update") {
-      readyRef.current = m.playout.length;
-      for (const c of m.playout) {
-        const i = chapterOf.current.get(c.clip_id);
-        if (i !== undefined) setStates((all) => all.map((x, j) => (j === i && x === "building" ? "ready" : x)));
-      }
-    } else if (m.type === "clip_generated") {
-      built.current.add(m.clip.clip_id);
-      const t = queuedAt.current.get(m.clip.clip_id);
-      const i = chapterOf.current.get(m.clip.clip_id);
-      if (i !== undefined) setState(i, "ready");
-      say(`built   ch${(i ?? -1) + 1}  ${t ? ((performance.now() - t) / 1000).toFixed(1) : "?"}s after enqueue`);
-      nudge();
-    } else if (m.type === "clip_started") {
-      const id = m.clip.clip_id;
-      const i = chapterOf.current.get(id);
-      airing.current = id;
-      queued.current.delete(id);
-      nudge();
-      setWaitingForReel(false);
-      setSteps((st) => st.map((x) => ({ ...x, done: true })));
-      record();
-      // Paused between chapters, and a clip started all the same: keep it for Play.
-      if (pausedRef.current && !shift.current) startShift(id);
-      // A part has started: its next part is planned now, so it is ready to play straight on.
-      const lastJoined = parts.current[parts.current.length - 1];
-      if (i !== undefined && lastJoined && i === lastJoined.start) void joinNext();
-      if (pictureAt.current === null) {
-        pictureAt.current = performance.now();
-        firstPicture.open();
-        track("episode_on_air", { seconds_to_picture: secondsSince(watchedAt.current), chapters: planRef.current?.chapters.length, serious: seriousRef.current });
-      }
-      if (i !== undefined) {
-        const aired = planRef.current?.chapters ?? [];
-        setClock({ chapter: i, startedAt: performance.now(), done: false, seconds: clipSeconds(aired[i]?.line ?? ""), before: startOf(aired, i) });
-        // A frame for the chapter's print, unless another chapter is on air by then: the frame would be that one's.
-        setTimeout(() => airing.current === id && grabFrame(i), 3000);
-        const video = pictureEl.current?.querySelector("video");
-        // Only the host of the programme being cast: the last chapters of the one before carry another face.
-        if (planRef.current?.chapters[i]?.host && video && partOf(i).part.start === hostFor.current) hostCatcher.current?.watch(video);
-        else hostCatcher.current?.stop();
-        setOnAir((prev) => {
-          if (prev === null && pictureEl.current) crtOn(pictureEl.current);
-          return i;
-        });
-        setStates((all) => all.map((x, j) => (j === i ? "onair" : j < i && x !== "failed" ? "aired" : x)));
-      }
-      say(`on air  ch${(i ?? -1) + 1}`);
-    } else if (m.type === "clip_finished" || m.type === "clip_stopped") {
-      // Played to its end, or stopped (the model's stop answers
-      // clip_stopped): either way the model has sent all it will of this clip.
-      const id = m.clip.clip_id;
+    if (m.type === "clip_finished" || m.type === "clip_stopped") {
       // Paused during this clip: its end is in the recording, and the chapter is over when that has played.
+      const id = m.clip.clip_id;
       const held = shift.current;
       if (held && shiftClip.current === id) {
-        if (airing.current === id) airing.current = null;
-        afterShift.current = () => clipOver(id);
+        b.offAir(id);
+        afterShift.current = () => b.clipOver(id);
         void untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current).then(() => {
           void held.finish();
           if (shift.current === held) recorder.current?.pause();
         });
         return;
       }
-      clipOver(id);
-    } else if (m.type === "clip_failed") {
-      const id = m.clip.clip_id;
-      const i = chapterOf.current.get(id);
-      pending.current.delete(id);
-      lostReels.current.add(id);
-      if (airing.current === id) airing.current = null;
-      queued.current.delete(id);
-      // The next chapter continues from the last clip there is.
-      if (tip.current === id) tip.current = m.clip.continue_from_clip_id ?? null;
-      if (i !== undefined) setState(i, "failed");
-      say(`FAILED  ch${(i ?? -1) + 1}: ${m.reason}`);
-      wrapUp();
-      nudge();
     }
+    b.handle(m as ModelMessage);
   });
-
-  /** A clip has been seen to its end. */
-  function clipOver(id: string) {
-    const i = chapterOf.current.get(id);
-    pending.current.delete(id);
-    if (airing.current === id) airing.current = null;
-    if (i !== undefined) setState(i, "aired");
-    setClock((c) => (c && c.chapter === i ? { ...c, done: true, heldAt: undefined } : c));
-    hostCatcher.current?.stop();
-    if (!wrapUp() && readyRef.current === 0) void lateReel();
-  }
-
-  /**
-   * The episode is over once every chapter has been sent, or given up on, and no
-   * clip is left to build or play. This is asked whenever a clip ends, fails or
-   * can't be sent, because the last thing to happen is not always the last
-   * chapter finishing: its clip can fail, or be refused, after the one before it
-   * has played. True if the episode is over.
-   */
-  function wrapUp(): boolean {
-    const p = planRef.current;
-    if (over.current) return true;
-    // Not after the signal was lost or the TV was closed: then the screen already says why it stopped.
-    if (!p || unmounted.current || phaseRef.current !== "live") return false;
-    if (onBreakRef.current) return true;
-    // Every chapter the viewer has said yes to has played, and the next part waits for a yes: ask.
-    if (pending.current.size === 0 && nextIndex.current >= gate()) {
-      takeBreak();
-      return true;
-    }
-    if (nextIndex.current < p.chapters.length || pending.current.size > 0) return false;
-    // The article goes on in another part, or the channel goes on to another article: it plays straight on, once joined.
-    if (joining.current?.after !== parts.current.length) void joinNext();
-    if (joinPending.current) return false;
-    over.current = true;
-    void signOff();
-    return true;
-  }
-
-  /** The first chapter of the first part the viewer hasn't said yes to; nothing from there on is filmed yet. */
-  function gate(): number {
-    return parts.current[approved.current]?.start ?? Infinity;
-  }
-
-  /**
-   * The part has ended, and the next one is waiting for a yes: play out the last second of the clip, then
-   * stop on the end card and ask. The video session stays open, the next part is already planned and its
-   * first chapter scripted, so Continue only sends that chapter's prompt. The part's recording becomes a
-   * file to download. Nobody answering in BREAK_WAIT_MS closes the session.
-   */
-  function takeBreak() {
-    if (onBreakRef.current) return;
-    onBreakRef.current = true;
-    void (async () => {
-      await untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current);
-      if (unmounted.current || !onBreakRef.current) return;
-      const ended = parts.current[approved.current - 1];
-      say(`break   end of ${ended ? `"${ended.plan.show}", part ${ended.n}` : "the part"}: waiting for Continue`);
-      track("part_ended", { part: ended?.n, vibe });
-      hostCatcher.current?.stop();
-      setWaitingForReel(false);
-      setOnBreak(true);
-      void closeRecording(ended);
-      window.clearTimeout(breakTimer.current);
-      breakTimer.current = window.setTimeout(breakOver, BREAK_WAIT_MS);
-    })();
-  }
-
-  /** Nobody said to go on: close the session, which holds a GPU while it waits. Continue then starts a new one. */
-  function breakOver() {
-    if (!onBreakRef.current || unmounted.current || phaseRef.current !== "live") return;
-    say(`break   no answer in ${BREAK_WAIT_MS / 1000} s: closing the session`);
-    track("break_timed_out", { part: parts.current[approved.current - 1]?.n, vibe });
-    over.current = true;
-    setPhase("ended");
-    latest.current.props.onAir(null);
-    latest.current.props.onEnded();
-    void latest.current.model.disconnect();
-  }
-
-  /**
-   * Continue, at the break, in the session still open: the next part's first chapter, scripted and waiting,
-   * is sent now. (Once the session has closed, the card starts the next part afresh instead.)
-   */
-  function goOn() {
-    const next = parts.current[approved.current];
-    if (!onBreakRef.current || phaseRef.current !== "live" || !next) return;
-    window.clearTimeout(breakTimer.current);
-    approved.current += 1;
-    onBreakRef.current = false;
-    setOnBreak(false);
-    setWaitingForReel(true);
-    say(`break   continue: ${next.n === 1 ? `"${next.article.title}"` : `part ${next.n}`}`);
-    track("part_continued", { part: next.n, next_article: next.n === 1, vibe });
-    nudge();
-  }
-  useEffect(() => () => window.clearTimeout(breakTimer.current), []);
-
-  /**
-   * A clip ended with no built clip waiting behind it. The model has sent the
-   * clip, but the network still holds its last second or two. So only when the
-   * picture has really stopped, and the next clip still hasn't started: say the
-   * reel is late, and hold the recording until it comes.
-   */
-  async function lateReel() {
-    await untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current);
-    if (unmounted.current || airing.current || over.current || phaseRef.current !== "live") return;
-    if (!pausedRef.current) setWaitingForReel(true);
-    recorder.current?.pause();
-  }
 
   // Tell the bar what's on, and follow along on the page.
   useEffect(() => {
-    const p = planRef.current;
-    if (onAir === null || !p) return;
-    const c = p.chapters[onAir];
-    const { part } = partOf(onAir);
-    latest.current.props.onAir({ show: part.plan.show, chapter: onAir + 1, total: p.chapters.length, title: c.title });
+    if (onAir === null || !plan) return;
+    const c = plan.chapters[onAir];
+    const { part } = b.partOf(onAir);
+    latest.current.props.onAir({ show: part.plan.show, chapter: onAir + 1, total: plan.chapters.length, title: c.title });
     // The page under the TV is the first article: a chapter of another one has no section on it.
     lastScroll.current = highlightSection(part.article.slug === page.slug ? c.heading : null, latest.current.props.mode === "pip");
     // Keep the chapter on air in view in the guide, a row's height from the top.
@@ -691,222 +471,15 @@ function Episode(props: {
     if (list && row) list.scrollTo({ top: Math.max(0, row.offsetTop - list.offsetTop - row.offsetHeight), behavior: guideOpen ? "smooth" : "auto" });
   }, [onAir]);
 
-  /** Something the production line may be waiting for has changed: let it look again. */
-  function nudge() {
-    const all = [...waiting.current];
-    waiting.current.clear();
-    all.forEach((look) => look());
-  }
-  /** Wait until `ready()` is true, looking again at every nudge. */
-  async function until(ready: () => boolean) {
-    while (!ready()) await new Promise<void>((look) => waiting.current.add(look));
-  }
-  // The line also waits for the TV to come on and the session to be ready, and stops when either goes.
-  useEffect(nudge, [phase, model.status]);
-
-  /**
-   * The production line, from the plan's arrival to the last chapter sent. One
-   * chapter at a time: script it (while earlier clips build), wait for room in
-   * the queue and, for a continuation, for the clip it continues to be built,
-   * then send it.
-   */
-  async function produce() {
-    const stopped = () => unmounted.current || over.current || phaseRef.current === "error" || phaseRef.current === "ended";
-    for (;;) {
-      if (stopped()) return;
-      if (nextIndex.current >= planRef.current!.chapters.length) {
-        // Every chapter is sent. If the article has a next part, its chapters are joined on and filmed next.
-        if (!(await joinNext())) return;
-        continue;
-      }
-      const next = await prepare(nextIndex.current);
-      // Scripted to continue a clip that has since failed (its prompt and format name that clip's tail):
-      // script it again, from where things stand now.
-      const stale = () => Boolean(next.from && lostReels.current.has(next.from));
-      const room = () => phaseRef.current === "live" && latest.current.model.status === "ready" && shaped.current && queued.current.size < CLIPS_AHEAD;
-      // A part the viewer hasn't said yes to waits here, scripted: Continue sends it (see takeBreak()).
-      await until(() => stopped() || stale() || (room() && next.index < gate() && (!next.from || built.current.has(next.from))));
-      if (stopped()) return;
-      if (!stale()) await send(next);
-    }
-  }
-
-  /**
-   * The script editor's pass over the plan: the whole voiceover read against the shots and rewritten
-   * as one script. The Worker starts it the moment the plan is ready (see followUp() in
-   * src/worker/api.ts) and keeps it, so this usually finds it done. Chapter 1 keeps its place and line,
-   * and never waits for it; chapter 2 waits at most SCRIPT_WAIT_MS, then keeps the planner's script.
-   */
-  async function editScript(
-    p: PlanResponse["plan"],
-    at: { n: number; article: Article; serious: boolean } = { n: page.part, article: { slug: page.slug, title: page.title }, serious: seriousRef.current },
-  ): Promise<ScriptEdit | null> {
-    const t0 = performance.now();
-    try {
-      const late = new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`no edit after ${SCRIPT_WAIT_MS / 1000} s`)), SCRIPT_WAIT_MS));
-      const { ok, status, data } = await Promise.race([
-        ask<Partial<ScriptEdit> & { error?: string; cached?: boolean }>("/api/script", scriptBody({ title: at.article.title, lang: page.lang }, p, at.serious, vibe, at.n)),
-        late,
-      ]);
-      if (!ok || !data.order || !data.lines) throw new Error(data.error ?? String(status));
-      say(`script edited (${((performance.now() - t0) / 1000).toFixed(1)}s${data.cached ? ", from the cache" : ""}): order ${data.order.map((i) => i + 1).join(" ")}`);
-      return { order: data.order, lines: data.lines };
-    } catch (e) {
-      say(`script editor: ${e instanceof Error ? e.message : e}; keeping the plan's script`);
-      return null;
-    }
-  }
-
-  /** Before chapter 2 is scripted, put the editor's running order and lines into the first part, once. */
-  async function takeEditedScript() {
-    const pending = scripted.current;
-    if (!pending) return;
-    scripted.current = null;
-    const edit = await pending;
-    const first = parts.current[0];
-    if (!edit || !first || edit.order.length !== first.plan.chapters.length) return;
-    const n = first.plan.chapters.length;
-    parts.current = [{ ...first, plan: { ...first.plan, chapters: applyScript(first.plan.chapters, edit) } }, ...parts.current.slice(1)];
-    const all = runningOrder();
-    planRef.current = all;
-    setPlan(all);
-    // The next part may already be joined on: its chapters keep their states, after the first part's.
-    setStates((s) => [...edit.order.map((i) => s[i] ?? "waiting"), ...s.slice(n)]);
-  }
-
-  /** The parts' chapters end to end: what the strip, the guide and the clock show. The show is the first part's. */
-  function runningOrder(): Plan {
-    const all = parts.current;
-    return { ...all[0].plan, chapters: all.flatMap((p) => p.plan.chapters), next: all[all.length - 1].plan.next };
-  }
-
-  /** Chapter `index`'s number in its own article's programme: the channel's next article starts again at 1. */
-  function chapterNumber(index: number): number {
-    const { article } = partOf(index).part;
-    return index - (parts.current.find((p) => p.article.slug === article.slug)?.start ?? 0) + 1;
-  }
-
-  /** The part that chapter `index` of the running order is in, and its place in that part. */
-  function partOf(index: number): { part: Part; local: number } {
-    let part = parts.current[0];
-    for (const p of parts.current) if (p.start <= index) part = p;
-    return { part, local: index - part.start };
-  }
-
-  /**
-   * Join what comes next on to the end of the running order, in this session, so it plays straight on:
-   * the article's next part, or after its last part a related article, as a programme of its own with
-   * its own show, host and voice (upnext.ts). Its plan and the script editor's pass, then its chapters
-   * after the last ones. Asked for as the part before it starts, so it is ready long before that part
-   * ends; once per part. Nothing of it is filmed until the viewer says Continue at the break (see
-   * takeBreak()); its first chapter is scripted meanwhile, so only its prompt is left to send.
-   * Resolves false when nothing is joined: the episode then ends there.
-   */
-  function joinNext(): Promise<boolean> {
-    const last = parts.current[parts.current.length - 1];
-    if (!last) return Promise.resolve(false);
-    const after = parts.current.length;
-    if (joining.current?.after === after) return joining.current.done;
-    joinPending.current = true;
-    const t0 = performance.now();
-    const done = (async () => {
-      let article = last.article;
-      let n = last.n + 1;
-      if (!last.plan.next) {
-        const seen = [page.title, ...parts.current.map((p) => p.article.title)];
-        const next = await relatedArticle(page.lang, last.article.title, seen);
-        if (unmounted.current || over.current || !next) return false;
-        setNextUp(next);
-        article = next;
-        n = 1;
-      }
-      const { ok, data } = await askPlan({ slug: article.slug, lang: page.lang }, vibe, n);
-      if (!ok || !data.plan?.chapters.length) {
-        say(`${n === 1 ? `next   "${article.title}"` : `part ${n}`}: ${data.error ?? "no plan"}`);
-        return false;
-      }
-      // Another article is another programme. Later parts keep the same show's name, look and voice.
-      const fresh = n === 1;
-      const serious = fresh ? Boolean(data.serious) : last.serious;
-      const edit = await editScript(data.plan, { n, article, serious });
-      if (unmounted.current || over.current) return false;
-      const plan: Plan = {
-        ...data.plan,
-        ...(fresh ? {} : { show: last.plan.show, look: last.plan.look, voice: last.plan.voice }),
-        chapters: edit ? applyScript(data.plan.chapters, edit) : data.plan.chapters,
-      };
-      parts.current = [...parts.current, { n, plan, start: planRef.current!.chapters.length, article, serious }];
-      const all = runningOrder();
-      planRef.current = all;
-      setPlan(all);
-      setStates((s) => [...s, ...plan.chapters.map((): ChapterState => "waiting")]);
-      if (article.slug === page.slug) setLastPart(n);
-      void developStills(plan.chapters);
-      if (fresh) {
-        say(`next   "${article.title}" joined on (${((performance.now() - t0) / 1000).toFixed(1)}s): ${plan.show}, ${plan.chapters.length} chapters, ready for Continue`);
-        track("next_article_joined", { vibe, serious });
-      } else {
-        say(`part ${n} joined on (${((performance.now() - t0) / 1000).toFixed(1)}s): ${plan.chapters.length} more chapters, ready for Continue`);
-        track("next_part_joined", { part: n, vibe });
-      }
-      return true;
-    })()
-      .catch(() => false)
-      .then((ok) => {
-        joinPending.current = false;
-        // Joined after the part before it had already ended (a slow plan): the break can start now.
-        wrapUp();
-        nudge();
-        return ok;
-      });
-    joining.current = { after, done };
-    return done;
-  }
-
-  /** Script one chapter: the director's prompt, and what the clip is sent with. */
-  async function prepare(index: number): Promise<Prepared> {
-    if (index > 0) await takeEditedScript();
-    // Each part is filmed from its own plan; a part starts on a cut.
-    const { part, local } = partOf(index);
-    const p = part.plan;
-    const chapter = p.chapters[local];
-    // A new programme starts with its own cast and no shots from the previous article.
-    if (local === 0 && part.n === 1 && part.start > 0 && hostFor.current !== part.start) {
-      recent.current = [];
-      castHost(p, part.start);
-    }
-    setState(index, "writing");
-    // A chapter that continues the same shot carries the last clip's tail; a cut starts fresh.
-    const from = !chapter.cut && local > 0 ? tip.current : null;
-    const pic = chapter.pictureSrc;
-    // Once the host's face has been caught, every chapter that shows the host gets it as <Picture 1>.
-    const host = chapter.host ? (hostRef.current?.ref ?? null) : null;
-    const format = clipFormat(chapter, from, Boolean(host));
-    const t0 = performance.now();
-    let text = "";
-    let kept = false;
-    try {
-      // Chapter 1's shot was usually asked for when the page landed (see prefetch.ts), in these same words.
-      const { ok, status, data } = await ask<ShotAnswer>("/api/director", directorBody({ title: part.article.title, lang: page.lang }, p, part.serious, local, recent.current, format));
-      kept = Boolean(data.cached);
-      if (ok && data.prompt) text = data.prompt;
-      else say(`director: ${data.error ?? status}; improvising`);
-    } catch {
-      say("director: request failed; improvising");
-    }
-    if (!text) text = fallbackPrompt(chapter, p, format, page.lang);
-    say(`script  ch${index + 1} (${((performance.now() - t0) / 1000).toFixed(1)}s${kept ? ", from the cache" : ""}, ${format.kind}${from ? " +tail" : ""}${host ? " +host" : ""}${pic ? " +picture" : ""})`);
-    return { index, plan: p, chapter, format, text, picture: pic, from, host };
-  }
-
-  async function upload(m: Model, src: string): Promise<FileRef> {
+  /** An article picture, given to the video session once (the production line sends it with its chapter's clip). */
+  async function upload(src: string): Promise<Upload> {
     const cached = uploads.current.get(src);
     if (cached) return cached;
     const res = await fetch(`/api/image?src=${encodeURIComponent(src)}`);
     if (!res.ok) throw new Error("picture unavailable");
     const blob = await res.blob();
     const name = decodeURIComponent(src.split("/").pop() || "picture.jpg");
-    const ref = await m.uploadFile(new File([blob], name, { type: blob.type }), { name });
+    const ref = await latest.current.model.uploadFile(new File([blob], name, { type: blob.type }), { name });
     uploads.current.set(src, ref);
     return ref;
   }
@@ -915,7 +488,7 @@ function Episode(props: {
   async function keepHost(crop: HostCrop, catcher: HostCatcher) {
     try {
       const ref = await latest.current.model.uploadFile(new File([crop.blob], "host.jpg", { type: "image/jpeg" }), { name: "host.jpg" });
-      // A new style has a new host: a face caught for the old one is dropped.
+      // A new programme has a new host: a face caught for the old one is dropped.
       if (hostCatcher.current !== catcher) return;
       hostRef.current = { ref, clarity: crop.clarity };
       setHostThumb(crop.url);
@@ -925,9 +498,8 @@ function Episode(props: {
     }
   }
 
-  /** Start looking for the face of this plan's host, the host of the part that starts at `start`. */
-  function castHost(p: Plan, start = 0) {
-    hostFor.current = start;
+  /** Start looking for the face of this plan's host: the episode's, or that of an article the channel goes on to. */
+  function castHost(p: Plan) {
     hostCatcher.current?.stop();
     const catcher: HostCatcher = new HostCatcher(p.bible.slice(0, 1500), (crop) => void keepHost(crop, catcher));
     hostCatcher.current = catcher;
@@ -935,15 +507,13 @@ function Episode(props: {
     setHostThumb(null);
   }
 
-  const unmounted = useRef(false);
-
   const stillsRef = useRef(stills);
   stillsRef.current = stills;
   /**
    * Draw the prints for these chapters: a chapter with no article picture gets one drawn from its beat
    * (/api/still, about 1.5 s each). Nothing waits for them. They start only once the first picture is on
-   * air, and STILLS_AT_ONCE at a time in chapter order, so they never hold up a clip's director, script or
-   * picture upload (over HTTP/1.1 a page has six connections to its own site). Until its picture comes, a
+   * air, and STILLS_AT_ONCE at a time in chapter order, so they never hold up a clip's picture upload
+   * (over HTTP/1.1 a page has six connections to its own site). Until its picture comes, a
    * thumbnail shows the chapter's text; a picture that can't be drawn leaves it that way.
    */
   async function developStills(chapters: PlannedChapter[]) {
@@ -999,31 +569,6 @@ function Episode(props: {
     canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
     const url = canvas.toDataURL("image/jpeg", 0.75);
     setFrames((f) => ({ ...f, [index]: url }));
-  }
-
-  /**
-   * The last clip has been sent, but the network may still be playing the end
-   * of it. Wait until the picture and sound have really stopped, then sign off.
-   */
-  async function signOff() {
-    // No clip ever played (each one failed or was refused): there is no episode to end.
-    if (pictureAt.current === null) {
-      fail("None of this episode's clips could be filmed. Try again in a moment.");
-      void latest.current.model.disconnect();
-      return;
-    }
-    const t0 = performance.now();
-    await untilStill(pictureEl.current?.querySelector("video") ?? null, audioRef.current);
-    if (unmounted.current) return;
-    say(`that's all, folks (played out ${((performance.now() - t0) / 1000).toFixed(1)}s after the last clip was sent)`);
-    track("episode_ended", { chapters: planRef.current?.chapters.length, seconds: secondsSince(pictureAt.current) });
-    setOnAir(null);
-    setPhase("ended");
-    latest.current.props.onAir(null);
-    latest.current.props.onEnded();
-    void closeRecording(parts.current[approved.current - 1]);
-    // Unless the next part has already taken this episode's place: its session is closed by then.
-    setTimeout(() => !unmounted.current && void latest.current.model.disconnect(), 1500);
   }
 
   /** Record from a part's first clip on; carry on after a wait for a late reel. Each part gets a recorder of its own. */
@@ -1088,62 +633,8 @@ function Episode(props: {
 
   // The episode lost the signal: close the part's recording so what aired can be downloaded.
   useEffect(() => {
-    if (phase === "error") void closeRecording(parts.current[approved.current - 1]);
+    if (phase === "error") void closeRecording(snap.parts[snap.approved - 1]);
   }, [phase]);
-
-  async function send(next: Prepared) {
-    const m = latest.current.model;
-    const { plan: p, chapter } = next;
-    const t0 = performance.now();
-    let params: Record<string, unknown> = { prompt: next.text, seconds: clipSeconds(chapter.line) };
-    if (next.format.kind === "ref2va") {
-      // The host first (<Picture 1>), then the article picture.
-      const images: FileRef[] = next.host ? [next.host] : [];
-      if (next.picture) {
-        try {
-          images.push(await upload(m, next.picture));
-        } catch {
-          say(`picture for ch${next.index + 1} failed to load`);
-          // The director's prompt names that picture. Without it, the clip gets the plain prompt for what it still has.
-          const left: ClipFormat = next.host || next.from ? { ...next.format, pictures: images.length } : { kind: "t2va" };
-          params.prompt = fallbackPrompt(chapter, p, left, page.lang);
-        }
-      }
-      if (images.length) {
-        params.reference_images = images;
-        params.reference_order = images.map(() => "image");
-      }
-      if (next.from) {
-        params.continue_from_clip_id = next.from;
-        params.continue_mode = "latent";
-      }
-    }
-    let reply = await m.enqueue(params as Parameters<Model["enqueue"]>[0]).catch(() => undefined);
-    if (!reply) {
-      say(`enqueue refused for ch${next.index + 1}; retrying as a plain clip`);
-      const plain = { prompt: fallbackPrompt(chapter, p, { kind: "t2va" }, page.lang), seconds: clipSeconds(chapter.line) };
-      reply = await m.enqueue(plain).catch(() => undefined);
-      params = plain;
-    }
-    const record = describeSent(params);
-    setSent((s) => ({ ...s, [next.index]: record }));
-    if (reply) {
-      const id = reply.clip.clip_id;
-      tip.current = id;
-      pending.current.add(id);
-      chapterOf.current.set(id, next.index);
-      queuedAt.current.set(id, t0);
-      recent.current = [...recent.current, String(params.prompt)].slice(-RECENT_PROMPTS);
-      queued.current.add(id);
-      setState(next.index, "building");
-      say(`queued  ch${next.index + 1}`);
-    } else {
-      setState(next.index, "failed");
-    }
-    nextIndex.current = next.index + 1;
-    // If that was the last chapter and it couldn't be sent, no later clip will end the episode.
-    wrapUp();
-  }
 
   // Audio arrives as its own track.
   useEffect(() => {
@@ -1198,12 +689,12 @@ function Episode(props: {
     shift.current = new Timeshift(holdEl.current, videoTrack, audioRef.current);
     shiftClip.current = id;
     setHolding(true);
-    say(`paused  ch${(chapterOf.current.get(id) ?? -1) + 1}${shift.current.streamed ? "" : " (no playback until the clip ends)"}`);
+    say(`paused  ch${(b.chapterOfClip(id) ?? -1) + 1}${shift.current.streamed ? "" : " (no playback until the clip ends)"}`);
   }
   /** Let the broadcast go on: the next clip starts, now and after each one. */
   function goLive() {
     const m = latest.current.model;
-    if (readyRef.current > 0 && !airing.current) void m.play({});
+    if (b.reelWaiting) void m.play({});
     void m.setAutoplay({ enabled: true });
   }
   /** Back to the live picture and sound. */
@@ -1214,19 +705,20 @@ function Episode(props: {
     setHolding(false);
     setReplaying(false);
     setPaused(false);
-    setClock((c) => resumeClock(c, performance.now()));
+    b.clock((c) => resumeClock(c, performance.now()));
     if (!soundBlockedRef.current) void audio.current.play().catch(() => {});
   }
   function pause() {
-    if (!live || paused || !canPause || onAir === null || onBreakRef.current) return;
+    if (!live || paused || !canPause || onAir === null || b.snapshot().onBreak) return;
     setPaused(true);
-    setClock((c) => holdClock(c, performance.now()));
-    setWaitingForReel(false);
+    b.clock((c) => holdClock(c, performance.now()));
+    b.hideLateReel();
     track("episode_paused", { chapter: onAir + 1 });
     if (shift.current) return shift.current.hold();
     void model.setAutoplay({ enabled: false });
     audio.current.pause();
-    if (airing.current) startShift(airing.current);
+    const on = b.onAirClip;
+    if (on) startShift(on);
     else say("paused  between chapters");
   }
   function play() {
@@ -1394,7 +886,8 @@ function Episode(props: {
 
   const chapter: PlannedChapter | null = onAir !== null && plan ? plan.chapters[onAir] : null;
   // The programme on air (the channel goes on from article to article), or the first one before anything airs.
-  const airPart: Part | undefined = onAir !== null && parts.current.length ? partOf(onAir).part : parts.current[0];
+  const parts = snap.parts;
+  const airPart: Part | undefined = onAir !== null && parts.length ? b.partOf(onAir).part : parts[0];
   const airArticle = airPart?.article ?? { slug: page.slug, title: page.title };
   const onFirstArticle = airArticle.slug === page.slug;
   const total = plan?.chapters.length ?? 0;
@@ -1422,11 +915,11 @@ function Episode(props: {
   // The article has another story to tell after the parts joined on so far. It is joined on in this
   // session as the part before it starts (joinNext); if that failed, or the session closed at a break,
   // the end card's Continue starts it as an episode of its own.
-  const lastJoined = parts.current[parts.current.length - 1];
+  const lastJoined = parts[parts.length - 1];
   const nextPart = Boolean(lastJoined?.plan.next && lastJoined.article.slug === page.slug);
   // At the break, or at the end: the part that has just ended, and the part waiting for Continue.
-  const endedPart: Part | undefined = parts.current[Math.min(approved.current, parts.current.length) - 1] ?? airPart;
-  const heldPart: Part | undefined = parts.current[approved.current];
+  const endedPart: Part | undefined = parts[Math.min(snap.approved, parts.length) - 1] ?? airPart;
+  const heldPart: Part | undefined = parts[snap.approved];
   const showCard = phase === "ended" || (live && onBreak);
   const styleTitle = plain
     ? `${VIBES[vibe].label} is made for children, and this topic isn't one for them, so ${APP.name} tells it as a plain documentary. Pick another style to start the episode over in it.`
@@ -1491,8 +984,8 @@ function Episode(props: {
             <ol className="wtv-chapters" ref={chaptersRef}>
               {plan.chapters.map((c, i) => {
                 const still = frames[i] ?? (c.pictureSrc ? `/api/image?src=${encodeURIComponent(c.pictureSrc)}` : (stills[c.beat] ?? null));
-                const { part } = partOf(i);
-                const number = String(chapterNumber(i)).padStart(2, "0");
+                const { part } = b.partOf(i);
+                const number = String(b.chapterNumber(i)).padStart(2, "0");
                 return (
                   <li key={i} className={`wtv-chapter wtv-${states[i]}`}>
                     {/* Where the channel goes on to another article: its name and its show, as a heading in the list. */}
@@ -1573,7 +1066,7 @@ function Episode(props: {
             {/* Paused: the frame the picture stopped on, then the recording of the rest of the clip (see timeshift.ts). */}
             <div className="wtv-hold" hidden={!holding} aria-hidden="true">
               <canvas ref={holdCanvas} />
-              <video ref={holdEl} playsInline onPlaying={() => setClock((c) => resumeClock(c, performance.now()))} onWaiting={() => setClock((c) => holdClock(c, performance.now()))} />
+              <video ref={holdEl} playsInline onPlaying={() => b.clock((c) => resumeClock(c, performance.now()))} onWaiting={() => b.clock((c) => holdClock(c, performance.now()))} />
             </div>
             {live && chapter && (
               <>
@@ -1583,7 +1076,7 @@ function Episode(props: {
                   <h1 className="wtv-now-title">{airArticle.title}</h1>
                   <div className="wtv-now-from">From Wikipedia, the free encyclopedia</div>
                   <div className="wtv-now-kicker" key={`k-${onAir}`}>
-                    <b>Chapter {String(chapterNumber(onAir!)).padStart(2, "0")}</b>
+                    <b>Chapter {String(b.chapterNumber(onAir!)).padStart(2, "0")}</b>
                     <span className="wtv-now-rule" aria-hidden="true" />
                     <span className="wtv-now-ch">{chapter.title}</span>
                   </div>
@@ -1621,7 +1114,7 @@ function Episode(props: {
                 <Static />
                 {/* One question first: go on, or not. Then the part to download, the way back, other things to watch, and sharing. */}
                 <div className="wtv-end-card">
-                  <div className="wtv-end-kicker">{endedPart.plan.next ? `End of part ${endedPart.n}` : heldPart || nextUp || joinPending.current ? "End of the episode" : "That\u2019s all for now"}</div>
+                  <div className="wtv-end-kicker">{endedPart.plan.next ? `End of part ${endedPart.n}` : heldPart || nextUp || snap.joining ? "End of the episode" : "That\u2019s all for now"}</div>
                   <div className="wtv-end-title">{endedPart.plan.show}</div>
                   <p>
                     {endedPart.n > 1 || endedPart.plan.next ? `Part ${endedPart.n} of an episode` : "An episode"} about <b>{endedPart.article.title}</b>, from its Wikipedia article.
@@ -1630,11 +1123,11 @@ function Episode(props: {
                   <div className="wtv-end-actions">
                     {live && onBreak && heldPart ? (
                       // Scripted and waiting in this session: only its first prompt is left to send.
-                      <button type="button" className="wtv-btn wtv-btn-primary wtv-end-next" onClick={goOn} autoFocus>
+                      <button type="button" className="wtv-btn wtv-btn-primary wtv-end-next" onClick={() => b.goOn()} autoFocus>
                         <span aria-hidden="true">▶</span>
                         <span className="wtv-end-next-label">{heldPart.n === 1 ? `Watch next: ${heldPart.article.title}` : `Continue: part ${heldPart.n}`}</span>
                       </button>
-                    ) : live && onBreak && joinPending.current ? (
+                    ) : live && onBreak && snap.joining ? (
                       <button type="button" className="wtv-btn wtv-btn-primary wtv-end-next" disabled>
                         <span className="wtv-end-next-label">Getting the next part ready…</span>
                       </button>
@@ -1671,7 +1164,7 @@ function Episode(props: {
                     )}
                     <button type="button" className="wtv-btn wtv-end-back" onClick={() => void close()}>← Back to the article</button>
                   </div>
-                  <Topics lang={page.lang} vibe={vibe} except={[page.title, ...parts.current.map((p) => p.article.title), ...(nextUp ? [nextUp.title] : [])]} heading={heldPart || nextUp || nextPart ? "Or watch something else" : "What to watch next"} />
+                  <Topics lang={page.lang} vibe={vibe} except={[page.title, ...parts.map((p) => p.article.title), ...(nextUp ? [nextUp.title] : [])]} heading={heldPart || nextUp || nextPart ? "Or watch something else" : "What to watch next"} />
                   <div className="wtv-end-share">
                     <span className="wtv-end-share-label">Share this episode</span>
                     <ShareLink url={watchUrl({ slug: endedPart.article.slug, lang: page.lang }, vibe)} video={shareVideo ? episodeFile : null} />
@@ -1946,47 +1439,12 @@ const STATE_LABEL: Record<ChapterState, string> = {
   failed: "Lost reel",
 };
 
-/** Music for the plain prompt: none where the plan leaves the scene to its own sounds. */
-function fallbackMusic(c: PlannedChapter): string {
-  const silent: (MusicCue | undefined)[] = ["none", "in-scene"];
-  if (silent.includes(c.music)) return "N/A";
-  return c.dark
-    ? "The theme music's instruments, named above, play slow sustained notes from the first second to the last, beneath the voice."
-    : "The theme music's instruments, named above, play steadily at the theme's tempo from the first second to the last, beneath the voice.";
-}
-
-/** The prompt as sent, with a note of anything else the clip was given. */
-function describeSent(params: Record<string, unknown>): string {
-  const notes: string[] = [`${params.seconds} seconds`];
-  const refs = Array.isArray(params.reference_images) ? params.reference_images.length : 0;
-  if (refs) notes.push(`${refs} reference picture${refs > 1 ? "s" : ""}`);
-  if (params.continue_from_clip_id) notes.push("continues the previous clip");
-  return `${String(params.prompt)}\n\n(${notes.join(", ")})`;
-}
-
-/** Keep the planned action and camera path even if the director or a reference picture fails. */
-function fallbackPrompt(c: PlannedChapter, p: Plan, format: ClipFormat, lang: string): string {
-  return assemblePrompt(
-    {
-      subject: "",
-      summary: c.title,
-      shot: [c.beat, c.camera, p.bible].filter(Boolean).join(" "),
-      manner: "",
-      soundscape: "The sound of the action against the ambience of the place, under the narration.",
-      music: fallbackMusic(c),
-    },
-    { line: c.line, voice: p.voice ?? "", onScreen: c.host, lang },
-    format,
-    p.look,
-  );
-}
-
 /**
  * The TV with its video session. App.tsx loads this file when it is first
  * needed: it carries the Pika H3 Flex SDK, which a visitor who only reads the
  * article never uses.
  */
-export default function Broadcast({ jwt, ...props }: Parameters<typeof Episode>[0]) {
+export default function Television({ jwt, ...props }: Parameters<typeof Episode>[0]) {
   return (
     <PikaH3FlexProvider jwtToken={jwt}>
       <Episode {...props} jwt={jwt} />

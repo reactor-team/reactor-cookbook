@@ -844,12 +844,26 @@ export type PlanResponse = {
   ms: number;
   /** The plan was made earlier for this article, language and show style, and kept. */
   cached?: boolean;
-  /**
-   * A part-1 plan's first chapter, as /api/director answers for it (see openingBody() in
-   * src/shared/requests.ts). Missing if the director failed: the episode then asks itself.
-   */
-  opening?: { prompt: string; cached?: boolean };
 };
+
+/**
+ * What /api/episode sends, one event at a time, as the Worker writes a part of an episode (see
+ * episode() in src/worker/api.ts): the plan, then the script editor's pass and each chapter's shot.
+ * A shot's `index` is its chapter's place in the running order, after the script editor's pass;
+ * chapter 1 (index 0) never moves, and its shot may come before the script. Every later shot comes
+ * after it. `cached`: it was written for an earlier viewer and kept; `ms`: how long it took.
+ */
+export type EpisodeEvent =
+  | ({ type: "plan" } & PlanResponse)
+  | ({ type: "script"; error?: undefined; model?: string; ms: number; cached?: boolean } & ScriptEdit)
+  /** The script editor failed, or took too long: the plan's own order and lines are filmed. */
+  | { type: "script"; error: string }
+  | { type: "shot"; index: number; error?: undefined; shot: Shot; cached: boolean; ms: number }
+  /** The director failed for this chapter: it is filmed from the plan's beat and camera path. */
+  | { type: "shot"; index: number; error: string }
+  /** No plan: the article is missing, has no such part, or the planner failed. Nothing follows. */
+  | { type: "error"; status: number; error: string }
+  | { type: "done" };
 
 /** What the Worker tells the injected client about the page it is on. */
 /** Which part of an article's series an episode is, and what the parts before it told. */

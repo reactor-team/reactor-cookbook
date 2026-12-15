@@ -55,8 +55,9 @@ and the later chapters are filmed while the earlier ones play.
   **Download** the part just watched, **Back to the article**, or another
   article to watch. The next part is planned, and its first chapter scripted,
   while the part before it plays, and the video session stays open, so
-  Continue only has to send that chapter's prompt. Nobody answering in three
-  minutes closes the session; Continue then starts the part afresh.
+  Continue only has to send that chapter's prompt. Nobody answering in 30
+  seconds closes the session, so its GPU is free for the next viewer; Continue
+  then starts the part afresh.
 - **Every screen.** In narrow windows and on phones, the picture fills the
   player from the top bar to the bottom edge. A dark gradient keeps the
   controls readable over the video. Tap the scenario icon or the globe beside
@@ -167,9 +168,15 @@ To check everything without a browser, run `npm run smoke` in another terminal.
 It checks the page proxy (links kept in the app, Wikipedia's scripts removed,
 other languages, phones, the redirects to Wikipedia), that the client script
 loads, the image proxy, the API's answers to bad requests, the session token and
-what it allows, the planner and its cache, the script editor and the director,
+what it allows, and one episode's stream (the plan, the script editor, a shot
+for every chapter, and that all of it is kept),
 and says which model answered. Add `-- --no-models` to skip the token and the
 model calls: those checks cost nothing.
+
+`npm test` runs the production line (`src/client/broadcast.ts`: which chapter is
+sent when, the script editor's order, the break between parts) against a
+stand-in for the TV and the video model. It needs no server, no keys and no GPU,
+and Node 22.18 or later.
 
 ## Deploy
 
@@ -230,19 +237,22 @@ keeps `/wiki/` links inside the app, removes Wikipedia's scripts and logos, and
 adds the app's own script. Phones get Wikipedia's mobile layout; the **Desktop
 view** and **Mobile view** links in the footer switch it.
 
-When you press Watch:
+The language models' part is one request, `POST /api/episode`, which the page
+sends when an article lands, before Watch is pressed. The Worker answers with a
+stream: the plan, the script editor's pass and each chapter's shot, each sent
+the moment it is written, and all of it kept for the next viewer.
 
-1. **Plan** (`/api/plan`). The Worker fetches the article's text and pictures.
+1. **Plan.** The Worker fetches the article's text and pictures.
    A quick check decides if the topic is serious. Then the planner returns the
    episode: a show name, a host who stays the same in every chapter, and 5 or 6
    chapters (60 to 90 seconds), and when the article holds more than one story, the
    other stories as further parts that tell one story from the article, each with what we see, the line the host says, and an article
    picture to use, if any.
-2. **Direct** (`/api/director`). For each chapter, the director describes the
-   action, performances and sound along the camera path planned for that
-   scene. The app adds the episode's visual style and the exact spoken line
-   to each Pika H3 Flex prompt.
-3. **Film** (`src/client/Episode.tsx`). The browser opens a session on
+2. **Direct.** A script editor reads the plan's voiceover as one piece, and for
+   each chapter the director describes the action, performances and sound along
+   the camera path planned for that scene. The app adds the episode's visual
+   style and the exact spoken line to each Pika H3 Flex prompt.
+3. **Film** (`src/client/broadcast.ts`). When you press Watch, the browser opens a session on
    `reactor/pika-h3-flex` with a token from `/api/token` and queues each chapter
    as a clip of 8 to 15 seconds (as long as its line takes to say), two ahead of the one playing. A new scene starts a fresh
    clip, with the article picture as a reference. A continuing scene extends the
@@ -309,14 +319,17 @@ limit on how fast anyone can ask.
 | `src/worker/index.ts` | The Worker's routes. |
 | `src/worker/wiki.ts` | The Wikipedia proxy. |
 | `src/worker/home.ts` | The home page: the hero (search, and an article becoming an episode), the steps, ten articles from `src/shared/topics.ts` (other ones on every visit) and the show styles. |
-| `src/worker/api.ts` | The plan, director, picture and face routes. |
+| `src/worker/api.ts` | `/api/episode` (the planner, the script editor and the director, as one stream), and the picture, print and face routes. |
 | `src/worker/access.ts` | The session token, each visitor's free episodes, and their own Reactor key. |
 | `src/worker/capacity.ts` | The note that Reactor has no GPU free, which pages show before Watch is pressed. |
 | `src/worker/article.ts` | Fetches an article's text and pictures for the planner. |
 | `src/worker/llm.ts` | Chooses the language model. |
 | `src/worker/analytics.ts` | Optional PostHog analytics: the browser's settings and the `/ingest` proxy. |
 | `src/client/App.tsx` | The bar and the Watch flow. It is the script every Wikipedia page loads. |
-| `src/client/Episode.tsx` | The episode: the clip queue, the TV and the control room (development only, `CONTROL_ROOM`). Loaded on its own, with the Pika H3 Flex SDK, shortly after the page. |
+| `src/client/Episode.tsx` | The TV: the video session, the picture, the player's panel, the end card and the control room (development only, `CONTROL_ROOM`). Loaded on its own, with the Pika H3 Flex SDK, shortly after the page. |
+| `src/client/broadcast.ts` | The production line: which chapter is scripted, sent, building and on air, when the next part joins on, the break and the end. Plain code with no React in it, so `npm test` runs it without a GPU. |
+| `src/client/feed.ts` | The browser's side of `/api/episode`: asks when an article lands, and keeps what has come for the TV. |
+| `tests/` | `npm test`: the production line, driven by a stand-in for the TV and the video model. |
 | `src/client/Player.tsx` | The chapters' thumbnails, the narration followed word by word, and the programme clock. |
 | `src/client/icons.tsx` | The symbols on the player's keys. |
 | `src/client/host.ts` | Catches the host's face from the video, to keep it the same. |
@@ -357,7 +370,8 @@ limit on how fast anyone can ask.
   after that. To use
   another provider, change `src/worker/llm.ts`.
   While `npm run dev` runs, you can try a model on one request by sending
-  `"model"` in the body of `/api/plan` or `/api/director`.
+  `"models": {"plan": "…", "script": "…", "director": "…"}` in the body of
+  `/api/episode`.
 - **Another source than Wikipedia:** see [docs/EPISODES.md](./docs/EPISODES.md#ideas-for-copies).
 
 ## Problems

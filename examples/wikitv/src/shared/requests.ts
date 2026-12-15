@@ -1,7 +1,6 @@
-// The bodies of the episode's language-model requests: /api/plan, /api/director and /api/script.
-// The page builds them to ask, and the Worker builds the same ones to answer before it is asked
-// (see "Starting before Watch" in docs/EPISODES.md). A cached answer is found by the text of its
-// request, so both sides must build them here, in the same words.
+// What the episode's language-model steps are asked: the page's one request for an episode
+// (/api/episode), and the bodies the Worker builds from a plan for the script editor and the
+// director. See "Starting before Watch" in docs/EPISODES.md.
 //
 // The small script every Wikipedia page loads imports this file: it imports types only.
 
@@ -9,12 +8,12 @@ import type { ClipFormat, PageData, PlanResponse, PlannedChapter, Vibe } from ".
 
 type Plan = PlanResponse["plan"];
 
-/** What /api/plan is asked for an article's episode. */
-export function planBody(page: Pick<PageData, "slug" | "lang">, vibe: Vibe, part: number) {
+/** What /api/episode is asked for part `part` of an article's episode. */
+export function episodeBody(page: Pick<PageData, "slug" | "lang">, vibe: Vibe, part: number) {
   return { slug: page.slug, lang: page.lang, vibe, part };
 }
 
-/** An article's title as the page names it: its slug with spaces. The Worker names it the same way. */
+/** An article's title as the page names it: its slug with spaces. */
 export const titleOf = (slug: string) => slug.replace(/_/g, " ");
 
 /**
@@ -26,7 +25,7 @@ export function clipFormat(chapter: PlannedChapter, from: string | null, host: b
   return from || pictures ? { kind: "ref2va", pictures, tail: from ? 1 : null, host } : { kind: "t2va" };
 }
 
-/** What /api/director is asked for chapter `index` of plan `p`. */
+/** What the director is asked for chapter `index` of plan `p`, after the shots in `recent`. */
 export function directorBody(page: Pick<PageData, "title" | "lang">, p: Plan, serious: boolean, index: number, recent: string[], clip: ClipFormat) {
   const chapter = p.chapters[index];
   return {
@@ -50,16 +49,7 @@ export function directorBody(page: Pick<PageData, "title" | "lang">, p: Plan, se
   };
 }
 
-/**
- * What /api/director is asked for the first chapter of an article's programme: it never continues a
- * clip, the host's face isn't caught yet, and no shots come before it. The same for the episode's
- * opening and for an article the channel goes on to.
- */
-export function openingBody(page: Pick<PageData, "title" | "lang">, p: Plan, serious: boolean) {
-  return directorBody(page, p, serious, 0, [], clipFormat(p.chapters[0], null, false));
-}
-
-/** What /api/script is asked for part `n` of an article, in show style `vibe`. */
+/** What the script editor is asked for part `n` of an article, in show style `vibe`. */
 export function scriptBody(page: Pick<PageData, "title" | "lang">, p: Plan, serious: boolean, vibe: Vibe, n: number) {
   return {
     title: page.title,

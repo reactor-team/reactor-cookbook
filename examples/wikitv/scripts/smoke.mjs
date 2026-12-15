@@ -3,8 +3,9 @@
 //   npm run smoke -- https://your.workers.dev
 //   npm run smoke -- --no-models           # only the checks that call no model and mint no token
 // Exit code 0 means every check passed. It opens no video session (no GPU time),
-// but it does mint one session token and run the planner, the script editor and
-// the director once each (a plan from the cache costs nothing).
+// but it does mint one session token (which counts as one of this address's free
+// episodes for the day) and asks for one episode: the planner, the script editor
+// and the director's shots (an episode from the cache costs nothing).
 
 import { readFileSync } from "node:fs";
 
@@ -49,6 +50,19 @@ const MIN_CHAPTERS = Number(config.match(/minChapters:\s*(\d+)/)?.[1] ?? 1);
 const MAX_CHAPTERS = Number(config.match(/maxChapters:\s*(\d+)/)?.[1] ?? 99);
 
 let plan = null;
+let first = null;
+
+/** Ask for an episode and read its whole stream of events (see episode() in src/worker/api.ts). */
+async function episode(body) {
+  const res = await post("/api/episode", body);
+  expect(res.ok && /event-stream/.test(res.headers.get("content-type") ?? ""), `/api/episode answers ${res.status} ${res.headers.get("content-type")}`);
+  const events = (await res.text())
+    .split("\n\n")
+    .map((frame) => frame.split("\n").filter((line) => line.startsWith("data:")).map((line) => line.slice(5)).join("\n"))
+    .filter(Boolean)
+    .map((data) => JSON.parse(data));
+  return { events, plan: events.find((e) => e.type === "plan"), script: events.find((e) => e.type === "script"), shots: events.filter((e) => e.type === "shot"), error: events.find((e) => e.type === "error") };
+}
 
 await check("root is the home page, with its line-up", async () => {
   const res = await fetch(`${base}/`, { redirect: "manual" });
@@ -196,13 +210,16 @@ await check("the image proxy serves Wikimedia pictures and nothing else", async 
 });
 
 await check("the API refuses bad requests", async () => {
-  for (const path of ["/api/plan", "/api/director", "/api/script", "/api/face"]) {
+  for (const path of ["/api/episode", "/api/face"]) {
     const res = await post(path, {});
     expect(res.status === 400, `${path} answers ${res.status} to an empty request`);
     expect(typeof (await res.json()).error === "string", `${path} gives no error message`);
   }
-  const missing = await post("/api/plan", { slug: "Zzqx_no_such_article_qzx" });
-  expect(missing.status === 404, `a plan for a missing article answers ${missing.status}`);
+  // A missing article is refused in the stream: its first and only event says why.
+  const missing = await episode({ slug: "Zzqx_no_such_article_qzx" });
+  expect(missing.error?.status === 404 && missing.events.length === 1, `an episode for a missing article answers ${JSON.stringify(missing.events).slice(0, 200)}`);
+  // The routes an episode's steps had before /api/episode are gone.
+  for (const path of ["/api/plan", "/api/director", "/api/script"]) expect((await post(path, {})).status === 404, `${path} still answers`);
 });
 
 await check("analytics: the page and the /ingest proxy agree", async () => {
@@ -221,14 +238,14 @@ await check("analytics: the page and the /ingest proxy agree", async () => {
 });
 
 if (!models) {
-  skipped = 4;
-  console.log("skip  session token, planner, script editor, director (--no-models)");
+  skipped = 5;
+  console.log("skip  session token, planner, script editor, director, the cache (--no-models)");
 }
 
 if (models) await check("session token (REACTOR_API_KEY)", async () => {
   const res = await fetch(`${base}/api/token`);
   const data = await res.json();
-  // Each run starts one of this address's free episodes for the day (ACCESS.freeEpisodes).
+  // Each run starts one of this address's free episodes for the day (ACCESS.freeEpisodesPerAddress).
   if (res.status === 403 && data.code === "limit") return "not minted: this address has used today's free episodes";
   if (res.status === 503 && data.code === "busy") return "not minted: Reactor is turning sessions away (429)";
   expect(res.ok && typeof data.jwt === "string", data.error ?? `status ${res.status}`);
@@ -245,12 +262,15 @@ if (models) await check("session token (REACTOR_API_KEY)", async () => {
   return `expires in ${minutes.toFixed(0)} min`;
 });
 
-if (models) await check("planner (/api/plan)", async () => {
-  const res = await post("/api/plan", { slug: "Octopus", vibe: "documentary" });
-  const data = await res.json();
-  expect(res.ok && data.plan?.chapters?.length >= 3, data.error ?? `status ${res.status}`);
+if (models) await check("the episode: its plan (/api/episode)", async () => {
+  first = await episode({ slug: "Octopus", vibe: "documentary" });
+  expect(!first.error, first.error?.error ?? "");
+  const data = first.plan;
+  expect(first.events[0] === data && data?.plan?.chapters?.length >= 3, "the stream does not start with a plan");
+  expect(first.events.at(-1)?.type === "done", "the stream broke off before its end");
   plan = data.plan;
   expect(plan.look?.trim(), "the plan has no visual style");
+  expect(typeof plan.voice === "string", "the plan has no voice");
   expect(plan.chapters.every((chapter) => chapter.camera?.trim()), "a chapter has no camera direction");
   const n = plan.chapters.length;
   expect(n >= MIN_CHAPTERS && n <= MAX_CHAPTERS, `${n} chapters, outside ${MIN_CHAPTERS} to ${MAX_CHAPTERS}`);
@@ -265,12 +285,35 @@ if (models) await check("planner (/api/plan)", async () => {
 });
 
 if (plan) {
-  await check("a planned episode is kept (EPISODES store)", async () => {
-    const res = await post("/api/plan", { slug: "Octopus", vibe: "documentary" });
-    const data = await res.json();
-    expect(res.ok && data.cached === true, data.error ?? "the same plan was written again: the cache is not working");
-    expect(data.plan.show === plan.show && data.plan.chapters.length === plan.chapters.length, "the cache returned a different plan");
-    return `${data.ms} ms`;
+  await check("the episode: the script editor's pass", async () => {
+    const script = first.script;
+    expect(script && !script.error, script?.error ?? "no script event");
+    expect(Array.isArray(script.order) && script.order.length === plan.chapters.length, `the order names ${script.order?.length} chapters`);
+    expect(script.order[0] === 0 && script.lines[0] === plan.chapters[0].line, "chapter 1 moved or changed");
+    return script.cached ? "from the cache" : `${(script.ms / 1000).toFixed(1)}s on ${script.model}`;
+  });
+
+  await check("the episode: a shot for every chapter, in order", async () => {
+    const { shots, events } = first;
+    expect(shots.length === plan.chapters.length, `${shots.length} shots for ${plan.chapters.length} chapters`);
+    expect(shots.every((s, i) => s.index === i), `the shots come as ${shots.map((s) => s.index).join(" ")}`);
+    const failed = shots.find((s) => s.error);
+    expect(!failed, `chapter ${failed?.index + 1}: ${failed?.error}`);
+    for (const s of shots) expect(s.shot.shot?.trim() && s.shot.summary?.trim() && typeof s.shot.music === "string", `chapter ${s.index + 1}'s shot is missing a field`);
+    // Every shot after the first is written for the edited script, so the script comes before them.
+    expect(events.indexOf(first.script) < events.indexOf(shots[1]), "chapter 2's shot came before the script");
+    return `${shots.filter((s) => s.cached).length} of ${shots.length} from the cache`;
+  });
+
+  await check("an episode that was made is kept (EPISODES store)", async () => {
+    const started = Date.now();
+    const again = await episode({ slug: "Octopus", vibe: "documentary" });
+    expect(again.plan?.cached === true, again.error?.error ?? "the same plan was written again: the cache is not working");
+    expect(again.plan.plan.show === plan.show && again.plan.plan.chapters.length === plan.chapters.length, "the cache returned a different plan");
+    expect(again.script?.cached === true, "the script was edited again");
+    const fresh = again.shots.filter((s) => !s.cached);
+    expect(fresh.length === 0, `${fresh.length} shot(s) were written again`);
+    return `${Date.now() - started} ms for the whole episode`;
   });
 
   const picture = plan.chapters.find((c) => c.pictureSrc)?.pictureSrc;
@@ -281,59 +324,6 @@ if (plan) {
       await res.arrayBuffer();
     });
   }
-}
-
-if (plan) {
-  await check("director (/api/director)", async () => {
-    const chapter = plan.chapters[0];
-    const res = await fetch(`${base}/api/director`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        title: "Octopus",
-        show: plan.show,
-        format: plan.format,
-        look: plan.look,
-        bible: plan.bible,
-        voice: plan.voice,
-        chapter,
-        number: 1,
-        total: plan.chapters.length,
-        recent: [],
-        clip: { kind: "t2va" },
-      }),
-    });
-    const data = await res.json();
-    expect(res.ok && typeof data.prompt === "string", data.error ?? `status ${res.status}`);
-    expect(data.prompt.includes("<d>[English]"), "the prompt has no spoken line");
-    expect(data.prompt.includes(plan.look.trim()), "the prompt lost the plan's visual style");
-    expect(typeof plan.voice === "string", "the plan has no voice");
-    expect(data.prompt.includes(plan.voice.trim().replace(/[.,;:\s]+$/, "")), "the prompt does not repeat the plan's voice");
-    if (!chapter.host) expect(data.prompt.includes("says in an off-screen voiceover"), "an off-screen line is not marked as a voiceover");
-  });
-}
-
-if (plan) {
-  await check("script editor (/api/script)", async () => {
-    const res = await fetch(`${base}/api/script`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        title: "Octopus",
-        serious: false,
-        vibe: "documentary",
-        show: plan.show,
-        format: plan.format,
-        voice: plan.voice,
-        story: plan.story,
-        chapters: plan.chapters.map((c, i) => ({ title: c.title, beat: c.beat, line: c.line, dark: c.dark, host: c.host, fact: plan.facts?.[i] })),
-      }),
-    });
-    const data = await res.json();
-    expect(res.ok && Array.isArray(data.order) && data.order.length === plan.chapters.length, data.error ?? `status ${res.status}`);
-    expect(data.order[0] === 0 && data.lines[0] === plan.chapters[0].line, "chapter 1 moved or changed");
-    return `${(data.ms / 1000).toFixed(1)}s on ${data.model}`;
-  });
 }
 
 const left = skipped ? ` (${skipped} skipped)` : "";

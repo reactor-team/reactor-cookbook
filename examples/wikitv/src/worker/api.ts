@@ -4,6 +4,7 @@ import { UA, articleLanguages, cleanLang, cleanPart, digest, digestBudget, fetch
 import { STILL_MODEL, llmCall, stillCall, visionCall } from "./llm";
 import { EPISODE } from "../shared/config";
 import {
+  applyScript,
   assemblePrompt,
   checkScript,
   DIRECTOR_SYSTEM,
@@ -22,11 +23,15 @@ import {
   scriptMessage,
   SENSITIVITY_SYSTEM,
   stillPrompt,
+  type ClipFormat,
+  type EpisodeEvent,
   type EpisodePart,
   type PlanResponse,
+  type PlannedChapter,
+  type ScriptEdit,
   type Vibe,
 } from "../shared/show";
-import { openingBody, scriptBody, titleOf } from "../shared/requests";
+import { clipFormat, directorBody, scriptBody, titleOf } from "../shared/requests";
 import { FaceSchema, KeptChapterSchema, PictureCheckSchema, PlanSchema, ScriptSchema, SensitivitySchema, ShotSchema, type Shot } from "../shared/schemas";
 
 const json = (data: unknown, status = 200, extra: HeadersInit = {}) =>
@@ -82,7 +87,7 @@ function keep(env: Env, ctx: ExecutionContext, key: string, value: unknown): voi
  * Answer from the EPISODES store when `key` is in it. Otherwise run `make`, and keep a good
  * answer for CACHE_SECONDS. Without a key or the store, or if the store fails, `make` runs as before.
  *
- * The page asks for its plan as soon as it lands (src/client/prefetch.ts), and the viewer may
+ * The page asks for its episode as soon as it lands (src/client/feed.ts), and the viewer may
  * leave before it is written. `make` runs on under waitUntil, so the work done is kept, and the
  * next visit gets it at once. (A Worker keeps going for up to 30 s after its caller has gone.)
  */
@@ -106,75 +111,138 @@ function fitLength<T>(chapters: T[], max: number): T[] {
   return chapters.length <= max ? chapters : [...chapters.slice(0, max - 1), chapters[chapters.length - 1]];
 }
 
+/** The planner's instructions, its answer format and its model, as one fingerprint: a plan kept under older ones is never reused. */
+const planVersions = new Map<string, Promise<string>>();
+function planVersion(model: string): Promise<string> {
+  let version = planVersions.get(model);
+  if (!version) {
+    const blank = { title: "", description: "", digest: "", pictures: "", vibe: "auto" as Vibe, length: { min: 0, max: 0 }, lang: "en" };
+    // The topic check is in it too: a plan is written for what it decided.
+    version = fingerprint(model, SENSITIVITY_SYSTEM, planSystem("funny"), planSystem("serious"), planSystem("plain"), planMessage({ ...blank, serious: false }), planMessage({ ...blank, serious: true }), planMessage({ ...blank, serious: true, plain: true }), planMessage({ ...blank, serious: false, children: false }), planMessage({ ...blank, serious: false, sections: 9 }), planMessage({ ...blank, serious: false, part: { n: 2, told: [""], hook: "", last: false } }), JSON.stringify(z.toJSONSchema(PlanSchema)));
+    planVersions.set(model, version);
+  }
+  return version;
+}
+
+type Planned = { ok: true; answer: PlanResponse } | { ok: false; status: number; error: string };
+
 /**
- * The planner. An article that was planned in the last day, in the same language and show
- * style, gets that plan again: it costs no language-model call and comes back at once.
+ * The plan for part `n` of an article. One that was planned in the last week, in the same language and
+ * show style, is used again: it costs no language-model call and comes back at once.
+ *
+ * Part 1's planner lists the article's stories. A later part tells its own, and is shown every chapter
+ * of the parts before it, with what it said, so it repeats none of them: the parts are read in order,
+ * each once. A later part is the same programme as part 1, so it keeps part 1's show, look and voice.
  */
-export async function plan(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; part?: unknown; model?: unknown; fresh?: unknown } | null;
-  // Local dev only: try another model per request ({"model": "@cf/…"}), or plan again ({"fresh": true}).
-  const trying = import.meta.env.DEV && (typeof body?.model === "string" || body?.fresh === true);
-  if (import.meta.env.DEV && typeof body?.model === "string") env = { ...env, PLAN_MODEL: body.model as Env["PLAN_MODEL"] };
-  if (typeof body?.slug !== "string" || !body.slug.trim()) return json({ error: "Missing article." }, 400);
-  const slug = body.slug.trim().replace(/ /g, "_");
-  const vibe = isVibe(body.vibe) ? body.vibe : "auto";
-  const lang = cleanLang(typeof body.lang === "string" ? body.lang : null);
-  // The key changes with the planner's instructions and its model, so a plan written by older ones is never reused.
-  const blank = { title: "", description: "", digest: "", pictures: "", vibe, length: { min: 0, max: 0 }, lang };
-  // The topic check is in it too: a plan is written for what it decided.
-  const version = await fingerprint(env.PLAN_MODEL, SENSITIVITY_SYSTEM, planSystem("funny"), planSystem("serious"), planSystem("plain"), planMessage({ ...blank, serious: false }), planMessage({ ...blank, serious: true }), planMessage({ ...blank, serious: true, plain: true }), planMessage({ ...blank, serious: false, children: false }), planMessage({ ...blank, serious: false, sections: 9 }), planMessage({ ...blank, serious: false, part: { n: 2, told: [""], hook: "", last: false } }), JSON.stringify(z.toJSONSchema(PlanSchema)));
-  const key = (n: number, earlier = "") => `plan/${version}/${lang}/${vibe}/${n > 1 ? `part${n}-${earlier}/` : ""}${slug}`;
-  const n = cleanPart(body.part);
-  /**
-   * Part k's plan. Part 1's planner listed the article's stories; a later part tells its own, and is
-   * shown every chapter of the parts before it, with what it said, so it repeats none of them.
-   */
-  const make = async (k: number): Promise<Response> => {
-    const fresh = k === n && trying;
-    if (k === 1) return cached(env, ctx, fresh ? null : key(1), () => planFresh(env, ctx, slug, vibe, lang));
-    const told: string[] = [];
-    let series: string[] = [];
-    for (let j = 1; j < k; j++) {
-      const res = await make(j);
-      const earlier = (await res.json()) as Partial<PlanResponse> & { error?: string };
-      if (!earlier.plan) return json({ error: earlier.error ?? "The showrunner failed." }, res.status === 200 ? 502 : res.status);
-      if (j === 1) series = earlier.plan.parts;
-      if (!series[k - 1]) return json({ error: `This article is told in ${series.length} part${series.length > 1 ? "s" : ""}.` }, 404);
-      // What the part said, chapter by chapter: the lines are always there, and they are what the viewer heard.
-      told.push(`${series[j - 1]}\n${earlier.plan.chapters.map((c) => `  - "${c.title}": ${c.line}`).join("\n")}`.slice(0, 3000));
-    }
+async function planPart(env: Env, ctx: ExecutionContext, slug: string, vibe: Vibe, lang: string, n: number, fresh = false): Promise<Planned> {
+  const version = await planVersion(env.PLAN_MODEL);
+  const told: string[] = [];
+  let series: string[] = [];
+  let first: PlanResponse["plan"] | null = null;
+  for (let k = 1; ; k++) {
+    if (k > 1 && !series[k - 1]) return { ok: false, status: 404, error: `This article is told in ${series.length} part${series.length > 1 ? "s" : ""}.` };
     // A later part is kept under what the parts before it told. Each plan is kept for a week and they
     // run out at different times: when an earlier part is planned again, this one is too, and not
     // paired with a story it was never written to follow.
-    const at = fresh ? null : key(k, await fingerprint(...told, series[k - 1]));
-    return cached(env, ctx, at, () => planFresh(env, ctx, slug, vibe, lang, { n: k, told, hook: series[k - 1], last: k >= series.length }, series));
-  };
-  const res = await make(n);
-  if (!res.ok) return res;
-  const answer = (await res.json()) as PlanResponse;
-  return json(await followUp(env, ctx, answer, { title: titleOf(slug), lang }, vibe, n));
+    const key = `plan/${version}/${lang}/${vibe}/${k > 1 ? `part${k}-${await fingerprint(...told, series[k - 1])}/` : ""}${slug}`;
+    const part: EpisodePart | undefined = k > 1 ? { n: k, told: [...told], hook: series[k - 1], last: k >= series.length } : undefined;
+    const res = await cached(env, ctx, fresh && k === n ? null : key, () => planFresh(env, ctx, slug, vibe, lang, part, part ? series : undefined));
+    const answer = (await res.json()) as Partial<PlanResponse> & { error?: string };
+    if (!res.ok || !answer.plan) return { ok: false, status: res.ok ? 502 : res.status, error: answer.error ?? "The showrunner failed." };
+    const plan = answer.plan;
+    if (k === 1) {
+      first = plan;
+      series = plan.parts;
+    }
+    if (k === n) return { ok: true, answer: { ...(answer as PlanResponse), plan: first && k > 1 ? { ...plan, show: first.show, look: first.look, voice: first.voice } : plan } };
+    // What the part said, chapter by chapter: the lines are always there, and they are what the viewer heard.
+    told.push(`${series[k - 1]}\n${plan.chapters.map((c) => `  - "${c.title}": ${c.line}`).join("\n")}`.slice(0, 3000));
+  }
 }
 
-/** How long a plan's answer waits for its first chapter's shot; a slower one is still kept for the episode to ask for. */
-const OPENING_WAIT_MS = 6000;
+/** How long the episode waits for the script editor before it films the plan's own script. */
+const SCRIPT_WAIT_MS = 12000;
+
+/** How a chapter is planned to be filmed: it continues the clip before it unless it starts on a cut. The host's caught face is the browser's to add. */
+const plannedClip = (chapter: PlannedChapter, index: number): ClipFormat => clipFormat(chapter, index > 0 && !chapter.cut ? "the clip before it" : null, false);
 
 /**
- * What comes after a plan, started on the Worker the moment the plan is ready, whoever asked for it:
- * the script edit, kept under waitUntil, and for part 1 the first chapter's shot, sent with the plan.
- * Both are kept under the keys the episode asks with (src/shared/requests.ts), so they are done once
- * for everyone who watches this article in this style, even if the viewer who opened the page first
- * left before pressing Watch. For a plan from the cache they are usually kept already: two reads.
+ * POST /api/episode: everything the language models write for one part of an article's episode, as
+ * one stream of events (EpisodeEvent in src/shared/show.ts), each sent the moment it is ready:
+ *
+ *   plan     the episode plan
+ *   shot 0   chapter 1's shot, written while the script editor works: the first clip waits for nothing else
+ *   script   the script editor's running order and lines
+ *   shot k   the shot of each later chapter, in the order they air
+ *   done
+ *
+ * The page asks as soon as it lands, long before Watch is pressed, and the Worker writes the lot
+ * whoever is listening: the work runs under waitUntil, so a viewer who leaves still leaves the plan,
+ * the edit and the shots in the EPISODES store for the next one. Each step is kept under what it was
+ * written from, so an episode that was made before comes back as a handful of reads.
  */
-async function followUp(env: Env, ctx: ExecutionContext, answer: PlanResponse, page: { title: string; lang: string }, vibe: Vibe, n: number): Promise<PlanResponse> {
+export async function episode(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as { slug?: unknown; lang?: unknown; vibe?: unknown; part?: unknown; fresh?: unknown; models?: unknown } | null;
+  if (typeof body?.slug !== "string" || !body.slug.trim()) return json({ error: "Missing article." }, 400);
+  // Local dev only: try other models per request ({"models": {"plan": "@cf/…", "script": …, "director": …}}), or plan again ({"fresh": true}).
+  const models = import.meta.env.DEV && body.models && typeof body.models === "object" ? (body.models as { plan?: unknown; script?: unknown; director?: unknown }) : {};
+  if (typeof models.plan === "string") env = { ...env, PLAN_MODEL: models.plan as Env["PLAN_MODEL"] };
+  if (typeof models.script === "string") env = { ...env, SCRIPT_MODEL: models.script as Env["SCRIPT_MODEL"] };
+  if (typeof models.director === "string") env = { ...env, DIRECTOR_MODEL: models.director as Env["DIRECTOR_MODEL"] };
+  const trying = Object.values(models).some((m) => typeof m === "string") || (import.meta.env.DEV && body.fresh === true);
+  const ask = { slug: body.slug.trim().replace(/ /g, "_"), vibe: isVibe(body.vibe) ? body.vibe : ("auto" as Vibe), lang: cleanLang(typeof body.lang === "string" ? body.lang : null), n: cleanPart(body.part) };
+
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>();
+  const writer = writable.getWriter();
+  const text = new TextEncoder();
+  let listening = true;
+  // Server-sent events: Cloudflare passes each one on as it is written, where another kind of answer may be held back to be compressed.
+  const send = (event: EpisodeEvent) => {
+    if (listening) writer.write(text.encode(`data: ${JSON.stringify(event)}\n\n`)).catch(() => void (listening = false));
+  };
+  const writing = produce(env, ctx, send, ask, trying)
+    .catch((error) => {
+      console.error("episode failed", error);
+      send({ type: "error", status: 502, error: "The showrunner had a creative crisis. Try again." });
+    })
+    .finally(() => writer.close().catch(() => {}));
+  ctx.waitUntil(writing);
+  return new Response(readable, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" } });
+}
+
+/** Write one part of an episode, sending each piece as it is ready (see episode()). */
+async function produce(env: Env, ctx: ExecutionContext, send: (event: EpisodeEvent) => void, ask: { slug: string; vibe: Vibe; lang: string; n: number }, trying: boolean): Promise<void> {
+  const planned = await planPart(env, ctx, ask.slug, ask.vibe, ask.lang, ask.n, trying);
+  if (!planned.ok) return send({ type: "error", status: planned.status, error: planned.error });
+  const { answer } = planned;
+  send({ type: "plan", ...answer });
   const p = answer.plan;
-  if (!p?.chapters?.length) return answer;
-  ctx.waitUntil(edit(env, ctx, scriptBody(page, p, answer.serious, vibe, n)).catch((e) => console.warn("script: not prepared", e)));
-  if (n !== 1) return answer;
-  const shooting = shot(env, ctx, openingBody(page, p, answer.serious));
-  ctx.waitUntil(shooting.catch(() => null));
-  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), OPENING_WAIT_MS));
-  const opening = await Promise.race([shooting.catch(() => null), late]);
-  return opening?.status === 200 && typeof opening.data.prompt === "string" ? { ...answer, opening: { prompt: opening.data.prompt, cached: Boolean(opening.data.cached) } } : answer;
+  const page = { title: titleOf(ask.slug), lang: ask.lang };
+
+  /** Chapter `index` of `chapters`, after the shots in `recent`: its shot is sent, and its prompt is what the next chapter's director reads. */
+  const direct = async (chapters: PlannedChapter[], index: number, recent: string[]): Promise<string | null> => {
+    const started = Date.now();
+    const made = await shot(env, ctx, directorBody(page, { ...p, chapters }, answer.serious, index, recent, plannedClip(chapters[index], index)), trying);
+    send("error" in made ? { type: "shot", index, error: made.error } : { type: "shot", index, shot: made.shot, cached: made.cached, ms: Date.now() - started });
+    return "error" in made ? null : made.prompt;
+  };
+
+  // Chapter 1 keeps its place and its line whatever the editor does, so its shot is written at once.
+  const opening = direct(p.chapters, 0, []);
+  const late = new Promise<null>((resolve) => setTimeout(() => resolve(null), SCRIPT_WAIT_MS));
+  const editing = Promise.race([edit(env, ctx, scriptBody(page, p, answer.serious, ask.vibe, ask.n), trying), late]).then((edited) => {
+    // No edit in time, or none at all: the plan's own script is filmed. (A slow edit is still kept, for the next viewer.)
+    send(edited && "order" in edited ? { type: "script", ...edited } : { type: "script", error: edited?.error ?? `no edit after ${SCRIPT_WAIT_MS / 1000} s` });
+    return edited && "order" in edited ? edited : null;
+  });
+  const [first, edited] = await Promise.all([opening, editing]);
+  const chapters = edited ? applyScript(p.chapters, edited) : p.chapters;
+  let recent = first ? [first] : [];
+  for (let index = 1; index < chapters.length; index++) {
+    const prompt = await direct(chapters, index, recent);
+    if (prompt) recent = [...recent, prompt].slice(-EPISODE.recentPrompts);
+  }
+  send({ type: "done" });
 }
 
 /** One quick language-model call that turns the article into an episode plan. */
@@ -337,26 +405,18 @@ const DirectorBody = z.object({
   lang: z.string().max(20).optional().transform(cleanLang),
 });
 
-/** The director: describes one chapter as shot fields, which become a Pika H3 Flex prompt. */
-export async function director(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  const { status, data } = await shot(env, ctx, await req.json().catch(() => null));
-  return json(data, status);
-}
-
-/** The director's answer to a request body: the prompt, or an error. The route answers with it, and plan() asks it for chapter 1. */
-async function shot(env: Env, ctx: ExecutionContext, raw: unknown): Promise<{ status: number; data: { prompt?: string; cached?: boolean; error?: string } }> {
-  const fail = (error: string, status: number) => ({ status, data: { error } });
-  // Local dev only: try another model per request ({"model": "@cf/…"}).
-  const trying = import.meta.env.DEV && typeof (raw as { model?: unknown } | null)?.model === "string";
-  if (trying) env = { ...env, DIRECTOR_MODEL: (raw as { model: string }).model as Env["DIRECTOR_MODEL"] };
+/**
+ * The director: describes one chapter as shot fields. The browser puts them together with the line,
+ * the voice and what the clip is sent with (assemblePrompt() in src/shared/show.ts); the prompt made
+ * here, for the clip as it was planned, is what the next chapter's director reads.
+ */
+async function shot(env: Env, ctx: ExecutionContext, raw: unknown, trying = false): Promise<{ shot: Shot; prompt: string; cached: boolean } | { error: string }> {
   const parsed = DirectorBody.safeParse(raw);
-  if (!parsed.success) return fail("Bad director request.", 400);
+  if (!parsed.success) return { error: "Bad director request." };
   const message = directorMessage(parsed.data);
-  // The same request gets the same shot. Everyone who watches a kept plan asks for chapter 1 in the
-  // same words (and for the later chapters too, while their clips come out the same), so an episode
-  // that was planned before starts without a language-model call. The shot is kept, not the prompt:
-  // assemblePrompt() runs on every request, so a change to it shows at once.
-  const key = trying ? null : `shot/${await fingerprint(env.DIRECTOR_MODEL, DIRECTOR_SYSTEM, message, JSON.stringify(z.toJSONSchema(ShotSchema)))}`;
+  // The same request gets the same shot. A kept plan asks for every chapter in the same words (each
+  // request holds the shots before it), so an episode that was made before needs no language-model call.
+  const key = trying ? null : `shot/${await fingerprint(env.DIRECTOR_MODEL, DIRECTOR_SYSTEM, message, SHOT_FORMAT)}`;
   try {
     const kept = key ? await recall<Shot>(env, key) : null;
     let written = kept;
@@ -369,17 +429,21 @@ async function shot(env: Env, ctx: ExecutionContext, raw: unknown): Promise<{ st
         // Generous, for the fallback model, which reasons before it answers.
         maxOutputTokens: 4000,
       }));
-      if (!output?.shot) return fail("The director returned no shot.", 502);
+      if (!output?.shot) return { error: "The director returned no shot." };
       written = output;
       if (key) keep(env, ctx, key, written);
     }
     const prompt = assemblePrompt(written, { line: parsed.data.chapter.line, voice: parsed.data.voice ?? "", onScreen: parsed.data.chapter.host, lang: parsed.data.lang }, parsed.data.clip, parsed.data.look);
-    return { status: 200, data: kept ? { prompt, cached: true } : { prompt } };
+    return { shot: written, prompt, cached: Boolean(kept) };
   } catch (error) {
     console.error("director failed", error);
-    return fail("Director failed.", 502);
+    return { error: "Director failed." };
   }
 }
+
+/** The answer formats the director and the script editor are held to, as text for their cache keys. */
+const SHOT_FORMAT = JSON.stringify(z.toJSONSchema(ShotSchema));
+const SCRIPT_FORMAT = JSON.stringify(z.toJSONSchema(ScriptSchema));
 
 const ScriptBody = z.object({
   title: upTo(300),
@@ -400,24 +464,19 @@ const ScriptBody = z.object({
 /**
  * The script editor: reads the plan's whole voiceover against its shots, sets
  * the running order and rewrites every line after the first so the episode
- * plays as one script. Answers { order, lines }, or an error, and the client
- * then keeps the plan as it was.
+ * plays as one script. Answers the order and the lines, or an error, and the
+ * plan is then filmed as it was.
  */
-export async function script(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
-  return edit(env, ctx, await req.json().catch(() => null));
-}
-
-/** The script editor's answer to a request body. The route answers with it, and plan() asks it as soon as a plan is ready. */
-async function edit(env: Env, ctx: ExecutionContext, raw: unknown): Promise<Response> {
-  // Local dev only: try another model per request ({"model": "google/…"}).
-  const trying = import.meta.env.DEV && typeof (raw as { model?: unknown } | null)?.model === "string";
-  if (trying) env = { ...env, SCRIPT_MODEL: (raw as { model: string }).model as Env["SCRIPT_MODEL"] };
+async function edit(env: Env, ctx: ExecutionContext, raw: unknown, trying = false): Promise<(ScriptEdit & { model?: string; ms: number; cached?: boolean }) | { error: string }> {
   const parsed = ScriptBody.safeParse(raw);
-  if (!parsed.success) return json({ error: "Bad script request." }, 400);
+  if (!parsed.success) return { error: "Bad script request." };
   const model = env.SCRIPT_MODEL || env.PLAN_MODEL;
   // The same plan gets the same edit: a plan from the cache finds its script there too.
-  const key = trying ? null : `script/${await fingerprint(model, SCRIPT_SYSTEM, scriptMessage(parsed.data), JSON.stringify(z.toJSONSchema(ScriptSchema)))}`;
-  return cached(env, ctx, key, () => scriptFresh(env, model, parsed.data));
+  const key = trying ? null : `script/${await fingerprint(model, SCRIPT_SYSTEM, scriptMessage(parsed.data), SCRIPT_FORMAT)}`;
+  const res = await cached(env, ctx, key, () => scriptFresh(env, model, parsed.data));
+  const answer = (await res.json()) as Partial<ScriptEdit> & { error?: string; model?: string; ms?: number; cached?: boolean };
+  if (!res.ok || !answer.order || !answer.lines) return { error: answer.error ?? `script editor: ${res.status}` };
+  return { order: answer.order, lines: answer.lines, model: answer.model, ms: answer.ms ?? 0, cached: answer.cached };
 }
 
 async function scriptFresh(env: Env, model: string, request: z.infer<typeof ScriptBody>): Promise<Response> {

@@ -5,17 +5,18 @@ step knows about Wikipedia. Replace it, and the same steps make a show out of
 news, recipes, product docs, or anything else with text and pictures.
 
 ```
-article ─► summary ─► serious? ─► plan ─► script edit ─► for each chapter: shot type ─► director ─► prompt ─► film ─► play
-article.ts            api.ts      api.ts   api.ts                         Episode.tsx  api.ts      show.ts   Episode.tsx
+article ─► summary ─► serious? ─► plan ─► script edit ─► for each chapter: director ─► shot type ─► prompt ─► film ─► play
+article.ts            api.ts      api.ts   api.ts                         api.ts       broadcast.ts  show.ts   broadcast.ts
 ```
 
-Three quick language-model calls prepare the episode: the **planner** (once),
-the **script editor** (once, while chapter 1 is filmed) and the **director**
-(once per chapter). The planner and chapter 1's director are asked for when
-the article page lands, before anyone presses Watch (see "Starting before
-Watch" below). Pika H3 Flex, a real-time video model on
-Reactor, films it. The language-model calls are small and fast on purpose,
-because most of them run while the viewer is already watching.
+Three kinds of quick language-model call prepare the episode: the **planner**
+(once), the **script editor** (once) and the **director** (once per chapter).
+All of them run on the Worker, as the answer to one request, `POST
+/api/episode`: the page sends it when the article lands, before anyone presses
+Watch, and the Worker streams back the plan, the edit and each chapter's shot as
+it writes them (see "Starting before Watch" below). Pika H3 Flex, a real-time
+video model on Reactor, films it. The language-model calls are small and fast
+on purpose, because most of them run while the viewer is already watching.
 
 ## 1. The article
 
@@ -30,7 +31,7 @@ Pictures are listed as `[picture N] section S: caption`.
 
 **To use another source,** write a function that returns the same `Article`
 shape (title, description, sections, and pictures with public image URLs), and
-call it in `plan()` in `src/worker/api.ts`. The later steps don't know where the
+call it in `planFresh()` in `src/worker/api.ts`. The later steps don't know where the
 content came from.
 
 ## 2. Is the topic serious? Is it for children?
@@ -122,17 +123,18 @@ An article usually holds more than one story. Part 1's planner lists them
 (`parts` in the plan, at most `EPISODE.maxParts`), and tells the first. The
 parts play as one programme, in the same video session, with a question
 between them: as a part's first chapter goes on air, `joinNext()` in
-`Episode.tsx` asks for the next part's plan and script edit, and adds its
-chapters to the end of the running order. The production line scripts the
-next part's first chapter (its director's prompt), then holds it at `gate()`:
+`src/client/broadcast.ts` asks for the next part's episode (its own
+`/api/episode` stream), and adds its chapters to the end of the running order
+when its plan comes. The production line takes the
+next part's first shot, then holds the chapter at `gate()`:
 nothing of a part is filmed until the viewer says yes. When the part on air
 ends, `takeBreak()` plays out its last second and puts up the end card:
 Continue, Download the part just watched, Back to the article, and other
 articles to watch. The session stays open, so Continue (`goOn()`) only sends
 that waiting prompt, and the part is on air as soon as its first clip is
-built. An open session holds a GPU that another viewer may be waiting for, so after
-`BREAK_WAIT_MS` (30 seconds) with no answer it closes, and Continue starts the part as an episode of its own,
-from its kept plan and shots.
+built. An open session holds a GPU that another viewer may be waiting for, so
+after `BREAK_WAIT_MS` (30 seconds) with no answer it closes, and Continue starts
+the part as an episode of its own, from its kept plan and shots.
 
 Each part is recorded on its own (`record()`), and its recording is closed
 into a file at the break (`closeRecording()`): a browser's MP4 writer gives
@@ -147,9 +149,10 @@ does a next part that could not be planned in time.
 A part that has another after it ends on its answer with no goodbye, and a
 later part starts on its hook with no welcome, no "part 2" and not the
 format's opening line (`planMessage()`; the script editor is told the same
-through `joins`). `/api/plan` plans a later part from part 1's list: it is
-told the story to tell, and what the earlier parts told, so it repeats none
-of it.
+through `joins`). `planPart()` in `src/worker/api.ts` plans a later part from
+part 1's list: it is told the story to tell, and what the earlier parts told,
+so it repeats none of it. A later part is the same programme, so it keeps part
+1's show name, look and voice.
 
 After an article's last part the channel can go on to another article, in
 the same session, when the viewer says Watch next at the break. As the last part goes on
@@ -246,7 +249,7 @@ crew in Sci-fi, or two clay performers assembling a flower in Stop motion.
 The invented characters and their actions stay in the images. The editor uses each chapter's
 fact, or its draft line when the fact is missing, as the source for narration.
 
-`directorBody()` in `src/client/prefetch.ts` sends the closing chapter the
+`directorBody()` in `src/shared/requests.ts` gives the closing chapter the
 opening beat even when it has fallen out of the recent clips. This follows
 the editor's running order. `directorMessage()` gives the director the actual
 clip duration from the edited line. The director combines the camera path,
@@ -305,10 +308,9 @@ that...") and teaser fragments to fill the word count ("Which led directly to
 the streets of Naples."). Read one after another, the lines sound like a list.
 
 So the moment the plan is ready, the Worker hands it to the script editor
-itself (`followUp()` in `src/worker/api.ts`), whether or not anyone has pressed
-Watch, and keeps the edit; the episode asks `/api/script` for it in the same
-words (`scriptBody()` in `src/shared/requests.ts`) and finds it there. The
-editor is `SCRIPT_SYSTEM`
+(`produce()` and `edit()` in `src/worker/api.ts`), whether or not anyone has
+pressed Watch, keeps the edit, and sends it down the episode's stream as its
+`script` event. The editor is `SCRIPT_SYSTEM`
 and `scriptMessage()` in `src/shared/show.ts`, and `ScriptSchema` in
 `src/shared/schemas.ts`. The editor works
 like a head writer reading the script aloud with the shots in front of them:
@@ -326,18 +328,18 @@ like a head writer reading the script aloud with the shots in front of them:
 
 `checkScript()` splits the voiceover at its markers and keeps a chapter's draft
 if its passage came back too short or too long; it rejects an order that misses
-a chapter. `applyScript()` in `Episode.tsx`'s `takeEditedScript()` reorders the
-chapters and puts in the new lines: a chapter that was to continue the shot
+a chapter. `applyScript()` reorders the chapters and puts in the new lines, on
+the Worker before the later chapters are directed and in the browser
+(`takeScript()` in `src/client/broadcast.ts`) before they are filmed: a chapter that was to continue the shot
 before it starts a new scene if another chapter now comes first, and the theme
 music follows whichever chapter closes.
 
 Chapter 1 may be filming while the editor works, so it keeps its place and its
-line. Chapter 2 waits for the edit, which takes 4-5 s on DeepSeek V4.1 Flash and
-is usually done before Watch; after `SCRIPT_WAIT_MS` (12 s), or on any error,
-the episode keeps the planner's script. When Watch came before the plan, the
-episode asks for the edit `EDIT_HEAD_START_MS` (4 s) after the plan arrives:
-asked at once, it would find the Worker's edit not yet kept and start a second
-one.
+line, and its shot is written at the same time as the edit. The later chapters'
+shots wait for the edit, which takes 4-5 s on DeepSeek V4.1 Flash and is usually
+done before Watch; after `SCRIPT_WAIT_MS` (12 s, in `src/worker/api.ts`), or on
+any error, the Worker sends a `script` event that says so, and the episode is
+directed and filmed from the planner's script.
 
 The facts still come from the planner: the editor is told to keep each
 chapter's names, numbers and dates and add none. The director never rewrites a
@@ -345,7 +347,8 @@ line.
 
 ## 4. The shot type
 
-`prepare()` in `src/client/Episode.tsx` decides how each chapter is filmed.
+`send()` in `src/client/broadcast.ts` decides how each chapter is filmed, at the
+moment it is sent.
 Pika H3 Flex has two ways to make a clip: from text alone (it calls this
 **T2VA**), or from text plus reference pictures or video (**Ref2VA**).
 
@@ -357,12 +360,19 @@ Pika H3 Flex has two ways to make a clip: from text alone (it calls this
 | Continues the previous scene | Ref2VA that extends the previous clip (`continue_from_clip_id`, `continue_mode: "latent"`), so motion and sound carry on. The previous clip is `<Video 1>`. |
 
 A continuing scene has to wait until the clip before it is ready; a new scene
-doesn't. The `ClipFormat` type passes this choice to the director.
+doesn't. The `ClipFormat` type carries the choice. The director is told the
+planned one (a continuation or a new scene, with or without an article
+picture: `plannedClip()` in `src/worker/api.ts`); what only the browser knows,
+the host's caught face and a clip that failed to build, is added when the
+prompt is put together.
 
 ## 5. The director
 
-The director (`/api/director`) is one call per chapter: `DIRECTOR_SYSTEM`,
-`directorMessage()` and `ShotSchema`. It does not write the video prompt itself.
+The director (`shot()` in `src/worker/api.ts`) is one call per chapter:
+`DIRECTOR_SYSTEM`, `directorMessage()` and `ShotSchema`. The Worker asks for
+the chapters in the order they air, each with the prompts of the last
+`EPISODE.recentPrompts` chapters before it, and sends each shot down the
+stream as it is written. The director does not write the video prompt itself.
 It fills in fields:
 
 | Field | What it is |
@@ -375,7 +385,9 @@ It fills in fields:
 | `music` | Background music for the clip's music cue, the way MiniMax H3 expects it: the bible's theme instruments by name, the part each plays, the tempo and rhythm, and how the volume changes, no mood words, and `N/A` for no music. It plays from the first second to the last. Music played on screen goes in the shot instead. |
 
 `assemblePrompt()` in `src/shared/show.ts` turns these fields into Pika H3
-Flex's prompt format and adds the planner's `line` and `voice` itself. Two reasons:
+Flex's prompt format and adds the planner's `line` and `voice` itself. It runs
+in the browser, when a chapter is sent (`prompt()` in `src/client/broadcast.ts`),
+with the clip's real format. Two reasons for the fields:
 
 - small models fill in short fields reliably, but make mistakes in long,
   strictly formatted prompts;
@@ -421,11 +433,12 @@ most, because every clip is speech from start to finish:
   continuously…"), which kept it audible under an off-screen narration. It
   helped much less for a host speaking on camera.
 
-The director also sees the last few prompts (`EPISODE.recentPrompts`), so a
-continuing scene stays consistent. If the director or a reference picture
-fails, `fallbackPrompt()` in `Episode.tsx` passes the planned action, camera
-path and bible to the same `assemblePrompt()` used by the Worker. The next
-chapter sees the prompt that was actually sent.
+The director also sees the last few prompts (`EPISODE.recentPrompts`), as they
+were planned to be sent, so a continuing scene stays consistent. If the
+director fails for a chapter, `fallbackShot()` in `src/client/broadcast.ts`
+passes the planned action, camera path and bible to the same
+`assemblePrompt()`. If a reference picture fails to load, the director's shot
+is filmed without it.
 
 ## Keeping the host the same
 
@@ -451,67 +464,78 @@ missed.
 
 ## Starting before Watch
 
-The plan takes 20-30 s to write, and chapter 1's shot can't be written before
-it, so an episode that only started planning at Watch showed nothing for about
-half a minute. So `warm()` in `src/client/prefetch.ts` asks for the plan as soon
-as an article page is on screen (a tab opened in the background waits until it
-is looked at), and again when the viewer picks another show style. On the Main
-Page it plans today's featured article, which Watch opens there.
+The plan takes a few seconds to half a minute to write, and nothing can be
+filmed before it, so an episode that only started planning at Watch showed
+nothing for that long. So the page asks for the episode (`episodeFeed()` in
+`src/client/feed.ts`, called from `src/client/App.tsx`) as soon as an article
+page is on screen (a tab opened in the background waits until it is looked at),
+and again when the viewer picks another show style. On the Main Page it asks for
+today's featured article, which Watch opens there.
 
-Everything that follows from a plan is then started on the Worker, by
-`followUp()` in `src/worker/api.ts`, the moment the plan is ready, whoever asked
-for it:
+That is one request, `POST /api/episode` with the article, the language, the
+show style and the part. `episode()` in `src/worker/api.ts` answers with a
+stream of events (`EpisodeEvent` in `src/shared/show.ts`), each sent the moment
+it is ready:
 
-- chapter 1's shot, written before the plan is answered (about 2 s, at most
-  `OPENING_WAIT_MS`) and sent with it as `opening`. The page would have asked
-  for it straight after the plan anyway, so this costs no time. `askPlan()` puts
-  it down as the answer to chapter 1's `/api/director` request, so chapter 1
-  asks for nothing. Chapter 1's shot is always the same request: it never
-  continues a clip, the host's face isn't caught yet, and no prompts come
-  before it (`openingBody()`). The first chapter of an article the channel goes
-  on to is the same request, so its shot is ready too.
-- the script edit (see 3b), kept under `waitUntil`.
+- `plan`: the episode plan.
+- `shot` 0: chapter 1's shot. It is written while the script editor works,
+  because chapter 1 keeps its place and its line: the first clip waits for the
+  plan and this, and nothing else.
+- `script`: the script editor's running order and lines (see 3b), or that there
+  is none.
+- `shot` 1, 2, …: the shot of each later chapter, in the order they air.
+- `done`.
 
-Both are kept under the keys the episode's own requests have, because the
-episode and the Worker build those requests with the same functions, in
-`src/shared/requests.ts`. So the first viewer to open an article in a show
-style prepares the whole start of the episode for everyone after them, even if
-they leave before pressing Watch: `cached()` keeps planning after the viewer has
-gone, under `waitUntil`, and the follow-up starts as soon as the plan is
-written. A Worker keeps going for up to 30 s after its caller has gone, about as
-long as a plan takes, so a viewer who leaves in the first seconds of a long plan
-may leave it unfinished; the next visit plans again. A later visit finds the
-plan, the shot and the edit in the cache: two reads, no model call.
+The Worker writes all of it whoever is listening: the work runs under
+`waitUntil`, and each step is kept in the `EPISODES` store under what it was
+written from. So the first viewer to open an article in a show style prepares
+the whole episode for everyone after them, even if they leave before pressing
+Watch. A Worker keeps going for up to 30 s after its caller has gone, so a
+viewer who leaves in the first seconds of a long plan may leave it unfinished;
+the next visit goes on from the steps that were kept. A later visit finds every
+step in the store: a handful of reads, no model call.
 
-The episode asks in the same words through `ask()`, which gives a request
-already made on the page the answer to the first one, even while it is still on
-its way. So Watch pressed halfway through planning waits only for the rest of
-it, and nothing is asked twice.
+In the browser a feed keeps what has come (`Feed` in `feed.ts`: the plan, the
+script, a shot per chapter, each a promise). The TV asks for the same feed and
+gets the one the page started, whole or still on its way. So Watch pressed
+halfway through planning waits only for the rest of it, and nothing is asked
+twice. A feed that broke off is asked for again the next time it is wanted; a
+chapter whose shot never came is filmed from the plan's own beat and camera
+path.
 
-This spends a plan, a shot and a script edit on every article page someone
-opens, watched or not: on the default models, two DeepSeek calls on OpenRouter
-(about 2 cents together) and a Gemini 3.5 Flash-Lite call. Pages already planned that week cost nothing.
-To plan only at Watch, remove the two `warm()` effects in `src/client/App.tsx`.
+This spends a plan, a script edit and a shot per chapter on every article page
+someone opens, watched or not: on the default models, two DeepSeek calls on
+OpenRouter (about 2 cents together) and five or six Gemini 3.5 Flash-Lite
+calls. Pages already made that week cost nothing. `public/robots.txt` asks
+crawlers to stay off article pages for this reason. To ask only at Watch,
+remove the two `episodeFeed()` effects in `src/client/App.tsx`.
 
 ## 6. Filming and playing
 
-`send()` in `src/client/Episode.tsx` uploads the picture once per session
-(through `/api/image`, which only fetches Wikimedia images) and adds the clip to
-the model's queue with `enqueue`. The session has autoplay on, so each finished
+`send()` in `src/client/broadcast.ts` has the picture uploaded once per session
+(`upload()` in `Episode.tsx`, through `/api/image`, which only fetches Wikimedia
+images) and adds the clip to the model's queue with `enqueue`. The session has autoplay on, so each finished
 clip plays as soon as the one before it ends, and the last frame stays on screen
 if the next clip is late. The model sends picture and sound to the browser over
 WebRTC; the app doesn't edit video.
 
-The app keeps `EPISODE.clipsAhead` clips in the queue ahead of the one playing,
-and has the director write the next chapter while earlier clips are filmed.
-`produce()` in `Episode.tsx` is that production line, as one loop: script a
-chapter (`prepare()`), wait for room in the queue and, for a continuation, for
-the clip it continues to be built, then `send()` it. It starts when the plan
-arrives, so chapter 1 is scripted while the video session is still opening.
+The app keeps `EPISODE.clipsAhead` clips in the queue ahead of the one playing.
+`produce()` in `src/client/broadcast.ts` is the production line, as one loop:
+take a chapter's shot from the feed (`prepare()`), wait for room in the queue
+and, for a continuation, for the clip it continues to be built, then `send()`
+it. It starts when the plan arrives, so chapter 1 is ready while the video
+session is still opening.
 
-A clip can also fail to build (`clip_failed`). A chapter that was scripted to
-continue a failed clip is scripted again, because its prompt names that clip's
-tail. There is no skipping a chapter: the voiceover is one script from start to
+The production line is a class, `Broadcast`, with no React and no page in it.
+What it needs from the TV (the video session, the picture on screen, the host's
+caught face) it gets through `Stage`, and what it knows is one snapshot that
+`Episode.tsx` draws from. So it runs without a GPU: `npm test`
+(`tests/broadcast.test.mjs`) drives it with a stand-in for the TV and plays the
+video model's part by hand.
+
+A clip can also fail to build (`clip_failed`). A chapter that was to continue
+it continues the clip before it instead: how a chapter is filmed is decided
+when it is sent. There is no skipping a chapter: the voiceover is one script from start to
 end, each chapter a step toward the answer, so the viewer goes on or stops at
 the end of a part instead (the break, above).
 
@@ -602,7 +626,7 @@ anew. An edit to the Wikipedia article shows up when the entry expires.
 store is written after the answer has gone out (`ctx.waitUntil`), so nobody
 waits for it. Without the binding, or if the store fails, the routes work as
 they did. While `npm run dev` runs, send
-`"fresh": true` in the body of `/api/plan` to plan again; local dev keeps its
+`"fresh": true` in the body of `/api/episode` to plan again; local dev keeps its
 own store on disk, under `.wrangler/`.
 
 ## The language model
@@ -631,8 +655,8 @@ from the options of the latest call, so two calls in flight at once can get
 each other's kind. `ownAnswers()` in `llm.ts` turns each answer into the kind
 its call asked for. Without it, the planner's answer came back empty whenever
 the picture checks were running. While `npm run dev` runs,
-send `"model"` in the body of `/api/plan`, `/api/script` or `/api/director` to
-try a model on one request.
+send `"models": {"plan": "…", "script": "…", "director": "…"}` in the body of
+`/api/episode` to try a model on one request.
 
 The planner and the script editor run on DeepSeek V4.1 Flash, and the director
 on Gemini 3.5 Flash-Lite. DeepSeek runs on OpenRouter, not Workers AI, for

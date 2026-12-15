@@ -12,8 +12,7 @@
 ## How it works
 
 - A Cloudflare Worker proxies Wikipedia pages (HTMLRewriter) and injects the client.
-- /api/plan: an LLM plans the article as a 60-90 second story of 5-6 chapters in the article's language, with a consistent look, one fact and one camera path per chapter.
-- /api/director: an LLM turns each chapter into a Pika H3 Flex prompt.
+- /api/episode: one request, answered as a stream. An LLM plans the article as a 60-90 second story of 5-6 chapters in the article's language, with a consistent look, one fact and one camera path per chapter; a second edits the voiceover into one script; a third describes each chapter's shot, which the browser turns into a Pika H3 Flex prompt.
 - /api/token: short-lived Reactor session token; the browser streams the episode over WebRTC. A visitor gets a few free episodes a day; after that the TV asks for their own Reactor API key.
 - /api/status: whether the GPUs are busy right now, and how many free episodes the visitor has left today.
 - Details: docs/EPISODES.md in the repository.

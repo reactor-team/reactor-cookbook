@@ -6,7 +6,7 @@ import { closingBy, setContext, track, type ClosedBy } from "./analytics";
 import type { Mode, OnAir } from "./Episode";
 import { Intro, introSeen, markIntroSeen } from "./Intro";
 import { PoweredBy } from "./PoweredBy";
-import { warm } from "./prefetch";
+import { episodeFeed } from "./feed";
 import { RemixButton, RemixPanel } from "./Remix";
 import { freezePage, hidePageBehind, pageIntoScreen, pageOutOfScreen, unfreezePage } from "./transitions";
 import { APP } from "../shared/config";
@@ -197,16 +197,17 @@ export function App({ page }: { page: PageData }) {
     if (a) setFeatured({ path: new URL(a.href).pathname, title: a.textContent?.trim() || "today's featured article" });
   }, [page.mainPage]);
 
-  // Plan the episode now, so Watch has it at once: the plan takes 20-30 s, and it is why the first
-  // picture was slow. Again when another show style is picked; a plan already made costs nothing.
+  // Ask for the episode now, so Watch has it at once: the plan can take half a minute, and the first
+  // picture can't come before it. Again when another show style is picked; an episode already made
+  // costs nothing.
   useEffect(() => {
-    if (page.watchable) return whenVisible(() => void warm(page, vibe, page.part));
+    if (page.watchable) return whenVisible(() => void episodeFeed(page, vibe, page.part));
   }, [page, vibe]);
   // On the Main Page, today's featured article, which Watch opens: everyone's first visit plans the same one.
   useEffect(() => {
     if (!featured) return;
     const slug = decodeURIComponent(featured.path.replace(/^\/wiki\//, ""));
-    return whenVisible(() => void warm({ slug, lang: page.lang }, vibe, 1));
+    return whenVisible(() => void episodeFeed({ slug, lang: page.lang }, vibe, 1));
   }, [featured, vibe, page.lang]);
 
   /** Watch was pressed for the featured article: it opens on its own page, and the keys stay, greyed, until then. */
