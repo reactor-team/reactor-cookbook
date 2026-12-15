@@ -19,4 +19,4 @@
 
 ## Pages
 
-- /wiki/<Article>: any Wikipedia article, same path as on Wikipedia. Add ?watch=1 to start the episode, ?vibe=auto|kids|documentary|adventure|scifi|fantasy|thriller|horror|romcom|mockumentary|stopmotion|news|infomercial|trailer|history|rapper|bodybuilder|glamrock|cooking|sports|noir|telenovela|bedtime to pick a style, ?lang=fr for other languages.
+- /wiki/<Article>: any Wikipedia article, same path as on Wikipedia. Add ?watch=1 to start the episode, ?vibe=surprise+me|animated|nature+doc|adventure|sci-fi|fantasy|thriller|horror|romantic+comedy|mockumentary|stop+motion|breaking+news|3am+infomercial|movie+trailer|history+reenactment|west+coast+rap|austrian+bodybuilder|80s+glam+rock|cooking+show|sports+commentary|film+noir|telenovela|bedtime+story to pick a style (the names in the style picker, in lower case), ?lang=fr for other languages.

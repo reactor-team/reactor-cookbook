@@ -4,7 +4,8 @@
 // Wikipedia's scripts and logos are removed, and the WikiTV script is added.
 
 import { UA, cleanLang, cleanPart } from "./article";
-import { VIBES, isVibe, type Analytics, type PageData } from "../shared/show";
+import { VIBES, type Analytics, type PageData } from "../shared/show";
+import { vibeFromParam, vibeParam } from "../shared/vibe-link";
 import { APP, reactorUrl } from "../shared/config";
 import { markSvg } from "../shared/mark";
 import { INDEPENDENT, LICENSE } from "../shared/credit";
@@ -177,7 +178,6 @@ function pageData(
   } catch {
     // keep as is
   }
-  const vibe = url.searchParams.get("vibe");
   return {
     styles: STYLES,
     slug,
@@ -188,7 +188,7 @@ function pageData(
     part: cleanPart(url.searchParams.get("part")),
     mobile: page.mobile,
     mainPage: page.mainPage,
-    vibe: isVibe(vibe) ? vibe : "auto",
+    vibe: vibeFromParam(url.searchParams.get("vibe"), VIBES) ?? "auto",
     analytics,
   };
 }
@@ -220,10 +220,10 @@ function ourUrl(target: URL, here: URL): string {
   if (!m || !target.pathname.startsWith("/wiki/")) return target.toString();
   const out = new URL(target.pathname + target.search + target.hash, here.origin);
   if (m[1] !== "en") out.searchParams.set("lang", m[1]);
-  for (const k of ["vibe", "view"]) {
-    const v = here.searchParams.get(k);
-    if (v !== null) out.searchParams.set(k, v);
-  }
+  const vibe = vibeFromParam(here.searchParams.get("vibe"), VIBES);
+  if (vibe) out.searchParams.set("vibe", vibeParam(VIBES[vibe]));
+  const view = here.searchParams.get("view");
+  if (view !== null) out.searchParams.set("view", view);
   return out.toString();
 }
 

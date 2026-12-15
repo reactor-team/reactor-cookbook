@@ -1159,7 +1159,7 @@ function Episode(props: {
                         <span className="wtv-end-next-label">Continue: part {heldPart.n}</span>
                       </button>
                     ) : heldPart ? (
-                      <a className="wtv-btn wtv-btn-primary wtv-end-next" href={watchHref(heldPart.article, page.lang, vibe)} title={heldPart.article.title}>
+                      <a className="wtv-btn wtv-btn-primary wtv-end-next" href={watchHref(heldPart.article, page.lang, VIBES[vibe])} title={heldPart.article.title}>
                         <span aria-hidden="true">▶</span>
                         <span className="wtv-end-next-label">Watch next: {heldPart.article.title}</span>
                       </a>
@@ -1171,7 +1171,7 @@ function Episode(props: {
                       </button>
                     ) : (
                       nextUp && (
-                        <a className="wtv-btn wtv-btn-primary wtv-end-next" href={watchHref(nextUp, page.lang, vibe)} title={nextUp.about ? `${nextUp.title}: ${nextUp.about}` : nextUp.title}>
+                        <a className="wtv-btn wtv-btn-primary wtv-end-next" href={watchHref(nextUp, page.lang, VIBES[vibe])} title={nextUp.about ? `${nextUp.title}: ${nextUp.about}` : nextUp.title}>
                           <span aria-hidden="true">▶</span>
                           <span className="wtv-end-next-label">Watch next: {nextUp.title}</span>
                         </a>
@@ -1185,10 +1185,10 @@ function Episode(props: {
                     )}
                     <button type="button" className="wtv-btn wtv-end-back" onClick={() => void close()}>← Back to the article</button>
                   </div>
-                  <Topics lang={page.lang} vibe={vibe} except={[page.title, ...parts.map((p) => p.article.title), ...(nextUp ? [nextUp.title] : [])]} heading={heldPart || nextUp || nextPart ? "Or watch something else" : "What to watch next"} />
+                  <Topics lang={page.lang} style={VIBES[vibe]} except={[page.title, ...parts.map((p) => p.article.title), ...(nextUp ? [nextUp.title] : [])]} heading={heldPart || nextUp || nextPart ? "Or watch something else" : "What to watch next"} />
                   <div className="wtv-end-share">
                     <span className="wtv-end-share-label">Share this episode</span>
-                    <ShareLink url={watchUrl({ slug: endedPart.article.slug, lang: page.lang }, vibe)} video={shareVideo ? episodeFile : null} />
+                    <ShareLink url={watchUrl({ slug: endedPart.article.slug, lang: page.lang }, vibe === "auto" ? null : VIBES[vibe])} video={shareVideo ? episodeFile : null} />
                   </div>
                   {/* The episode is an adaptation of the article, so it says so as CC BY-SA asks (src/shared/credit.ts). A div, so short screens that drop the card's paragraphs keep it. */}
                   <div className="wtv-end-license">

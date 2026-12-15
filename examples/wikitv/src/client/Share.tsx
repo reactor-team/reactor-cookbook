@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { vibeParam } from "../shared/vibe-link";
 import { track } from "./analytics";
 
 // Sharing an episode, from the end card. What a friend gets is the link, which
@@ -7,11 +8,11 @@ import { track } from "./analytics";
 // device's own share sheet opens, with the video attached where the browser can
 // hand over a file, so it can go to Messages, Instagram, TikTok and the like.
 
-/** The link that opens this article on WikiTV and starts an episode. */
-export function watchUrl(page: { slug: string; lang: string }, vibe: string): string {
+/** The link that opens this article on WikiTV and starts an episode, in this show style unless it is null. */
+export function watchUrl(page: { slug: string; lang: string }, style: { label: string } | null): string {
   const url = new URL(`/wiki/${encodeURI(page.slug).replace(/[?#]/g, encodeURIComponent)}`, location.origin);
   url.searchParams.set("watch", "1");
-  if (vibe !== "auto") url.searchParams.set("vibe", vibe);
+  if (style) url.searchParams.set("vibe", vibeParam(style));
   if (page.lang !== "en") url.searchParams.set("lang", page.lang);
   return url.toString();
 }

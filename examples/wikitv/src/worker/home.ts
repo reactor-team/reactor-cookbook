@@ -14,7 +14,8 @@ import { UA } from "./article";
 import { APP, reactorUrl } from "../shared/config";
 import { markSvg } from "../shared/mark";
 import { INDEPENDENT, LICENSE } from "../shared/credit";
-import { VIBES, type Analytics } from "../shared/show";
+import { VIBES, type Analytics, type Vibe } from "../shared/show";
+import { vibeParam } from "../shared/vibe-link";
 import { TOPICS } from "../shared/topics";
 
 /** How many articles the line-up shows. */
@@ -74,7 +75,9 @@ async function articleCount(): Promise<number | null> {
   }
 }
 
-const watchHref = (title: string, vibe?: string) => `${wikiPath(title)}?watch=tv${vibe ? `&vibe=${encodeURIComponent(vibe)}` : ""}`;
+/** `vibe=…` for a link that opens an article in this show style. */
+const vibeQuery = (vibe: Vibe) => new URLSearchParams({ vibe: vibeParam(VIBES[vibe]) }).toString();
+const watchHref = (title: string, vibe?: Vibe) => `${wikiPath(title)}?watch=tv${vibe ? `&${vibeQuery(vibe)}` : ""}`;
 
 /**
  * One article of the line-up: its picture framed as Wikipedia frames a thumbnail, with the play mark,
@@ -90,7 +93,7 @@ const thumb = (p: Pick, i: number) => `
         </li>`;
 
 /** The article the hero shows becoming an episode, and the episode frame it shows (public/intro-preview.jpg is from it). */
-const DEMO = { title: "Octopus", vibe: "noir", line: "Three hearts. Blue blood. No bones. This suspect slips through any lock in town." };
+const DEMO = { title: "Octopus", vibe: "noir" as Vibe, line: "Three hearts. Blue blood. No bones. This suspect slips through any lock in town." };
 /** A few articles to try from the hero: each opens the article, with its Watch button. */
 const TRY = ["Octopus", "Emu War", "Tetris"];
 
@@ -109,7 +112,7 @@ export async function home(url: URL, dev: boolean, env: Env, analytics: Analytic
     .map(([v, s], i) => {
       const topic = topics[i % Math.max(1, topics.length)]?.title;
       return topic
-        ? `<li><a class="wtv-home-style" href="${watchHref(topic, v)}" title="Watch ${esc(topic)} as ${esc(s.label)}"><span aria-hidden="true">${s.emoji}</span>${esc(s.label)}</a></li>`
+        ? `<li><a class="wtv-home-style" href="${watchHref(topic, v as Vibe)}" title="Watch ${esc(topic)} as ${esc(s.label)}"><span aria-hidden="true">${s.emoji}</span>${esc(s.label)}</a></li>`
         : `<li><span class="wtv-home-style"><span aria-hidden="true">${s.emoji}</span>${esc(s.label)}</span></li>`;
     })
     .join("");
@@ -167,7 +170,7 @@ ${styleTags(dev)}
         ${busy ? `<p class="wtv-home-busy" role="status"><b>Busy right now.</b> ${esc(busy)}</p>` : ""}
         <p class="wtv-home-try">Or try ${TRY.map((t) => `<a href="${wikiPath(t)}">${esc(t)}</a>`).join(" · ")} · <a href="/wiki/Special:Random">a random article</a></p>
       </div>
-      <a class="wtv-home-demo" href="${wikiPath(DEMO.title)}?vibe=${DEMO.vibe}" title="Open ${esc(DEMO.title)}, and press Watch" aria-label="An example: the ${esc(DEMO.title)} article, and its episode as a film noir">
+      <a class="wtv-home-demo" href="${wikiPath(DEMO.title)}?${vibeQuery(DEMO.vibe)}" title="Open ${esc(DEMO.title)}, and press Watch" aria-label="An example: the ${esc(DEMO.title)} article, and its episode as a film noir">
         <span class="wtv-home-demo-page" aria-hidden="true">
           <span class="wtv-home-demo-head"><span class="wtv-home-demo-title">${esc(DEMO.title)}</span><span class="wtv-home-chip wtv-home-demo-watch">▶ Watch</span></span>
           <span class="wtv-home-demo-from">From the Wikipedia article</span>
@@ -180,7 +183,7 @@ ${styleTags(dev)}
             <span class="wtv-home-demo-name">${esc(DEMO.title)}</span>
             <span class="wtv-home-demo-line">${esc(DEMO.line)}</span>
           </span>
-          <span class="wtv-home-demo-caption"><span aria-hidden="true">${VIBES[DEMO.vibe as keyof typeof VIBES].emoji}</span>&nbsp; The same article, as a ${esc(VIBES[DEMO.vibe as keyof typeof VIBES].label.toLowerCase())}</span>
+          <span class="wtv-home-demo-caption"><span aria-hidden="true">${VIBES[DEMO.vibe].emoji}</span>&nbsp; The same article, as a ${esc(VIBES[DEMO.vibe].label.toLowerCase())}</span>
         </span>
       </a>
     </section>

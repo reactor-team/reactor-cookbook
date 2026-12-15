@@ -4,6 +4,7 @@
 // the browser like the end card's topics (Topics.tsx), in the article's language.
 
 import { TOPICS } from "../shared/topics";
+import { vibeParam } from "../shared/vibe-link";
 
 /** An article the channel can go on to. */
 export type Article = { slug: string; title: string; picture?: string; about?: string };
@@ -56,8 +57,8 @@ export async function relatedArticle(lang: string, from: string, seen: string[])
 }
 
 /** The link that opens an article straight on the TV, in this language and show style. */
-export function watchHref(article: Pick<Article, "slug">, lang: string, vibe: string): string {
-  const q = new URLSearchParams({ watch: "tv", vibe });
+export function watchHref(article: Pick<Article, "slug">, lang: string, style: { label: string }): string {
+  const q = new URLSearchParams({ watch: "tv", vibe: vibeParam(style) });
   if (lang !== "en") q.set("lang", lang);
   return `/wiki/${encodeURIComponent(article.slug)}?${q}`;
 }

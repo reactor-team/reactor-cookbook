@@ -15,6 +15,8 @@ import type { Chapter, Plan, Script, Shot } from "./schemas";
 // (a telenovela's love story, a noir's case), `broll` is the footage its crew shoots, and
 // `delivery` is how the host performs every line. A style with `forChildren` is a children's show: a topic
 // that isn't one to tell children is played as a plain documentary instead (see SENSITIVITY_SYSTEM).
+// The `label` is also what a link says (?vibe=nature+doc, see vibe-link.ts): rename one, and links with its
+// old name open with no style.
 export const VIBES = {
   auto: {
     label: "Surprise me",

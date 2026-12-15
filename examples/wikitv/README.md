@@ -380,7 +380,8 @@ limit on how fast anyone can ask.
   emoji, a `hint` (the format, its host and its moves: how it opens, turns and
   signs off), a `frame` (how the format recasts the true story: a telenovela's
   love story, a noir's case), the `broll` its crew shoots, and the host's
-  `delivery`.
+  `delivery`. A link picks a style by its label in lower case:
+  `?vibe=animated`, `?vibe=nature+doc`.
 - **Pacing:** `EPISODE` in `src/shared/config.ts`. If clips take longer to film
   than to play, queue more ahead.
 - **Language model:** `PLAN_MODEL`, `SCRIPT_MODEL` and `DIRECTOR_MODEL` in

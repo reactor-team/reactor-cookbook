@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { Vibe } from "../shared/show";
 import { TOPICS } from "../shared/topics";
+import { vibeParam } from "../shared/vibe-link";
 
 /** How many thumbnails the end card shows, and how many topics are asked about to fill them. */
 const SHOWN = 5;
@@ -14,7 +14,7 @@ type Page = { title: string; missing?: boolean; thumbnail?: { source: string }; 
  * API, from the browser. In another language the same request asks for each
  * article's title there, and a topic that language has no article on is left out.
  */
-async function pickTopics(lang: string, vibe: Vibe, except: string[]): Promise<Topic[]> {
+async function pickTopics(lang: string, style: { label: string }, except: string[]): Promise<Topic[]> {
   const titles = TOPICS.filter((t) => !except.includes(t))
     .map((t) => ({ t, at: Math.random() }))
     .sort((a, b) => a.at - b.at)
@@ -24,7 +24,7 @@ async function pickTopics(lang: string, vibe: Vibe, except: string[]): Promise<T
   const query = new URLSearchParams({ action: "query", format: "json", formatversion: "2", origin: "*", redirects: "1", titles: titles.join("|"), prop: "pageimages", piprop: "thumbnail", pithumbsize: "320", pilimit: "max", ...there });
   const res = await fetch(`https://en.wikipedia.org/w/api.php?${query}`);
   const pages = ((await res.json()) as { query?: { pages?: Page[] } }).query?.pages ?? [];
-  const link = new URLSearchParams({ watch: "tv", vibe });
+  const link = new URLSearchParams({ watch: "tv", vibe: vibeParam(style) });
   if (lang !== "en") link.set("lang", lang);
   return pages
     .flatMap((p) => {
@@ -36,17 +36,17 @@ async function pickTopics(lang: string, vibe: Vibe, except: string[]): Promise<T
 }
 
 /** The end card's gallery: what to watch next. Nothing is shown until the pictures' addresses arrive, or if they never do. */
-export function Topics({ lang, vibe, except, heading = "What to watch next" }: { lang: string; vibe: Vibe; except: string[]; heading?: string }) {
+export function Topics({ lang, style, except, heading = "What to watch next" }: { lang: string; style: { label: string }; except: string[]; heading?: string }) {
   const [topics, setTopics] = useState<Topic[]>([]);
   // Asked once per card: `except` is a new array on every render.
   const skip = except.join("|");
   useEffect(() => {
     let wanted = true;
-    pickTopics(lang, vibe, skip.split("|")).then((t) => wanted && setTopics(t), () => {});
+    pickTopics(lang, style, skip.split("|")).then((t) => wanted && setTopics(t), () => {});
     return () => {
       wanted = false;
     };
-  }, [lang, vibe, skip]);
+  }, [lang, style, skip]);
   if (!topics.length) return null;
   return (
     <section className="wtv-topics-box" aria-labelledby="wtv-topics-title">

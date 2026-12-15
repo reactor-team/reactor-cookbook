@@ -77,7 +77,7 @@ let clientSrc = null;
 let articleHtml = "";
 
 await check("article page is proxied with the client injected", async () => {
-  const { html, data } = await pageData("/wiki/Octopus?vibe=scifi");
+  const { html, data } = await pageData("/wiki/Octopus?vibe=sci-fi");
   articleHtml = html;
   expect(data.watchable === true, "the page is not marked watchable");
   expect(data.slug === "Octopus" && data.lang === "en", `page data names ${data.slug} (${data.lang})`);
@@ -161,8 +161,9 @@ await check("phones get the mobile layout, and the view toggle is remembered", a
 });
 
 await check("?watch and ?vibe links", async () => {
-  const { data } = await pageData("/wiki/Octopus?watch&vibe=noir");
+  const { data } = await pageData("/wiki/Octopus?watch&vibe=film+noir");
   expect(data.autoWatch === true && data.vibe === "noir", `autoWatch ${data.autoWatch}, vibe ${data.vibe}`);
+  expect((await pageData("/wiki/Octopus?vibe=kids")).data.vibe === "kids", "a link with a show style's old name does not select it");
   expect((await pageData("/wiki/Octopus?vibe=nonsense")).data.vibe === "auto", "an unknown show style is not ignored");
 });
 

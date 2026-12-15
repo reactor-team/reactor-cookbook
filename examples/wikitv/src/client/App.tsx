@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PageData, Vibe } from "../shared/show";
+import { vibeParam } from "../shared/vibe-link";
 import { signInResult, status as siteStatus, tokenSource, type Status } from "./access";
 import { closingBy, setContext, track, type ClosedBy } from "./analytics";
 import type { Mode, OnAir } from "./Episode";
@@ -146,7 +147,7 @@ export function App({ page }: { page: PageData }) {
     track("language_changed", { from: page.lang, to: lang });
     const q = new URLSearchParams();
     if (lang !== "en") q.set("lang", lang);
-    if (vibe !== "auto") q.set("vibe", vibe);
+    if (vibe !== "auto") q.set("vibe", vibeParam(VIBES[vibe]));
     // Picked on the TV: the episode starts again in that language.
     if (stage !== "idle") {
       q.set("watch", "1");
@@ -218,7 +219,7 @@ export function App({ page }: { page: PageData }) {
     closeIntro();
     track("featured_watched", { source, vibe });
     const q = new URLSearchParams({ watch: "1" });
-    if (vibe !== "auto") q.set("vibe", vibe);
+    if (vibe !== "auto") q.set("vibe", vibeParam(VIBES[vibe]));
     if (page.lang !== "en") q.set("lang", page.lang);
     location.href = `${featured.path}?${q}`;
   }
@@ -245,6 +246,16 @@ export function App({ page }: { page: PageData }) {
     track(signInResult === "ok" ? "signed_in" : "signin_failed", signInResult === "ok" ? undefined : { reason: signInResult });
     const url = new URL(location.href);
     url.searchParams.delete("signin");
+    history.replaceState(history.state, "", url);
+  }, []);
+
+  // A link with a style's old name (?vibe=kids), or one typed another way: the address takes the name the
+  // picker shows, so that is what gets copied.
+  useEffect(() => {
+    const url = new URL(location.href);
+    const name = vibeParam(VIBES[page.vibe]);
+    if (!url.searchParams.has("vibe") || url.searchParams.get("vibe") === name) return;
+    url.searchParams.set("vibe", name);
     history.replaceState(history.state, "", url);
   }, []);
 
@@ -402,7 +413,7 @@ export function App({ page }: { page: PageData }) {
     }
     const url = new URL(location.href);
     if (v === "auto") url.searchParams.delete("vibe");
-    else url.searchParams.set("vibe", v);
+    else url.searchParams.set("vibe", vibeParam(VIBES[v]));
     history.replaceState(history.state, "", url);
   }
 
