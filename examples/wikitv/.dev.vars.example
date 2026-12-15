@@ -1,0 +1,38 @@
+# Copy to .dev.vars for local development. In production, set these with
+# `npx wrangler secret put <NAME>`. Never commit real values.
+
+# Required. Stays in the Worker and is exchanged for short-lived, session-scoped
+# tokens in src/worker/api.ts. Make one at https://reactor.inc under API Keys.
+REACTOR_API_KEY=rk_your_api_key_here
+
+# Optional, and the one language-model key: OpenRouter (https://openrouter.ai/keys). The
+# planner and the script editor run DeepSeek V4.1 Flash on OpenRouter's fastest host, which
+# plans an episode in 3-4 s for about 2 cents. Without it they run the same DeepSeek on
+# Workers AI, with no key, in 17-26 s. See PLAN_MODEL in wrangler.jsonc.
+# OPENROUTER_API_KEY=sk-or-...
+
+# Every other model runs on your Cloudflare account, over the Worker's AI binding. The
+# director and the picture checks call Gemini through Cloudflare AI Gateway: load AI
+# Gateway credits on the account (unified billing), or store a Google AI Studio key in
+# the gateway (BYOK). Without either, those two fall back to Workers AI. See
+# src/worker/llm.ts.
+
+# Optional: use a named gateway instead of the account's "default" one.
+# AI_GATEWAY_ID=
+
+# Optional: free episodes a visitor gets a day on your Reactor account, in place of
+# ACCESS.freeEpisodes in src/shared/config.ts (3). 0 for no limit. Local dev has no limit
+# unless this is set: set it to try the card that asks for the visitor's own Reactor key.
+# FREE_EPISODES=
+
+# Optional, production only: your own domain (for example example.com). Page visits on
+# any other host, such as the workers.dev address or www., are redirected there.
+# CANONICAL_HOST=
+
+# Optional: usage analytics with PostHog. Your project's public key (phc_…). Without it the
+# app loads no analytics code and sends nothing. Events go through /ingest on your own
+# domain to PostHog; src/client/analytics.ts lists them.
+# POSTHOG_KEY=
+# Optional: PostHog's ingestion host. Default https://us.i.posthog.com (EU: https://eu.i.posthog.com).
+# POSTHOG_HOST=
+
