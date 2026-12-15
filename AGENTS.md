@@ -108,6 +108,14 @@ review enforces them. Writing or reviewing a model, check that:
 A change to the weights folder's layout, or to where `load()` reads it, is at
 least a minor `model.version` bump.
 
+## Reactor MCP
+
+To read a developer's Reactor account (projects, deployments, instances, logs,
+usage, GPU capacity and pricing), connect **Reactor MCP** at
+`https://mcp.reactor.inc/mcp`. For docs search only, use **Reactor Docs MCP**
+at `https://docs.reactor.inc/mcp` (installed as `reactor-docs`). Setup is on
+the [MCP page](https://docs.reactor.inc/resources/mcp-server).
+
 ## Layout
 
 - `models/` — deployable models; each folder is a `reactor` CLI workspace
