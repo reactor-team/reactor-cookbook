@@ -4,6 +4,10 @@
 // canvas and the audio track while they play. The file is ready the moment the
 // episode ends: nothing is uploaded, and nothing is encoded twice.
 //
+// The file keeps the article's credit in the bottom left corner (creditLine() in
+// src/shared/credit.ts): the episode is adapted from a CC BY-SA article, and a
+// shared file has no page around it to say so.
+//
 // The recorder is paused while the TV waits for a late reel, so the file has
 // no frozen gaps. Only the captions and lower thirds stay out: they are page
 // elements on top of the video, not part of it.
@@ -36,10 +40,10 @@ export class EpisodeRecorder {
     return typeof MediaRecorder !== "undefined" && "captureStream" in HTMLCanvasElement.prototype && TYPES.some((t) => MediaRecorder.isTypeSupported(t));
   }
 
-  /** Start recording once the video knows its size. */
-  static async start(video: HTMLVideoElement, audio: MediaStreamTrack | null): Promise<EpisodeRecorder> {
+  /** Start recording once the video knows its size. `credit` is the line in the corner (creditLine()). */
+  static async start(video: HTMLVideoElement, audio: MediaStreamTrack | null, credit: string): Promise<EpisodeRecorder> {
     if (!video.videoWidth) await new Promise((resolve) => video.addEventListener("resize", resolve, { once: true }));
-    return new EpisodeRecorder(video, audio);
+    return new EpisodeRecorder(video, audio, credit);
   }
 
   /** "mp4" where the browser can write it (Chrome, Safari), otherwise "webm". */
@@ -51,6 +55,8 @@ export class EpisodeRecorder {
   private readonly audio: MediaStreamTrack | null;
   private readonly chunks: Blob[] = [];
   private readonly bug: HTMLCanvasElement;
+  private credit: HTMLCanvasElement;
+  private creditText: string;
   private frame = 0;
   private running = true;
   private reader: ReadableStreamDefaultReader<VideoFrame> | null = null;
@@ -59,10 +65,13 @@ export class EpisodeRecorder {
   private constructor(
     private readonly video: FrameVideo,
     audio: MediaStreamTrack | null,
+    credit: string,
   ) {
     this.canvas.width = video.videoWidth;
     this.canvas.height = video.videoHeight;
     this.bug = drawBug(this.canvas.height);
+    this.creditText = credit;
+    this.credit = drawCredit(credit, this.canvas.height);
     this.type = TYPES.find((t) => MediaRecorder.isTypeSupported(t))!;
     this.extension = this.type.startsWith("video/mp4") ? "mp4" : "webm";
     this.draw();
@@ -168,8 +177,38 @@ export class EpisodeRecorder {
     const margin = Math.round(h * 0.035);
     ctx.globalAlpha = 0.9;
     ctx.drawImage(this.bug, w - this.bug.width - margin, h - this.bug.height - margin);
+    // The article's credit, bottom left, on the bug's last line.
+    ctx.drawImage(this.credit, margin, h - this.credit.height - margin);
     ctx.globalAlpha = 1;
   }
+
+  /** Change the credit, if the article on air changes while the part records. */
+  setCredit(text: string) {
+    if (text === this.creditText) return;
+    this.creditText = text;
+    this.credit = drawCredit(text, this.canvas.height);
+  }
+}
+
+/** The article's credit, drawn once for a frame of the given height, in the bug's small type. */
+function drawCredit(text: string, frameHeight: number): HTMLCanvasElement {
+  const u = frameHeight / 100;
+  const size = 2.1 * u;
+  const pad = 1.6 * u; // room for the shadow, as the bug has
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d")!;
+  const font = `400 ${size}px ${FACE}`;
+  ctx.font = font;
+  canvas.width = Math.ceil(pad * 2 + ctx.measureText(text).width);
+  canvas.height = Math.ceil(pad * 2 + size);
+  ctx.font = font; // a canvas forgets its settings when it is resized
+  ctx.shadowColor = "rgba(0,0,0,.5)";
+  ctx.shadowBlur = 1.2 * u;
+  ctx.shadowOffsetY = 0.2 * u;
+  ctx.fillStyle = "rgba(250,252,255,.75)";
+  ctx.textBaseline = "alphabetic";
+  ctx.fillText(text, pad, pad + size * 0.8);
+  return canvas;
 }
 
 /** The station bug, drawn once for a frame of the given height: the mark, the name, and the site. */

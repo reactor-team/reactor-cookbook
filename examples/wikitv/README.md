@@ -16,7 +16,7 @@ and the later chapters are filmed while the earlier ones play.
 
 ## What it does
 
-- **It is Wikipedia.** The app shows the real Wikipedia page, with Wikipedia's
+- **Every Wikipedia article is here.** The app shows the real Wikipedia page, with Wikipedia's
   own layout, on your domain. `/wiki/Octopus` here is `/wiki/Octopus` on
   Wikipedia, so you can swap the domain in any article link. Links, search and
   other languages (`?lang=fr`) stay in the app, and an article in another
@@ -135,16 +135,16 @@ episode is prepared.
 - A Cloudflare account. The app runs as a Cloudflare Worker, and every language
   model but one runs on your account through its AI binding.
 - Optional, for speed: an [OpenRouter](https://openrouter.ai/keys) key, as
-  `OPENROUTER_API_KEY`. The planner and the script editor then run DeepSeek V4.1
-  Flash on OpenRouter's fastest host, and an episode is planned in 3 to 4
-  seconds, for about 2 cents. Without it they run the same model on Workers AI,
-  with no key, in 17 to 26 seconds.
-- AI Gateway credits on that account, for the director and the picture checks.
-  With credits, they use Gemini through
+  `OPENROUTER_API_KEY`. The planner, the script editor and the director then run
+  DeepSeek V4.1 Flash on Modal's fast tier through OpenRouter: an episode is
+  planned in 3 to 4 seconds and each shot written in about 1, for under a cent
+  an episode. Without it they run DeepSeek on Workers AI, with no key: a plan
+  takes 17 to 26 seconds.
+- AI Gateway credits on that account, for the face finder and the picture
+  checks. With credits, they use Gemini through
   [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/); a
   Google AI Studio key stored in the gateway works instead. Without either,
-  they use a model on Workers AI: it still works, but the shots are plainer and
-  a chapter sometimes has to be improvised.
+  they use a model on Workers AI, which finds faces less accurately.
 
 ## Run it
 
@@ -212,18 +212,19 @@ name your site (Wikimedia asks every client to identify itself), and
 | Name | Where | What it does |
 | --- | --- | --- |
 | `REACTOR_API_KEY` | secret | Exchanged in the Worker for a 30-minute token that can open one video session. It never reaches the browser. |
-| `PLAN_MODEL` | `wrangler.jsonc` | The planner's model, and the check for serious topics. Default `@cf/deepseek-ai/deepseek-v4.1-flash-1017`. |
+| `PLAN_MODEL` | `wrangler.jsonc` | The planner's model, and the check for serious topics. Default `openrouter/deepseek/deepseek-v4.1-flash-1214+modal/fast`. |
 | `SCRIPT_MODEL` | `wrangler.jsonc` | The script editor's model. Same default. |
-| `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model, called once per chapter. Default `google/gemini-3.5-flash-lite`. |
+| `DIRECTOR_MODEL` | `wrangler.jsonc` | The director's model, called once per chapter. Same default. |
 | `VISION_MODEL` | `wrangler.jsonc` | Finds the host's face in the video. Default `google/gemini-3.5-flash`. |
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
 | `EPISODES` | `wrangler.jsonc` | A Workers KV store that keeps each planned episode for a week (its plan, script edit and shots), so the next viewer of the same article and show style starts without a language-model call. `npm run deploy` creates it the first time. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
-| `ACCESS` | `src/shared/config.ts` | Free episodes a visitor gets a day on your Reactor account (3) and an address gets (10), how the TV waits when no GPU is free, and how long pages say the site is busy. See [Busy GPUs and free episodes](#busy-gpus-and-free-episodes). |
+| `ACCESS` | `src/shared/config.ts` | Free episodes a visitor gets a day on your Reactor account (5), an address gets (100) and signing in with Reactor adds (10), how the TV waits when no GPU is free, and how long pages say the site is busy. See [Busy GPUs and free episodes](#busy-gpus-and-free-episodes). |
 | `FREE_EPISODES` | optional var | Overrides `ACCESS.freeEpisodes`: `0` for no limit. Local dev has no limit unless `.dev.vars` sets it. |
 | `API_LIMIT` | `wrangler.jsonc` | Allows 90 calls per visitor per minute to the routes that run a language model (plan, script, director, face). An episode makes about 25. |
 | `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |
 | `CANONICAL_HOST` | optional secret | Your own domain. Page visits on any other host (workers.dev, `www.`) are redirected there. |
+| `SIGN_IN_CLIENT_ID`, `SIGN_IN_CLIENT_SECRET` | optional secrets | The OAuth application Reactor registers for your site on its sign-in. Turn on signing in with Reactor for more free episodes. See [Busy GPUs and free episodes](#busy-gpus-and-free-episodes). |
 | `POSTHOG_KEY` | optional secret | A PostHog project key (`phc_…`). Turns on usage analytics: pageviews and episode events, sent through `/ingest` on your domain. Off without it. |
 | `POSTHOG_HOST` | optional secret | PostHog's ingestion host. Default `https://us.i.posthog.com`; `https://eu.i.posthog.com` for the EU cloud. |
 
@@ -286,16 +287,37 @@ minutes: the home page and the bar on every article then say "Busy right now"
 before anyone presses Watch. To raise your account's limits, write to Reactor
 support.
 
-**Free episodes.** A visitor (a browser, counted for a day in a cookie) can start 3
+**Free episodes.** A visitor (a browser, counted for a day in a cookie) can start 5
 episodes on your account, and an address (an IPv4 address or an IPv6 network,
-counted for a day in the `EPISODES` store) can start 10. After that the TV asks them to make a Reactor account
-and add its API key (`POST /api/key`): their episodes are then filmed and
-billed on their account, with no limit. The key is checked with Reactor, kept in
+counted for a day in the `EPISODES` store) can start 100. After that the TV asks them to sign in with
+Reactor for 10 more a day (see **Signing in** below), and after those, to add the API key of a Reactor
+account (`POST /api/key`): their episodes are then filmed and billed on their account, with no limit. The key is checked with Reactor, kept in
 a cookie that the page's scripts cannot read (`HttpOnly`, `SameSite=Strict`),
 and sent only to this site's `/api/` routes, where the Worker swaps it for a
 session token as it does your own. The Worker stores no key: it is a cookie in
 the visitor's browser. Set `ACCESS.freeEpisodes` to `0`, or the `FREE_EPISODES`
 variable, for no limit.
+
+**Signing in** (`src/worker/signin.ts`) gives a visitor `ACCESS.signedInEpisodes`
+(10) more free episodes a day, on your account, after the free ones. It only says
+who they are: their episodes still run on your key, and the count of the extra
+ones is kept in this app's `EPISODES` store under the person, not at Reactor, so
+clearing cookies or changing networks doesn't give them more. **Sign in with
+Reactor** takes them to Reactor's own sign-in, where they sign in or make an
+account (Google, GitHub or email), and back to their episode. The first time,
+Reactor asks them to share their email address with the site. The Worker asks
+Reactor who they are, drops the token, and keeps only a keyed hash of their
+Reactor user ID: in a signed cookie in the visitor's browser (30 days,
+`HttpOnly`) and in the count's key in the store. It keeps no token, no email and
+no name.
+
+Signing in needs an OAuth application that Reactor registers on its sign-in
+(Clerk) for your site, with the return address `https://<your site>/api/signin/back`.
+It gives a client ID and secret, the Worker's `SIGN_IN_CLIENT_ID` and
+`SIGN_IN_CLIENT_SECRET`. Without them signing in is off, and the TV asks for a
+key straight after the free episodes. Reactor sends a visitor back only to the
+registered address, so a real sign-in works on the deployed site, not locally.
+Set `ACCESS.signedInEpisodes` to `0` to turn signing in off as well.
 
 A visitor's own count is a cookie too, and alone it is a nudge, not a lock:
 clearing cookies, a private window or a script that sends none starts it again.
@@ -321,6 +343,7 @@ limit on how fast anyone can ask.
 | `src/worker/home.ts` | The home page: the hero (search, and an article becoming an episode), the steps, ten articles from `src/shared/topics.ts` (other ones on every visit) and the show styles. |
 | `src/worker/api.ts` | `/api/episode` (the planner, the script editor and the director, as one stream), and the picture, print and face routes. |
 | `src/worker/access.ts` | The session token, each visitor's free episodes, and their own Reactor key. |
+| `src/worker/signin.ts` | Signing in with Reactor, for more free episodes: the way to Reactor's sign-in and back, and the signed cookie. |
 | `src/worker/capacity.ts` | The note that Reactor has no GPU free, which pages show before Watch is pressed. |
 | `src/worker/article.ts` | Fetches an article's text and pictures for the planner. |
 | `src/worker/llm.ts` | Chooses the language model. |
@@ -362,8 +385,8 @@ limit on how fast anyone can ask.
   than to play, queue more ahead.
 - **Language model:** `PLAN_MODEL`, `SCRIPT_MODEL` and `DIRECTOR_MODEL` in
   `wrangler.jsonc`. An id that starts with `@cf/` runs on Workers AI; an
-  `openrouter/…` id runs on OpenRouter (`:nitro` for its fastest host,
-  `@ultrafast` for a service tier); a `google/…`, `openai/…`, `anthropic/…` or
+  `openrouter/…` id runs on OpenRouter (`+modal/fast` to ask for named hosts
+  first, `:nitro` for its fastest host, `@ultrafast` for a service tier); a `google/…`, `openai/…`, `anthropic/…` or
   `meta/…` id runs through Cloudflare AI Gateway. If an OpenRouter model fails,
   DeepSeek on Workers AI steps in; if the planner's model fails, Claude Haiku 5.5
   (`GATEWAY_FALLBACK` in `src/worker/llm.ts`), and gpt-oss-20b on Workers AI
@@ -402,6 +425,11 @@ The director's continuity rules are adapted from
 
 Article text and pictures come from Wikipedia while the app runs and are
 available under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
-The screenshots show Wikipedia's [Octopus](https://en.wikipedia.org/wiki/Octopus)
-article; the video frames in them are generated. WikiTV is not affiliated with
-the Wikimedia Foundation.
+An episode is adapted from its article by AI, and is shared under the same
+license: its end card and the corner of a downloaded file credit the article.
+Only pictures from Wikimedia Commons, which holds free files alone, go to the
+video model. The screenshots show Wikipedia's
+[Octopus](https://en.wikipedia.org/wiki/Octopus) article; the video frames in
+them are generated. "Wikipedia" is a trademark of the Wikimedia Foundation.
+WikiTV is independent, and not affiliated with or endorsed by Wikipedia or the
+Wikimedia Foundation.

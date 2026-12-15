@@ -33,21 +33,25 @@
     { "name": "API_LIMIT", "namespace_id": "4202", "simple": { "limit": 90, "period": 60 } }
   ],
   "vars": {
-    // DeepSeek V4.1 Flash on OpenRouter's fastest host (Fireworks' ultrafast tier): a plan in 3-4 s
-    // instead of 17-26 s on Workers AI, for about 2 cents. Needs the OPENROUTER_API_KEY secret; without
-    // it, the same DeepSeek runs on Workers AI, with no key and no credits ("@cf/deepseek-ai/…").
-    "PLAN_MODEL": "openrouter/deepseek/deepseek-v4.1-flash-1017@ultrafast",
-    "DIRECTOR_MODEL": "google/gemini-3.5-flash-lite",
-    // Rewrites the planned voiceover as one script, as soon as the plan is written (under 1 s here, about 3 s on Workers AI).
-    "SCRIPT_MODEL": "openrouter/deepseek/deepseek-v4.1-flash-1017@ultrafast",
+    // DeepSeek V4.1 Flash (the 1214 release) on OpenRouter, on Modal's fast tier ("+modal/fast"): a plan in
+    // 3-4 s for about $0.002, a shot in about 1 s for under $0.001, the script edit in under 1 s. About
+    // $0.008 an episode's writing, against $0.033 with Fireworks' ultrafast tier and Gemini as director.
+    // Needs the OPENROUTER_API_KEY secret; without it, DeepSeek runs on Workers AI, with no key and no
+    // credits ("@cf/deepseek-ai/…"), more slowly.
+    "PLAN_MODEL": "openrouter/deepseek/deepseek-v4.1-flash-1214+modal/fast",
+    // Rewrites the planned voiceover as one script, as soon as the plan is written.
+    "SCRIPT_MODEL": "openrouter/deepseek/deepseek-v4.1-flash-1214+modal/fast",
+    // Writes each chapter's shot, once per chapter.
+    "DIRECTOR_MODEL": "openrouter/deepseek/deepseek-v4.1-flash-1214+modal/fast",
     // Finds the host's face in the video, to keep the host the same.
     // Gemini 3.5 Flash boxes faces far more accurately than Flash Lite.
     "VISION_MODEL": "google/gemini-3.5-flash"
   },
   "observability": { "enabled": true }
   // Secret (npx wrangler secret put <NAME>): REACTOR_API_KEY.
-  // Optional: OPENROUTER_API_KEY, for the fast planner and script editor above.
+  // Optional: OPENROUTER_API_KEY, for the fast planner, script editor and director above.
   // Optional: FREE_EPISODES, free episodes a visitor gets a day (default: ACCESS.freeEpisodes in src/shared/config.ts).
   // Optional: POSTHOG_KEY (and POSTHOG_HOST) for usage analytics; see .dev.vars.example.
+  // Optional: SIGN_IN_CLIENT_ID and SIGN_IN_CLIENT_SECRET, for signing in with Reactor; see .dev.vars.example.
   // Locally they come from .dev.vars.
 }

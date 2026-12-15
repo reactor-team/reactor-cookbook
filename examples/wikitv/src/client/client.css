@@ -219,6 +219,10 @@ button.wtv-fork:focus-visible, a.wtv-powered:focus-visible { outline: 2px solid 
 #wtv-page a.wtv-powered-footer:hover { color: #000; }
 .wtv-powered-footer .wtv-r-word { width: 74px; height: 11px; }
 .wtv-footer-note { font-size: 12px; color: var(--wtv-text-subtle); }
+/* Above every proxied page: a hatnote, set as Wikipedia sets its own ("For other uses, see…"), saying
+   this copy is not Wikipedia's and linking to the original (hatnote() in src/worker/wiki.ts). */
+.wtv-hatnote { margin: 0 0 .5em; padding-left: 1.6em; font-style: italic; font-size: inherit; line-height: 1.6; }
+.skin-minerva .wtv-hatnote { margin: .5em 0; padding: 0; font-size: 13px; }
 
 /* ---- the theater ----
    Watch turns the window into a Wikipedia page whose content is a TV: the bar
@@ -680,6 +684,8 @@ ul.wtv-steps li.doing { color: var(--wtv-text); font-weight: 700; }
 .wtv-topics-box h3 { margin: 0 0 8px; padding: 0; border: 0; font: 700 14px/1.4 var(--wtv-sans); color: var(--wtv-text); }
 .wtv-topics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 .wtv-topics .wtv-print:hover .wtv-print-title { color: var(--wtv-link); text-decoration: underline; }
+/* The article's credit and license (src/shared/credit.ts): small, but never dropped. */
+.wtv-end-license { margin-top: 14px; font: 12px/1.5 var(--wtv-sans); color: var(--wtv-text-subtle); }
 .wtv-end-credit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--wtv-border-muted); }
 /* Technical difficulties: the kicker in Codex's red. */
 .wtv-overlay:not(.wtv-ended) .wtv-end-kicker { color: var(--wtv-red-text); font-weight: 700; }
@@ -1205,4 +1211,8 @@ a.wtv-home-btn-primary:active { background: var(--wtv-blue-active); border-color
 .wtv-gate-form input:focus { outline: 0; border-color: var(--wtv-blue); box-shadow: inset 0 0 0 1px var(--wtv-blue); }
 .wtv-end-card p.wtv-gate-problem { color: var(--wtv-red-text); }
 .wtv-end-card p.wtv-gate-small { font-size: 12.5px; color: var(--wtv-text-subtle); }
+/* The sign-in card's note sits under its buttons. */
+.wtv-gate .wtv-end-actions + p.wtv-gate-small { margin: 14px 0 0; }
+/* On a phone the card's buttons stack, each as wide as the card, so the main one is easy to reach. */
+@container (max-width: 480px) { .wtv-gate .wtv-end-actions > .wtv-btn { flex: 1 1 100%; } }
 .wtv-home-busy { margin: 12px 0 0; padding: 8px 12px; font-size: 14px; color: var(--wtv-text); background: #fef6e7; border: 1px solid var(--wtv-amber); border-radius: var(--wtv-radius); }

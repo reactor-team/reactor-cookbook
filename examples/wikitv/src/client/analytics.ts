@@ -10,9 +10,13 @@
 //   episode_on_air      the first picture is up      { seconds_to_picture, chapters, serious }
 //   episode_ended       the last chapter played      { chapters, seconds }
 //   episode_failed      planning or the signal broke { message, stage }
-//   episode_refused     no episode could start       { reason: limit | busy | key | funds }
+//   episode_refused     no episode could start       { reason: signin | limit | busy | key | funds }
 //   episode_retried     Try again after a refusal, or Keep watching with a key  { vibe }
-//   gate_shown          the TV asked for the viewer's own Reactor key  { reason }
+//   gate_shown          the TV asked the viewer to sign in, or for their own Reactor key  { reason }
+//   signin_started      Sign in with Reactor was pressed
+//   signed_in           the viewer came back from Reactor signed in (never who they are)
+//   signin_failed       the viewer came back from Reactor not signed in  { reason: denied | failed }
+//   signed_out          Sign out of Reactor, in the TV's menu
 //   key_added           the viewer added their Reactor key (never the key itself)  { reason }
 //   episode_closed      the TV went off: once for each episode it tuned in (the one episode_started opened, and each
 //                       one started in its place by a new style, the next part or another try)  { by, on_air, ended, chapters_aired, chapters, seconds }
@@ -61,7 +65,8 @@ export function startAnalytics(config: Analytics | null | undefined, context: Re
         defaults: "2026-08-30",
         // One pageview per page load. Removing ?watch with replaceState is not a new page.
         capture_pageview: true,
-        // Anonymous visitors only: nobody signs in, so no person profiles.
+        // Anonymous visitors only, so no person profiles. Signing in with Reactor doesn't change that:
+        // analytics are never told who a visitor is.
         person_profiles: "identified_only",
         respect_dnt: true,
         // The named events above say what people do. Click autocapture on a

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { PageData, Vibe } from "../shared/show";
-import { status as siteStatus, tokenSource, type Status } from "./access";
+import { signInResult, status as siteStatus, tokenSource, type Status } from "./access";
 import { closingBy, setContext, track, type ClosedBy } from "./analytics";
 import type { Mode, OnAir } from "./Episode";
 import { Intro, introSeen, markIntroSeen } from "./Intro";
@@ -9,7 +9,7 @@ import { PoweredBy } from "./PoweredBy";
 import { episodeFeed } from "./feed";
 import { RemixButton, RemixPanel } from "./Remix";
 import { freezePage, hidePageBehind, pageIntoScreen, pageOutOfScreen, unfreezePage } from "./transitions";
-import { APP } from "../shared/config";
+import { ACCESS, APP } from "../shared/config";
 import { MARK_H, MARK_LINES, MARK_W } from "../shared/mark";
 
 // The TV, the player and the Pika H3 Flex SDK are most of this app's script, and only a visitor who
@@ -238,6 +238,16 @@ export function App({ page }: { page: PageData }) {
     }
   }, [page.watchable]);
 
+  // Back from signing in with Reactor (src/worker/signin.ts): note how it went, and take ?signin out of the
+  // address, so a reload or a shared link doesn't say it again. The TV says it (see Episode.tsx).
+  useEffect(() => {
+    if (!signInResult) return;
+    track(signInResult === "ok" ? "signed_in" : "signin_failed", signInResult === "ok" ? undefined : { reason: signInResult });
+    const url = new URL(location.href);
+    url.searchParams.delete("signin");
+    history.replaceState(history.state, "", url);
+  }, []);
+
   // Arriving with ?watch: let the page land, then start.
   useEffect(() => {
     // From the end card of another episode (?watch=tv) the article was served out of sight, and the TV comes
@@ -429,7 +439,9 @@ export function App({ page }: { page: PageData }) {
           ) : (
             <div className={`wtv-bar-tag${access?.busy || spent ? " wtv-bar-note" : ""}`} role={access?.busy || spent ? "status" : undefined}>
               {spent
-                ? "Today's free episodes are used: ▶ Watch goes on with a Reactor account"
+                ? access?.signIn
+                  ? `Today's free episodes are used: sign in with Reactor for ${ACCESS.signedInEpisodes} more`
+                  : "Today's free episodes are used: ▶ Watch goes on with a Reactor account"
                 : access?.busy
                   ? "Busy right now: an episode may be slow to start"
                   : featured

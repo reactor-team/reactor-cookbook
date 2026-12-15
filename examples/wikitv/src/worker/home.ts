@@ -9,10 +9,11 @@
 // (src/client/home.ts) counts the visit, and only when analytics are on.
 
 import { busyNotice } from "./capacity";
-import { styleTags } from "./wiki";
+import { TAG_LINE, styleTags } from "./wiki";
 import { UA } from "./article";
 import { APP, reactorUrl } from "../shared/config";
 import { markSvg } from "../shared/mark";
+import { INDEPENDENT, LICENSE } from "../shared/credit";
 import { VIBES, type Analytics } from "../shared/show";
 import { TOPICS } from "../shared/topics";
 
@@ -134,7 +135,7 @@ ${styleTags(dev)}
 <body>
 <div class="wtv-home">
   <header class="wtv-home-header">
-    <a class="wtv-home-logo" href="/" aria-label="${APP.station} home">${markSvg('class="wtv-mark"')}<span class="wtv-home-logo-text"><span class="wtv-home-word">${APP.station}</span><span class="wtv-home-tag">Wikipedia, now on TV</span></span></a>
+    <a class="wtv-home-logo" href="/" aria-label="${APP.station} home">${markSvg('class="wtv-mark"')}<span class="wtv-home-logo-text"><span class="wtv-home-word">${APP.station}</span><span class="wtv-home-tag">${TAG_LINE}</span></span></a>
     <form class="wtv-home-search" action="/w/index.php" method="get" role="search">
       <span class="wtv-home-search-field">
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12.2 13.6a7 7 0 1 1 1.4-1.4l5.4 5.4-1.4 1.4zM3 8a5 5 0 1 0 10 0A5 5 0 0 0 3 8"/></svg>
@@ -169,7 +170,7 @@ ${styleTags(dev)}
       <a class="wtv-home-demo" href="${wikiPath(DEMO.title)}?vibe=${DEMO.vibe}" title="Open ${esc(DEMO.title)}, and press Watch" aria-label="An example: the ${esc(DEMO.title)} article, and its episode as a film noir">
         <span class="wtv-home-demo-page" aria-hidden="true">
           <span class="wtv-home-demo-head"><span class="wtv-home-demo-title">${esc(DEMO.title)}</span><span class="wtv-home-chip wtv-home-demo-watch">▶ Watch</span></span>
-          <span class="wtv-home-demo-from">From Wikipedia, the free encyclopedia</span>
+          <span class="wtv-home-demo-from">From the Wikipedia article</span>
           ${demoPicture ? `<span class="wtv-home-demo-img"><img src="${esc(demoPicture)}" alt=""></span>` : ""}
           <span class="wtv-home-demo-lines"><i></i><i></i><i></i><i></i><i></i></span>
         </span>
@@ -208,7 +209,7 @@ ${styleTags(dev)}
   </main>
 
   <footer class="wtv-home-footer">
-    <p>Articles and pictures are from <a href="https://www.wikipedia.org/" rel="noopener">Wikipedia</a>, available under the <a href="https://creativecommons.org/licenses/by-sa/4.0/" rel="noopener">Creative Commons Attribution-ShareAlike License</a>. ${APP.station} is not affiliated with the Wikimedia Foundation.</p>
+    <p>Articles and pictures are from <a href="https://www.wikipedia.org/" rel="noopener">Wikipedia</a>, available under the <a href="${LICENSE.url}" rel="noopener">Creative Commons Attribution-ShareAlike License</a>. Episodes are adapted from them by AI and shared under the same license. ${INDEPENDENT}</p>
     <p class="wtv-home-footer-links"><a href="${reactor}" target="_blank" rel="noopener">Real-time video by Reactor</a><a href="${esc(APP.sourceUrl)}" target="_blank" rel="noopener">Make your own</a><a href="/wiki/Main_Page">Wikipedia&rsquo;s front page</a></p>
   </footer>
 </div>

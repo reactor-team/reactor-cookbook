@@ -52,7 +52,7 @@ export const EPISODE = {
 } as const;
 
 /**
- * Two separate things. Who gets a video session: `freeEpisodes` and `keyDays` (src/worker/access.ts).
+ * Two separate things. Who gets a video session: `freeEpisodes` to `keyDays` (src/worker/access.ts).
  * And what a viewer who is let in sees when Reactor has no GPU free: the rest (src/worker/capacity.ts,
  * and openSession() in src/client/Episode.tsx).
  */
@@ -62,14 +62,23 @@ export const ACCESS = {
    * Reactor API key, and their episodes run on their account. 0 for no limit. The Worker's
    * FREE_EPISODES variable overrides it (and turns the limit on in local dev, where it is off).
    */
-  freeEpisodes: 3,
+  freeEpisodes: 5,
   /**
    * Episodes one address (an IPv4 address, or an IPv6 network) may start a day on your account, whatever
    * its cookies say. A visitor's own count is a cookie, which a script can leave out; this one is kept
    * by the Worker, in the EPISODES store. Several people share an address (a home, an office, a phone
    * network), so it is higher than `freeEpisodes`: set it to the same number for a strict limit.
    */
-  freeEpisodesPerAddress: 10,
+  freeEpisodesPerAddress: 100,
+  /**
+   * More free episodes a day, on your account, for a visitor who signs in with Reactor (or makes a
+   * Reactor account, which is free). They come after the free ones, and are counted per person in the
+   * EPISODES store, whatever their cookies or address say (src/worker/signin.ts). Signing in also
+   * needs the SIGN_IN_CLIENT_ID and SIGN_IN_CLIENT_SECRET secrets. 0 turns it off.
+   */
+  signedInEpisodes: 10,
+  /** How long a sign-in lasts in the visitor's browser. */
+  signInDays: 30,
   /** How long pages say the site is busy after Reactor last had no GPU free. */
   busySeconds: 180,
   /**

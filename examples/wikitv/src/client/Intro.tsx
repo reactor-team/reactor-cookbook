@@ -82,17 +82,17 @@ export function Intro(props: {
           </span>
           <span className="wtv-preview-now">
             <span className="wtv-preview-title">Octopus</span>
-            <span className="wtv-preview-from">From Wikipedia, the free encyclopedia</span>
+            <span className="wtv-preview-from">From the Wikipedia article</span>
           </span>
           <span className="wtv-preview-cc">This just in: eight arms, three hearts, and an alibi for every one.</span>
         </div>
 
         <div className="wtv-intro-kicker">New channel</div>
         <h2 id="wtv-intro-title" className="wtv-intro-title">
-          This is Wikipedia. <em>It's also a TV.</em>
+          Any Wikipedia article. <em>Now a TV show.</em>
         </h2>
         <ol className="wtv-intro-steps">
-          <li><b>Browse</b> any article, exactly like Wikipedia.</li>
+          <li><b>Browse</b> any Wikipedia article, as you always do.</li>
           <li><b>Press ▶ Watch</b> up there.</li>
           <li>The page turns into a <b>TV episode</b>, written and filmed by AI live, while you watch. First picture in about 15 seconds.</li>
         </ol>

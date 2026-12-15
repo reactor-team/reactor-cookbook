@@ -3,6 +3,7 @@ import { z } from "zod";
 import { UA, articleLanguages, cleanLang, cleanPart, digest, digestBudget, fetchArticle, fullSections, type Article } from "./article";
 import { STILL_MODEL, llmCall, stillCall, visionCall } from "./llm";
 import { EPISODE } from "../shared/config";
+import { isCommons } from "../shared/credit";
 import {
   applyScript,
   assemblePrompt,
@@ -508,10 +509,10 @@ export async function languages(url: URL): Promise<Response> {
   return json({ languages: list }, 200, { "cache-control": "public, max-age=3600" });
 }
 
-/** Fetch a Wikimedia picture for the browser to use as a reference. Only Wikimedia hosts are allowed. */
+/** Fetch a picture for the browser to give the video model as a reference. Only free pictures, from Wikimedia Commons (isCommons()). */
 export async function image(url: URL): Promise<Response> {
   const src = url.searchParams.get("src") ?? "";
-  if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(src)) return new Response("Not a Wikimedia image.", { status: 400 });
+  if (!isCommons(src)) return new Response("Not a Wikimedia Commons image.", { status: 400 });
   const res = await fetch(src, { headers: { "User-Agent": UA }, cf: { cacheTtl: 86400, cacheEverything: true } });
   const type = res.headers.get("content-type") ?? "";
   if (!res.ok || !/^image\/(jpeg|png|webp)/.test(type)) return new Response("Image unavailable.", { status: 502 });

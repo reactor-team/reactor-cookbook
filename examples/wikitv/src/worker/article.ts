@@ -15,6 +15,7 @@ export type Article = {
 };
 
 import { APP, EPISODE } from "../shared/config";
+import { isCommons } from "../shared/credit";
 
 // Wikimedia asks every client to identify itself: set APP.userAgent in src/shared/config.ts.
 export const UA = APP.userAgent;
@@ -76,6 +77,7 @@ export async function fetchArticle(slug: string, langIn?: string): Promise<Artic
   for (const item of media?.items ?? []) {
     if (item.type !== "image" || !item.srcset?.length) continue;
     if (/\.(svg|gif|tiff?)$/i.test(item.title) && !item.leadImage) continue; // diagrams, logos, animations
+    if (!isCommons(item.srcset[0].src)) continue; // a file kept on one edition is often non-free (isCommons())
     pictures.push({
       index: pictures.length,
       section: item.section_id ?? 0,

@@ -97,10 +97,18 @@ await check("Wikipedia's own scripts are removed", async () => {
 
 await check("article links stay in the app", async () => {
   const local = (articleHtml.match(/<a\b[^>]*href="\/wiki\/[^"]+"/g) ?? []).length;
-  const away = articleHtml.match(/<a\b[^>]*href="(?:https?:)?\/\/[a-z-]+\.wikipedia\.org\/wiki\/[^"]*"/g) ?? [];
+  // The hatnote's "Read it on Wikipedia" is the one link meant to leave (checked below).
+  const away = articleHtml.replace(/<div class="wtv-hatnote[^]*?<\/div>/, "").match(/<a\b[^>]*href="(?:https?:)?\/\/[a-z-]+\.wikipedia\.org\/wiki\/[^"]*"/g) ?? [];
   expect(local >= 20, `only ${local} links to /wiki/ pages`);
   expect(away.length === 0, `${away.length} link(s) still go to Wikipedia, first: ${away[0]}`);
   return `${local} links`;
+});
+
+await check("the page says it is not Wikipedia, and links to Wikipedia's own", async () => {
+  const note = articleHtml.match(/<div class="wtv-hatnote[^]*?<\/div>/)?.[0];
+  expect(note, "no hatnote above the article (hatnote() in src/worker/wiki.ts)");
+  expect(/not run by Wikipedia/.test(note), "the hatnote doesn't say the site is not Wikipedia's");
+  expect(/href="https:\/\/en\.wikipedia\.org\/wiki\/Octopus"/.test(note), "the hatnote doesn't link to the article on Wikipedia");
 });
 
 await check("the client script loads", async () => {
@@ -186,7 +194,7 @@ await check("static files", async () => {
 await check("the site's status, and the routes behind it", async () => {
   const res = await fetch(`${base}/api/status`);
   const data = await res.json();
-  expect(res.ok && typeof data.busy === "boolean" && data.ownKey === false, `/api/status answers ${res.status} ${JSON.stringify(data)}`);
+  expect(res.ok && typeof data.busy === "boolean" && data.ownKey === false && data.signedIn === false && typeof data.signIn === "boolean", `/api/status answers ${res.status} ${JSON.stringify(data)}`);
   expect(data.tries === null || (Number.isInteger(data.tries.left) && data.tries.of > 0), `free episodes: ${JSON.stringify(data.tries)}`);
   // Neither of these reaches Reactor or changes a count.
   const key = await post("/api/key", { key: "not a key" });
@@ -196,14 +204,43 @@ await check("the site's status, and the routes behind it", async () => {
   return `${data.busy ? "busy" : "not busy"}, ${data.tries ? `${data.tries.left} of ${data.tries.of} free episodes left` : "no limit on episodes"}`;
 });
 
-await check("the image proxy serves Wikimedia pictures and nothing else", async () => {
+await check("signing in with Reactor: the way there, and back to this site only", async () => {
+  // A made-up signed-in cookie is no sign-in, and a way back this browser did not start signs nobody in.
+  const fake = await (await fetch(`${base}/api/status`, { headers: { cookie: "wtv_member=AAAAAAAAAAAAAAAAAAAAAA.9999999999.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" } })).json();
+  expect(fake.signedIn === false, "a made-up cookie counts as signed in");
+  const stray = await fetch(`${base}/api/signin/back?code=made-up&state=made-up`, { redirect: "manual" });
+  expect(stray.status === 302 && stray.headers.get("location") === "/?signin=failed" && !/wtv_member=[^;]/.test(stray.headers.get("set-cookie") ?? ""), `a stray way back answers ${stray.status} ${stray.headers.get("location")}`);
+  // The way there: to Reactor's sign-in, with PKCE, keeping the sign-in in a cookie. The page to come back
+  // to is another site's here, so it must come back to this site's home page instead.
+  const start = await fetch(`${base}/api/signin?to=${encodeURIComponent("https://evil.example/wiki/X")}`, { redirect: "manual" });
+  if (start.status === 404) return "not set up (no SIGN_IN_CLIENT_ID and SIGN_IN_CLIENT_SECRET)";
+  const to = URL.parse(start.headers.get("location") ?? "");
+  expect(start.status === 302 && to?.origin === "https://clerk.reactor.inc" && to.pathname === "/oauth/authorize", `/api/signin answers ${start.status} to ${to}`);
+  expect(to.searchParams.get("redirect_uri") === `${base}/api/signin/back` && to.searchParams.get("code_challenge_method") === "S256" && to.searchParams.get("state") && to.searchParams.get("client_id"), `it asks Reactor for ${to.search}`);
+  const pending = start.headers.get("set-cookie")?.match(/wtv_signin=[^;]+/)?.[0];
+  expect(pending, "no sign-in cookie");
+  const state = to.searchParams.get("state");
+  // The way back, as when the visitor says no at Reactor: to this site, not signed in.
+  const denied = await fetch(`${base}/api/signin/back?error=access_denied&state=${state}`, { redirect: "manual", headers: { cookie: pending } });
+  expect(denied.status === 302 && denied.headers.get("location") === "/?signin=denied", `saying no comes back to ${denied.status} ${denied.headers.get("location")}`);
+  expect(!/wtv_member=[^;]/.test(denied.headers.get("set-cookie") ?? ""), "saying no signs the visitor in");
+  // A made-up code (Reactor turns it down), or an answer from another server, signs nobody in.
+  for (const query of [`code=made-up&state=${state}`, `code=made-up&state=${state}&iss=https://evil.example`]) {
+    const res = await fetch(`${base}/api/signin/back?${query}`, { redirect: "manual", headers: { cookie: pending } });
+    expect(res.status === 302 && res.headers.get("location") === "/?signin=failed" && !/wtv_member=[^;]/.test(res.headers.get("set-cookie") ?? ""), `${query} answers ${res.status} ${res.headers.get("location")}`);
+  }
+  return /^http:\/\/localhost/.test(base) ? "Reactor sends a visitor back only to the address registered for the app, so a real sign-in needs the deployed site" : "on";
+});
+
+await check("the image proxy serves Wikimedia Commons pictures and nothing else", async () => {
   // A photo from the article, as Wikipedia gives it: a protocol-relative thumbnail URL.
-  const src = articleHtml.match(/<img\b[^>]*src="((?:https:)?\/\/(?:upload|thumb)\.wikimedia\.org\/[^"]+?\.jpe?g)(?:\?[^"]*)?"/i)?.[1];
-  expect(src, "no Wikimedia photo on the article page to try");
+  const src = articleHtml.match(/<img\b[^>]*src="((?:https:)?\/\/(?:upload|thumb)\.wikimedia\.org\/wikipedia\/commons\/[^"]+?\.jpe?g)(?:\?[^"]*)?"/i)?.[1];
+  expect(src, "no Wikimedia Commons photo on the article page to try");
   const ok = await fetch(`${base}/api/image?src=${encodeURIComponent(src.startsWith("//") ? `https:${src}` : src)}`);
   expect(ok.ok && /^image\//.test(ok.headers.get("content-type") ?? ""), `a Wikimedia picture answers ${ok.status} ${ok.headers.get("content-type")}`);
   await ok.arrayBuffer();
-  for (const bad of ["https://example.com/a.jpg", "https://upload.wikimedia.org.evil.example/a.jpg", "http://upload.wikimedia.org/a.jpg"]) {
+  // The last is a file kept on English Wikipedia alone, often a non-free poster or logo (isCommons() in src/shared/credit.ts).
+  for (const bad of ["https://example.com/a.jpg", "https://upload.wikimedia.org.evil.example/a.jpg", "http://upload.wikimedia.org/a.jpg", "https://upload.wikimedia.org/wikipedia/en/a/a1/Poster.jpg"]) {
     const res = await fetch(`${base}/api/image?src=${encodeURIComponent(bad)}`);
     expect(res.status === 400, `${bad} answers ${res.status}`);
   }
@@ -246,7 +283,7 @@ if (models) await check("session token (REACTOR_API_KEY)", async () => {
   const res = await fetch(`${base}/api/token`);
   const data = await res.json();
   // Each run starts one of this address's free episodes for the day (ACCESS.freeEpisodesPerAddress).
-  if (res.status === 403 && data.code === "limit") return "not minted: this address has used today's free episodes";
+  if (res.status === 403 && (data.code === "limit" || data.code === "signin")) return "not minted: this address has used today's free episodes";
   if (res.status === 503 && data.code === "busy") return "not minted: Reactor is turning sessions away (429)";
   expect(res.ok && typeof data.jwt === "string", data.error ?? `status ${res.status}`);
   // The browser gets this token: it must open one Pika H3 Flex session, briefly, and nothing else.

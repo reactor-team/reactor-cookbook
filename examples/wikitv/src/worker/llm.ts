@@ -11,7 +11,7 @@ import { APP } from "../shared/config";
 //
 // - "@cf/…" runs on Workers AI: no key and no credits.
 // - "openrouter/<model>" goes to OpenRouter, straight from the Worker with the OPENROUTER_API_KEY
-//   secret, to whichever host serves that model fastest (see openRouter() below).
+//   secret, to the host the id names or the fastest one (see openRouter() below).
 // - "google/gemini-3.5-flash-lite" and other "<provider>/<model>" ids ("openai/…",
 //   "anthropic/…", "meta/…") go through Cloudflare AI Gateway, over the same AI binding: no API key in the app. The
 //   gateway pays with the account's AI Gateway credits, or with a provider key
@@ -32,16 +32,23 @@ type Vars = Env & { AI_GATEWAY_ID?: string; OPENROUTER_API_KEY?: string };
 export const OPENROUTER_FALLBACK = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 
 /**
- * A model on OpenRouter. The same open model is served there by dozens of hosts, a few of them three to
- * seven times faster than the rest, so the request asks for speed: a model id ending in ":nitro" tries
- * the hosts fastest first, their priority ("fast") tiers included, and one ending in "@<tier>"
- * ("…@ultrafast") asks for that service tier. Every request asks only for hosts that take all of its
- * parameters, so a host that can't answer to the plan's JSON schema never gets it, and turns reasoning
- * off, as for DeepSeek on Workers AI. Logs which host answered, and how fast.
+ * A model on OpenRouter. The same open model is served there by dozens of hosts, at very different
+ * speeds and prices, so the model id says which to ask for:
+ *
+ * - "…+modal/fast" asks for those hosts first, in order (OpenRouter's provider or endpoint names,
+ *   comma-separated), and lets OpenRouter go on to the fastest other host if none of them answers;
+ * - "…:nitro" tries the hosts fastest first, their priority ("fast") tiers included;
+ * - "…@ultrafast" asks for that service tier.
+ *
+ * Every request asks only for hosts that take all of its parameters, so a host that can't answer to the
+ * plan's JSON schema never gets it, and turns reasoning off, as for DeepSeek on Workers AI. A model that
+ * must reason (Gemini, gpt-oss, GLM) refuses that, and is asked again with the least reasoning it takes.
+ * Logs which host answered, how fast, and what it cost.
  */
 function openRouter(env: Vars, model: string): LanguageModel {
   if (!env.OPENROUTER_API_KEY) throw new Error("OPENROUTER_API_KEY is not set");
-  const [slug, tier] = model.slice("openrouter/".length).split("@");
+  const [named, hosts] = model.slice("openrouter/".length).split("+");
+  const [slug, tier] = named.split("@");
   return createOpenAI({
     baseURL: "https://openrouter.ai/api/v1",
     apiKey: env.OPENROUTER_API_KEY,
@@ -49,9 +56,12 @@ function openRouter(env: Vars, model: string): LanguageModel {
     fetch: (async (url: RequestInfo | URL, init?: RequestInit) => {
       const body = JSON.parse(String(init?.body));
       delete body.reasoning_effort;
-      Object.assign(body, { reasoning: { effort: "none" }, provider: { require_parameters: true }, ...(tier ? { service_tier: tier } : {}) });
+      const provider = { require_parameters: true, ...(hosts ? { order: hosts.split(","), sort: "throughput" } : {}) };
+      Object.assign(body, { provider, ...(tier ? { service_tier: tier } : {}) });
+      const ask = (effort: string) => fetch(url, { ...init, body: JSON.stringify({ ...body, reasoning: { effort } }) });
       const started = Date.now();
-      const res = await fetch(url, { ...init, body: JSON.stringify(body) });
+      let res = await ask("none");
+      if (res.status === 400 && /reasoning is mandatory/i.test(await res.clone().text())) res = await ask("minimal");
       const answer = (await res.clone().json().catch(() => null)) as { provider?: string; service_tier?: string; usage?: { prompt_tokens?: number; completion_tokens?: number; cost?: number } } | null;
       if (res.ok && answer) {
         const s = (Date.now() - started) / 1000;
