@@ -17,10 +17,11 @@ import { Broadcast, startOf, type ModelMessage, type Part, type Plan, type Stage
 import { episodeFeed } from "./feed";
 import { relatedArticle, watchHref } from "./upnext";
 
-import { forgetKey, Refused, reportBusy, status as siteStatus, type Refusal } from "./access";
-import { BusyCard, KeyCard } from "./Gate";
+import { forgetKey, Refused, reportBusy, signInResult, signOut, status as siteStatus, type Refusal } from "./access";
+import { BusyCard, KeyCard, SignInCard } from "./Gate";
 
 import { ACCESS, APP } from "../shared/config";
+import { INDEPENDENT, LICENSE, articleUrl, creditLine, historyUrl } from "../shared/credit";
 
 // The TV: the picture, the player's panel, the end card and the screens that say why no episode
 // could start. What plays on it, and when, is the production line's business (Broadcast in
@@ -60,6 +61,14 @@ const JOKES = [
 /** Reactor had no GPU free when the session was opened (429), which a later try may get. */
 const noGpu = (e: unknown): boolean => (e as { code?: string } | null)?.code === "RATE_LIMITED" || (e as { status?: number } | null)?.status === 429;
 const sleep = (ms: number) => new Promise((go) => setTimeout(go, ms));
+
+/** How a sign-in that came back to this page went: given to the first TV that asks, and to no other. */
+let signInSaid = false;
+function takeSignInNews(): typeof signInResult {
+  if (signInSaid) return null;
+  signInSaid = true;
+  return signInResult;
+}
 
 /** What the production line tells the TV, as this render's functions (see `tv` in Episode). */
 type TvSide = Pick<Stage, "picture" | "onProgramme" | "onChapters" | "onClipStarted" | "onClipOver" | "onLateReel" | "onPartEnded" | "onEnded">;
@@ -114,11 +123,19 @@ function Episode(props: {
   const [ownKey, setOwnKey] = useState(false);
   const ownKeyRef = useRef(false);
   ownKeyRef.current = ownKey;
+  /** The viewer is signed in with Reactor, for more free episodes (src/worker/signin.ts). */
+  const [signedIn, setSignedIn] = useState(false);
+  // A sign-in that came back to this page, said once: on the first TV, while it tunes in, or on the card that asks again.
+  const [signInNews] = useState(takeSignInNews);
+  useEffect(() => {
+    if (signInNews === "ok") setNotice(`Signed in with Reactor: ${ACCESS.signedInEpisodes} more free episodes a day are yours.`);
+  }, [signInNews]);
   useEffect(() => {
     let live = true;
     void siteStatus().then((s) => {
       if (!live || !s) return;
       setOwnKey(s.ownKey);
+      setSignedIn(s.signedIn);
       // Known before Watch was pressed: say it while the TV tunes in, not only when it fails.
       if (s.busy) setNotice((n) => n ?? "Lots of people are watching right now. This may take a little longer.");
     });
@@ -573,12 +590,13 @@ function Episode(props: {
 
   /** Record from a part's first clip on; carry on after a wait for a late reel. Each part gets a recorder of its own. */
   const startingRecorder = useRef(false);
+  const credit = useRef(creditLine(page.title));
   function record() {
     if (recorder.current) return recorder.current.resume();
     const video = pictureEl.current?.querySelector("video");
     if (!video || !EpisodeRecorder.supported() || startingRecorder.current) return;
     startingRecorder.current = true;
-    EpisodeRecorder.start(video, audioRef.current)
+    EpisodeRecorder.start(video, audioRef.current, credit.current)
       .then((rec) => {
         if (unmounted.current) return rec.dispose();
         recorder.current = rec;
@@ -889,6 +907,9 @@ function Episode(props: {
   const parts = snap.parts;
   const airPart: Part | undefined = onAir !== null && parts.length ? b.partOf(onAir).part : parts[0];
   const airArticle = airPart?.article ?? { slug: page.slug, title: page.title };
+  // The credit a recording carries (recorder.ts): read when a part starts recording, and kept up to date while it does.
+  credit.current = creditLine(airArticle.title);
+  useEffect(() => recorder.current?.setCredit(creditLine(airArticle.title)), [airArticle.title]);
   const onFirstArticle = airArticle.slug === page.slug;
   const total = plan?.chapters.length ?? 0;
   const airedCount = states.filter((s) => s === "aired").length;
@@ -1071,10 +1092,10 @@ function Episode(props: {
             {live && chapter && (
               <>
                 <div className="wtv-shade" aria-hidden="true" />
-                {/* At the picture's top left, the article's name as Wikipedia heads an article, and the chapter on air. */}
+                {/* At the picture's top left, the article's name as Wikipedia heads an article, where it comes from, and the chapter on air. */}
                 <div className="wtv-now">
                   <h1 className="wtv-now-title">{airArticle.title}</h1>
-                  <div className="wtv-now-from">From Wikipedia, the free encyclopedia</div>
+                  <div className="wtv-now-from">From the Wikipedia article</div>
                   <div className="wtv-now-kicker" key={`k-${onAir}`}>
                     <b>Chapter {String(b.chapterNumber(onAir!)).padStart(2, "0")}</b>
                     <span className="wtv-now-rule" aria-hidden="true" />
@@ -1169,6 +1190,13 @@ function Episode(props: {
                     <span className="wtv-end-share-label">Share this episode</span>
                     <ShareLink url={watchUrl({ slug: endedPart.article.slug, lang: page.lang }, vibe)} video={shareVideo ? episodeFile : null} />
                   </div>
+                  {/* The episode is an adaptation of the article, so it says so as CC BY-SA asks (src/shared/credit.ts). A div, so short screens that drop the card's paragraphs keep it. */}
+                  <div className="wtv-end-license">
+                    Adapted by AI from the Wikipedia article{" "}
+                    <a href={articleUrl(endedPart.article.slug, page.lang)} target="_blank" rel="noopener">{endedPart.article.title}</a>{" "}
+                    (<a href={historyUrl(endedPart.article.slug, page.lang)} target="_blank" rel="noopener">its authors</a>), available under{" "}
+                    <a href={LICENSE.url} target="_blank" rel="noopener">{LICENSE.name}</a>. This episode changes the original and is shared under the same license. {INDEPENDENT}
+                  </div>
                   <div className="wtv-end-credit">
                     <PoweredBy placement="end" />
                     <MakeYourOwn placement="end" />
@@ -1181,8 +1209,15 @@ function Episode(props: {
                 <Static faint />
                 {trouble?.kind === "busy" ? (
                   <BusyCard wait={trouble.wait} onRetry={() => props.onRetry(trouble.sameToken)} onBack={() => void close()} />
+                ) : trouble?.kind === "signin" ? (
+                  <SignInCard
+                    message={error ?? ""}
+                    part={page.part}
+                    problem={signInNews === "denied" ? "You did not allow it at Reactor, so you are not signed in." : signInNews === "failed" ? "Signing in did not finish. Try again." : null}
+                    onBack={() => void close()}
+                  />
                 ) : trouble ? (
-                  <KeyCard reason={trouble.kind} message={error ?? ""} onReady={() => props.onRetry()} onBack={() => void close()} />
+                  <KeyCard reason={trouble.kind} message={error ?? ""} signedIn={signedIn} onReady={() => props.onRetry()} onBack={() => void close()} />
                 ) : (
                 <div className="wtv-end-card">
                   <div className="wtv-end-kicker">Technical difficulties</div>
@@ -1262,6 +1297,7 @@ function Episode(props: {
                   { icon: "download", label: canSave ? `Download ${saved!.label}` : "Download the episode", hint: canSave ? undefined : "ready when this part ends", disabled: !canSave || saving, act: () => void download() },
                   ...(canFullscreen ? [{ icon: (fullscreen ? "windowed" : "fullscreen") as IconName, label: fullscreen ? "Leave full screen" : "Full screen", act: toggleFullscreen }] : []),
                   ...(ownKey ? [{ icon: "close" as IconName, label: "Remove my Reactor key", hint: "episodes are the free ones again", act: () => void forgetKey().then(() => setOwnKey(false)) }] : []),
+                  ...(signedIn ? [{ icon: "close" as IconName, label: "Sign out of Reactor", hint: "back to the free episodes", act: () => void signOut().then(() => { track("signed_out"); setSignedIn(false); }) }] : []),
                   { icon: "power", label: "Turn off", keys: "Esc", act: () => void close() },
                 ]}
                 pickers={

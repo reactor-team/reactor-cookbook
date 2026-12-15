@@ -1,19 +1,41 @@
 // The browser's side of src/worker/access.ts (the session token, the free episodes a visitor
-// has left today, their own Reactor key) and of src/worker/capacity.ts (whether the GPUs are busy).
+// has left today, their own Reactor key), of src/worker/signin.ts (signing in with Reactor for more)
+// and of src/worker/capacity.ts (whether the GPUs are busy).
 //
 // This file is in the small script every Wikipedia page loads: keep it to fetch calls.
 
-/** What a page knows before Watch is pressed. `tries` is null when episodes are not limited. */
-export type Status = { busy: boolean; tries: { left: number; of: number } | null; ownKey: boolean };
+/**
+ * What a page knows before Watch is pressed. `tries` is null when episodes are not limited.
+ * `signIn`: signing in with Reactor would give more free episodes. `signedIn`: the visitor is signed in.
+ */
+export type Status = { busy: boolean; tries: { left: number; of: number } | null; ownKey: boolean; signedIn: boolean; signIn: boolean };
 
 /**
  * Why the Worker gave no token:
- *   limit  today's free episodes are used up: the TV asks for the visitor's own Reactor key
- *   busy   Reactor is turning sessions away
- *   key    the visitor's own key is no longer accepted
- *   funds  the visitor's own account has no funds
+ *   signin  today's free episodes are used up: the TV asks the visitor to sign in with Reactor for more
+ *   limit   those and the ones for signing in are used up: the TV asks for the visitor's own Reactor key
+ *   busy    Reactor is turning sessions away
+ *   key     the visitor's own key is no longer accepted
+ *   funds   the visitor's own account has no funds
  */
-export type Refusal = "limit" | "busy" | "key" | "funds";
+export type Refusal = "signin" | "limit" | "busy" | "key" | "funds";
+
+/** How a sign-in that came back to this page went (?signin=, see src/worker/signin.ts), or null. Read as the page loads. */
+export const signInResult: "ok" | "denied" | "failed" | null = (() => {
+  const result = new URLSearchParams(location.search).get("signin");
+  return result === "ok" || result === "denied" || result === "failed" ? result : null;
+})();
+
+/** Where signing in with Reactor starts: the Worker sends the browser to Reactor, and back to `to` on this site. */
+export function signInHref(to: string): string {
+  return `/api/signin?${new URLSearchParams({ to })}`;
+}
+
+/** Sign out: the visitor has the free episodes only again. */
+export async function signOut(): Promise<void> {
+  await fetch("/api/signin", { method: "DELETE" }).catch(() => {});
+  known = null;
+}
 
 /** No token: `code` says why, when the Worker gave a reason the TV has a screen for. */
 export class Refused extends Error {

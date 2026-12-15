@@ -7,12 +7,13 @@ import { UA, cleanLang, cleanPart } from "./article";
 import { VIBES, isVibe, type Analytics, type PageData } from "../shared/show";
 import { APP, reactorUrl } from "../shared/config";
 import { markSvg } from "../shared/mark";
+import { INDEPENDENT, LICENSE } from "../shared/credit";
 
 /** What the page's pickers show of each show style. The rest of a style is instructions for the planner, and stays here. */
 const STYLES = Object.fromEntries(Object.entries(VIBES).map(([id, v]) => [id, { label: v.label, emoji: v.emoji }])) as PageData["styles"];
 
 /** Query parameters that belong to us, not to Wikipedia. */
-const OUR_PARAMS = ["lang", "watch", "vibe", "view", "part"];
+const OUR_PARAMS = ["lang", "watch", "vibe", "view", "part", "signin"];
 const PHONE_UA = /Mobi|Android|iPhone|iPod|Windows Phone/i;
 
 /**
@@ -32,13 +33,18 @@ export async function proxyWiki(req: Request, url: URL, dev: boolean, analytics:
   const host = `https://${lang}.wikipedia.org`;
   const upstreamUrl = new URL(url.pathname, host);
   for (const [k, v] of url.searchParams) if (!OUR_PARAMS.includes(k)) upstreamUrl.searchParams.append(k, v);
+  // The same page on Wikipedia, for the hatnote's link.
+  const original = upstreamUrl.toString();
   const view = chooseView(req, url);
   if (view.mobile) upstreamUrl.searchParams.set("useskin", "minerva");
 
+  // Kept an hour at the edge, so a busy article asks Wikipedia for its page once an hour, not on every
+  // visit: Wikipedia counts a site that fetches its pages on each view as a burden on its servers.
+  // Redirects (Special:Random) and errors are never kept.
   const upstream = await fetch(upstreamUrl, {
     headers: { "User-Agent": UA, "Accept-Language": lang },
     redirect: "manual",
-    cf: { cacheTtl: 300, cacheEverything: true },
+    cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": 3600, "300-399": 0, "404": 300, "500-599": 0 } },
   });
 
   // Wikipedia redirects (Special:Random, exact search matches, …) come back to us.
@@ -114,6 +120,8 @@ export async function proxyWiki(req: Request, url: URL, dev: boolean, analytics:
       ".vector-user-links, #siteNotice, #centralNotice, .mw-editsection, #p-dock-bottom, .minerva-user-menu, .minerva-badge-container, .minerva-footer-logo, .menu__item--donate, .menu__item--login, .menu__item--preferences",
       { element: (el) => void el.remove() },
     )
+    // Above the article, in the page's HTML so every reader sees it: whose site this is, and the way to Wikipedia's own page.
+    .on("#mw-content-text", { element: (el) => void el.before(hatnote(original), { html: true }) })
     // Where Wikimedia's footer logos were: our credit.
     .on("#footer-icons", { element: (el) => void el.replace(FOOTER_CREDIT, { html: true }) })
     // The footer's view toggle switches between our desktop and mobile renderings.
@@ -251,8 +259,20 @@ const FOOTER_CREDIT = `<div class="wtv-footer-credit">
   <a class="wtv-powered wtv-powered-footer" href="${reactorUrl("footer").replace(/&/g, "&amp;")}" target="_blank" rel="noopener">
     <span class="wtv-powered-label">${APP.name} is powered by</span><img class="wtv-r-symbol" src="/brand/reactor-symbol.svg" alt="" width="18" height="13"><span class="wtv-r-word" role="img" aria-label="Reactor"></span>
   </a>
-  <span class="wtv-footer-note">Pages from Wikipedia (CC BY-SA). Not affiliated with the Wikimedia Foundation.</span>
+  <span class="wtv-footer-note">Pages from Wikipedia, under <a href="${LICENSE.url}" rel="noopener">${LICENSE.name}</a>. ${INDEPENDENT}</span>
 </div>`;
+
+/**
+ * The line under the station's name in the header. Not "Wikipedia": the Foundation's trademark policy
+ * keeps its names out of another site's name and header.
+ */
+export const TAG_LINE = "Any article, on TV";
+
+/** A hatnote, Wikipedia's own way of pointing elsewhere, saying this copy is not Wikipedia's. */
+function hatnote(original: string): string {
+  const href = original.replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  return `<div class="wtv-hatnote noprint" role="note">You are reading this page on ${APP.station}, an independent site that is not run by Wikipedia or the Wikimedia Foundation. <a href="${href}" rel="noopener">Read it on Wikipedia</a>.</div>`;
+}
 
 const LOGO_MOBILE = `<span class="wtv-wiki-logo wtv-wiki-logo-mobile" aria-label="${APP.station}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-word">${APP.station}</span></span>`;
 
@@ -267,4 +287,4 @@ function titled(title: string): string {
 }
 
 // The header logo slot, sized like Wikipedia's wordmark: the station mark, the name, and the tag line.
-const LOGO = `<span class="wtv-wiki-logo" aria-label="${APP.station}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-text"><span class="wtv-wiki-logo-word">${APP.station}</span><span class="wtv-wiki-logo-tag">Wikipedia, now on TV</span></span></span>`;
+const LOGO = `<span class="wtv-wiki-logo" aria-label="${APP.station}">${markSvg('class="wtv-mark"')}<span class="wtv-wiki-logo-text"><span class="wtv-wiki-logo-word">${APP.station}</span><span class="wtv-wiki-logo-tag">${TAG_LINE}</span></span></span>`;

@@ -53,7 +53,7 @@
         "description": "Your Reactor API key (rk_…). Make one at https://reactor.inc under API Keys. It stays in the Worker and is exchanged for short-lived session tokens."
       },
       "AI": {
-        "description": "Workers AI and AI Gateway. The planner calls Gemini Flash Lite through AI Gateway: load AI Gateway credits or store a Google AI Studio key for fast planning; otherwise it falls back to Workers AI."
+        "description": "Workers AI and AI Gateway. The face finder and the picture checks call Gemini through AI Gateway: load AI Gateway credits or store a Google AI Studio key; otherwise they fall back to Workers AI. Without an OpenRouter key, the planner and the director run on Workers AI too."
       }
     }
   }

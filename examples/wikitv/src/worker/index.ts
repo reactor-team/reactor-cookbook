@@ -4,6 +4,7 @@ import { report } from "./capacity";
 import { card, episode, face, guard, image, languages, still } from "./api";
 import { cleanLang } from "./article";
 import { home } from "./home";
+import { finishSignIn, signOut, startSignIn } from "./signin";
 import { proxyWiki } from "./wiki";
 
 export default {
@@ -29,6 +30,9 @@ export default {
     if (pathname === "/api/token") return token(req, env, ctx);
     if (pathname === "/api/status") return status(req, env);
     if (pathname === "/api/key" && req.method === "DELETE") return forgetKey();
+    // Signing in with Reactor, for more free episodes (src/worker/signin.ts).
+    if (pathname === "/api/signin") return req.method === "DELETE" ? signOut() : startSignIn(url, env);
+    if (pathname === "/api/signin/back") return finishSignIn(req, url, env, ctx);
     if (pathname === "/api/languages") return languages(url);
     if (pathname === "/api/image") return image(url);
     if (pathname === "/api/card") return card(req, url, env, ctx);

@@ -21,14 +21,24 @@ REACTOR_API_KEY=rk_your_api_key_here
 # AI_GATEWAY_ID=
 
 # Optional: free episodes a visitor gets a day on your Reactor account, in place of
-# ACCESS.freeEpisodes in src/shared/config.ts (3). 0 for no limit. An address gets
-# ACCESS.freeEpisodesPerAddress (10), or this number if it is higher. Local dev has no limit
-# unless this is set: set it to try the card that asks for the visitor's own Reactor key.
+# ACCESS.freeEpisodes in src/shared/config.ts (5). 0 for no limit. An address gets
+# ACCESS.freeEpisodesPerAddress (100), or this number if it is higher. Local dev has no limit
+# unless this is set: set it (to 1, say) to try the card that asks for the visitor's own Reactor
+# key, and with SIGN_IN_CLIENT_ID and SIGN_IN_CLIENT_SECRET (below), the one that asks them to sign
+# in with Reactor first.
 # FREE_EPISODES=
 
 # Optional, production only: your own domain (for example example.com). Page visits on
 # any other host, such as the workers.dev address or www., are redirected there.
 # CANONICAL_HOST=
+
+# Optional: signing in with Reactor, for ACCESS.signedInEpisodes more free episodes a day. The
+# client ID and secret of the OAuth application Reactor registers for your site on its sign-in,
+# with the return address https://<your site>/api/signin/back. Without them, signing in is off.
+# Reactor sends a visitor back only to that address, so locally the button shows the card, but the
+# sign-in itself only finishes on the deployed site.
+# SIGN_IN_CLIENT_ID=
+# SIGN_IN_CLIENT_SECRET=
 
 # Optional: usage analytics with PostHog. Your project's public key (phc_…). Without it the
 # app loads no analytics code and sends nothing. Events go through /ingest on your own

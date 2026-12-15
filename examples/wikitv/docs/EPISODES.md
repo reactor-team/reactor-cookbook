@@ -579,9 +579,9 @@ Measured on the deployed app:
 
 | Step | Default model | Workers AI fallback (gpt-oss-20b) |
 | --- | --- | --- |
-| Seriousness check and plan (DeepSeek V4.1 Flash on OpenRouter, Fireworks ultrafast) | 5-6 s with chapter 1's shot (measured locally; the model's part is 2.8-3.7 s; 17-26 s on Workers AI) | 17-39 s |
-| Script editor (DeepSeek V4.1 Flash on OpenRouter) | under 1 s, started on the Worker as soon as the plan is written (measured locally; about 3 s on Workers AI) | 14-38 s (then the plan's script is kept) |
-| Director, each chapter (Gemini 3.5 Flash-Lite) | about 2 s | about 3 s, sometimes much longer |
+| Seriousness check and plan (DeepSeek V4.1 Flash on OpenRouter, Modal's fast tier) | about 5 s with chapter 1's shot (measured locally; the model's part is 3.2-4.7 s; 17-26 s on Workers AI) | 17-39 s |
+| Script editor (DeepSeek V4.1 Flash on OpenRouter) | about 1 s, started on the Worker as soon as the plan is written (measured locally; about 3 s on Workers AI) | 14-38 s (then the plan's script is kept) |
+| Director, each chapter (DeepSeek V4.1 Flash on OpenRouter) | about 1 s | about 3 s, sometimes much longer |
 | Filming a 10 s clip | 7-8 s | 7-8 s |
 | First picture after Watch, page open long enough to plan | about 15 s (measured locally: the session opening, then chapter 1 filmed) | about 15 s |
 | First picture after Watch, planning from Watch | about 35 s on Workers AI (measured locally: a 17-21 s plan, then the above); about 20 s expected on OpenRouter, not yet measured | 30-60 s |
@@ -636,7 +636,10 @@ own store on disk, under `.wrangler/`.
 
 - an id that starts with `@cf/` runs on Workers AI, with no key and no credits;
 - an `openrouter/…` id runs on OpenRouter, called straight from the Worker
-  with the `OPENROUTER_API_KEY` secret (`openRouter()` in `llm.ts`);
+  with the `OPENROUTER_API_KEY` secret (`openRouter()` in `llm.ts`). A
+  `+modal/fast` suffix asks for those hosts first (OpenRouter's provider or
+  endpoint names, comma-separated), `:nitro` for the fastest host, and
+  `@ultrafast` for a service tier;
 - a `google/…` id runs on Gemini through Cloudflare AI Gateway, paid with the
   account's AI Gateway credits or a Google key stored in the gateway.
 
@@ -658,33 +661,49 @@ the picture checks were running. While `npm run dev` runs,
 send `"models": {"plan": "…", "script": "…", "director": "…"}` in the body of
 `/api/episode` to try a model on one request.
 
-The planner and the script editor run on DeepSeek V4.1 Flash, and the director
-on Gemini 3.5 Flash-Lite. DeepSeek runs on OpenRouter, not Workers AI, for
-speed. Dozens of hosts serve the same model there, at 50 to 700 tokens a second;
-Workers AI writes it at about 100. `PLAN_MODEL` asks for Fireworks'
-`ultrafast` service tier (the `@ultrafast` suffix): measured locally, it writes
-a plan's 2,000-2,300 tokens in 2.8-3.7 s, against 17-26 s on Workers AI, and
-the script edit in under a second instead of about 3, for about $0.017 a plan
-(13k tokens in, 2.3k out) against about $0.002. Plans from both read alike: a
-telenovela still comes back as a love story. A `:nitro` id instead lets
-OpenRouter pick the fastest host each time; it went to Particle AI's fast tier,
-at about 6 s a plan. Every OpenRouter request asks only for hosts that take all
-its parameters (`require_parameters`), so a host that can't follow the plan's
-JSON schema never gets it, and `openRouter()` logs which host answered, how
-fast, and what it cost. DeepSeek plays a show style's frame fully (a
-telenovela comes back as a love story) and keeps the article's facts in the
-lines. It is a reasoning model: left to think, it uses the whole output limit
-and returns nothing, so `llm.ts` sends `reasoning_effort: "none"` with every
-DeepSeek call. The planner used to run on Gemini 3.5 Flash-Lite, which plans
-in 7-16 s; set `PLAN_MODEL` and `SCRIPT_MODEL` to `google/gemini-3.5-flash-lite`
-to go back. Other gateway ids work too: `anthropic/claude-haiku-5.5` and
-`openai/gpt-6-luna` plan in about 25 s, and `meta/muse-ember-1.1` in 25-35 s.
-All three reason by default and spend a plan's whole output limit on it, so
-`llm.ts` turns that off (Muse Ember only goes down to "low", and on a long
-article it can still run out). Every field of a schema a model fills in is
-required, because OpenAI's structured output refuses an optional one. The
-director only fills in shot fields, so it keeps the fastest
-model; DeepSeek takes 4-5 s a chapter there.
+The planner, the script editor and the director all run on DeepSeek V4.1 Flash
+(the 1214 release), on OpenRouter rather than Workers AI, for speed. Dozens of
+hosts serve the same model there, at 50 to 700 tokens a second and at prices
+up to forty times apart; Workers AI writes it at about 100. The models ask for
+Modal's fast tier (the `+modal/fast` suffix). Measured locally on three
+articles, it writes a plan's 2,000-2,300 tokens in 3.2-4.7 s (against 17-26 s
+on Workers AI), the script edit in about a second and a shot in about a second,
+and an episode's writing costs about $0.008: a plan about $0.002 (11k tokens in,
+2k out), a shot under $0.001.
+
+Before, the planner and the script editor ran the 1017 release on Fireworks'
+`ultrafast` tier ($1.20 and $4.80 a million tokens in and out, against $0.25
+and $1.00 on Modal) and the director on Gemini 3.5 Flash-Lite through AI
+Gateway. That plans about a second faster (2.4-3.1 s), but the director took
+about 2 s a shot, and an episode's writing cost about $0.033, half of it the
+plan. The 1214 plans read at least as well: they keep more of the article's
+facts and give the cast real jobs. Other choices measured at the same time:
+gpt-oss-120b on Cerebras (`openrouter/openai/gpt-oss-120b:nitro`) writes a
+plan in 1.2-1.6 s and a shot in 0.6 s for about $0.016 an episode, but its
+lines read like the encyclopedia and its beats are generic; Qwen4-35B as the
+director costs a third of DeepSeek but takes 3 s a shot; and DeepSeek on
+OpenRouter's cheapest hosts takes 9-10 s a plan.
+
+Name the host rather than leave it to OpenRouter: left to `:nitro`, DeepSeek
+1214 sometimes goes to Particle AI's fast tier at $0.60 and $2.40 a million,
+and capped by price alone it once landed on a slow host at 8 s a plan. With
+`+modal/fast`, OpenRouter goes on to the fastest other host only when Modal
+doesn't answer. Every OpenRouter request asks only for hosts that take all its
+parameters (`require_parameters`), so a host that can't follow the plan's JSON
+schema never gets it, and `openRouter()` logs which host answered, how fast,
+and what it cost. DeepSeek plays a show style's frame fully (a telenovela
+comes back as a love story) and keeps the article's facts in the lines. It is
+a reasoning model: left to think, it uses the whole output limit and returns
+nothing, so `llm.ts` turns reasoning off with every DeepSeek call. Some models
+on OpenRouter (Gemini, gpt-oss, GLM) refuse to stop reasoning; `openRouter()`
+then asks again with the least reasoning they take. To go back to Gemini as
+the director, set `DIRECTOR_MODEL` to `google/gemini-3.5-flash-lite`; it runs
+through AI Gateway. Other gateway ids work too: `anthropic/claude-haiku-5.5`
+and `openai/gpt-6-luna` plan in about 25 s, and `meta/muse-ember-1.1` in
+25-35 s. All three reason by default and spend a plan's whole output limit on
+it, so `llm.ts` turns that off (Muse Ember only goes down to "low", and on a
+long article it can still run out). Every field of a schema a model fills in
+is required, because OpenAI's structured output refuses an optional one.
 
 ## Ideas for copies
 

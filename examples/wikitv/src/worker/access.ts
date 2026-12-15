@@ -10,19 +10,22 @@
 //
 // The day's episodes are counted twice. A visitor's own count is a cookie in their browser, like
 // their key: it is what the TV shows them. An address's count is kept in the EPISODES store: a
-// script that sends no cookies is still counted, and stops at ACCESS.freeEpisodesPerAddress.
+// script that sends no cookies is still counted, and stops at ACCESS.freeEpisodesPerAddress. The
+// extra episodes for signing in are counted per person (a hash of their Reactor user ID), in the store too.
 // Whether a GPU is free is a separate question, asked only once a visitor is allowed in: see
 // src/worker/capacity.ts.
 
 import { MODEL_NAME } from "@reactor-models/pika-h3-flex/core";
 import { ACCESS } from "../shared/config";
 import { isBusy, markBusy } from "./capacity";
+import { cookie } from "./cookies";
+import { signedIn, signInReady } from "./signin";
 
 const json = (data: unknown, status = 200, extra: HeadersInit = {}) =>
   new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extra } });
 
 /** Why a token was not given, for the TV to act on (src/client/access.ts has the same list). */
-type Refusal = "limit" | "busy" | "key" | "funds";
+type Refusal = "signin" | "limit" | "busy" | "key" | "funds";
 
 // ---- The visitor's own Reactor key ----
 
@@ -84,8 +87,21 @@ function freeEpisodes(env: Env): number {
 
 /** A visitor's day, and the episodes they started in it. */
 type Count = { day: string; used: number };
-/** `address`: where the address's count is kept and what it stands at, or null without the EPISODES store. */
-type Tally = { count: Count; of: number; left: number; address: { key: string; used: number } | null };
+/**
+ * `free`: the free episodes left, `left`: those and the extra ones for signing in, `of`: all of them.
+ * `address`: where the address's count is kept and what it stands at, or null without the EPISODES store.
+ * `extra`: where a signed-in visitor's extra episodes are counted and how many are used, or null.
+ * `signIn`: signing in would give more episodes.
+ */
+type Tally = {
+  count: Count;
+  of: number;
+  free: number;
+  left: number;
+  address: { key: string; used: number } | null;
+  extra: { key: string; used: number } | null;
+  signIn: boolean;
+};
 
 /**
  * A visitor's own count is kept in a cookie in their browser, beside their key's. Alone it is not a
@@ -118,29 +134,36 @@ async function addressCount(req: Request, env: Env, day: string): Promise<Tally[
   return { key, used: Number.isInteger(used) && used > 0 ? used : 0 };
 }
 
-/** Count one more episode for the address. The write runs after the answer has gone out. */
-function countAddress(env: Env, ctx: ExecutionContext, address: Tally["address"]): void {
+/** Count one more episode under `count` (an address's, or a signed-in visitor's). The write runs after the answer has gone out. */
+function countOne(env: Env, ctx: ExecutionContext, count: { key: string; used: number } | null): void {
   const store = env.EPISODES as KVNamespace | undefined;
-  if (!store || !address) return;
-  ctx.waitUntil(store.put(address.key, String(address.used + 1), { expirationTtl: 2 * 86400 }).catch((e) => console.warn("tries: not stored", e)));
-}
-
-function cookie(req: Request, name: string): string | null {
-  for (const part of (req.headers.get("cookie") ?? "").split(";")) {
-    const [n, ...rest] = part.trim().split("=");
-    if (n !== name) continue;
-    try {
-      return decodeURIComponent(rest.join("="));
-    } catch {
-      return null;
-    }
-  }
-  return null;
+  if (!store || !count) return;
+  ctx.waitUntil(store.put(count.key, String(count.used + 1), { expirationTtl: 2 * 86400 }).catch((e) => console.warn("tries: not stored", e)));
 }
 
 /**
- * Today's count for this visitor, or null when episodes are not limited. What is left is the fewer of
- * what the visitor has left and what their address has left.
+ * The extra episodes for signing in, a day; 0 when signing in is off: when it is not set up (see
+ * signin.ts), or without the EPISODES store, which keeps their count.
+ */
+function extraEpisodes(env: Env): number {
+  return env.EPISODES && signInReady(env) ? Math.max(0, ACCESS.signedInEpisodes) : 0;
+}
+
+/**
+ * Where a signed-in visitor's extra episodes for `day` are counted in the EPISODES store, and how
+ * many they have used. The key is the account (a hash of their Reactor user ID, see signin.ts), so the
+ * same person has one count on every device, and it expires after two days.
+ */
+async function extraCount(env: Env, account: string, day: string): Promise<{ key: string; used: number }> {
+  const key = `signedin/${day}/${account}`;
+  const used = Number(await (env.EPISODES as KVNamespace).get(key).catch(() => null));
+  return { key, used: Number.isInteger(used) && used > 0 ? used : 0 };
+}
+
+/**
+ * Today's count for this visitor, or null when episodes are not limited. The free episodes left are
+ * the fewer of what the visitor has left and what their address has left. A signed-in visitor has
+ * their extra episodes after those, whatever their address has used.
  */
 async function tally(req: Request, env: Env): Promise<Tally | null> {
   const of = freeEpisodes(env);
@@ -149,9 +172,12 @@ async function tally(req: Request, env: Env): Promise<Tally | null> {
   // "2026-12-14.2": the day, and the episodes started in it.
   const [at, used] = (cookie(req, TRIES_COOKIE) ?? "").split(".");
   const count: Count = { day, used: at === day && /^\d{1,4}$/.test(used ?? "") ? Number(used) : 0 };
-  const address = await addressCount(req, env, day);
-  const left = Math.min(of - count.used, address ? perAddress(of) - address.used : Infinity);
-  return { count, of, left: Math.max(0, left), address };
+  const more = extraEpisodes(env);
+  const [address, account] = await Promise.all([addressCount(req, env, day), more ? signedIn(req, env) : null]);
+  const free = Math.max(0, Math.min(of - count.used, address ? perAddress(of) - address.used : Infinity));
+  const extra = account ? await extraCount(env, account, day) : null;
+  const left = free + (extra ? Math.max(0, more - extra.used) : 0);
+  return { count, of: of + (extra ? more : 0), free, left, address, extra, signIn: more > 0 && !extra };
 }
 
 /** The header that keeps `count` in the visitor's browser, for two days: yesterday's is never read again. */
@@ -164,8 +190,9 @@ function triesCookie(count: Count): string {
 /** GET /api/status: what a page shows before Watch is pressed. Two separate facts, in one answer. */
 export async function status(req: Request, env: Env): Promise<Response> {
   const mine = Boolean(ownKey(req));
-  const [busy, t] = await Promise.all([isBusy(env), mine ? null : tally(req, env)]);
-  return json({ busy, tries: t ? { left: t.left, of: t.of } : null, ownKey: mine });
+  const [busy, t, account] = await Promise.all([isBusy(env), mine ? null : tally(req, env), signedIn(req, env)]);
+  // signIn: signing in would give more episodes; signedIn: the visitor is signed in (and may sign out).
+  return json({ busy, tries: t ? { left: t.left, of: t.of } : null, ownKey: mine, signedIn: Boolean(account), signIn: Boolean(t?.signIn) });
 }
 
 /**
@@ -183,9 +210,14 @@ export async function token(req: Request, env: Env, ctx: ExecutionContext): Prom
   const t = mine ? null : await tally(req, env);
   const refuse = (code: Refusal, error: string, status: number, extra: object = {}) => json({ error, code, ...extra }, status);
   if (t && t.left <= 0) {
-    // The visitor's own count, or (their cookie says there are some left) their address's.
-    const why = t.count.used >= t.of ? `You have watched today's ${t.of} free episodes.` : "Today's free episodes for your network are used up.";
-    return refuse("limit", why, 403, { tries: { left: 0, of: t.of } });
+    // A signed-in visitor has used their extra episodes too. Or else the visitor's own count is used up,
+    // or (their cookie says there are some left) their address's: signing in gives more, when it is on.
+    const why = t.extra
+      ? `You have watched today's free episodes, and the ${extraEpisodes(env)} more for signing in.`
+      : t.count.used >= t.of
+        ? `You have watched today's ${t.of === 1 ? "free episode" : `${t.of} free episodes`}.`
+        : "Today's free episodes for your network are used up.";
+    return refuse(t.signIn ? "signin" : "limit", why, 403, { tries: { left: 0, of: t.of } });
   }
   const res = await mint(key, 30 * 60);
   if (res.status === 429) {
@@ -201,6 +233,12 @@ export async function token(req: Request, env: Env, ctx: ExecutionContext): Prom
   if (!res.ok) return json({ error: `Reactor returned ${res.status}` }, 502);
   const { jwt } = (await res.json()) as { jwt: string };
   if (!t) return json({ jwt, tries: null });
-  countAddress(env, ctx, t.address);
-  return json({ jwt, tries: { left: t.left - 1, of: t.of } }, 200, { "set-cookie": triesCookie({ ...t.count, used: t.count.used + 1 }) });
+  const tries = { left: t.left - 1, of: t.of };
+  // A free episode while there are some left, counted for the visitor and their address; after them, one of the extra ones for signing in.
+  if (t.free <= 0) {
+    countOne(env, ctx, t.extra);
+    return json({ jwt, tries });
+  }
+  countOne(env, ctx, t.address);
+  return json({ jwt, tries }, 200, { "set-cookie": triesCookie({ ...t.count, used: t.count.used + 1 }) });
 }
