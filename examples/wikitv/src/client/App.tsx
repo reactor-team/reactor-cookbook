@@ -99,13 +99,16 @@ export function App({ page }: { page: PageData }) {
   // Which part of the article's series is on: the next one starts inside the TV, as a new episode.
   const [part, setPart] = useState(page.part);
   const episodePage = useMemo(() => ({ ...page, part }), [page, part]);
-  /** Another episode without leaving the TV: a new plan and a new video session. */
-  function restart(toPart: number, why: ClosedBy) {
+  /**
+   * Another episode without leaving the TV: a new plan and a new video session, with a new token unless
+   * `jwt` is given (a token that opened no session, after no GPU was free: see tokenSource() in access.ts).
+   */
+  function restart(toPart: number, why: ClosedBy, jwt: () => Promise<string> = tokenSource()) {
     closingBy(why);
     setPart(toPart);
     setOnAir(null);
     setEnded(false);
-    setEpisode({ key: Date.now(), jwt: tokenSource() });
+    setEpisode({ key: Date.now(), jwt });
   }
   /**
    * Part `n` of the article, as an episode of its own. The next part usually plays straight on inside
@@ -509,9 +512,9 @@ export function App({ page }: { page: PageData }) {
           jwt={episode.jwt}
           page={episodePage}
           onNextPart={nextPart}
-          onRetry={() => {
+          onRetry={(sameToken) => {
             track("episode_retried", { vibe });
-            restart(part, "retried");
+            restart(part, "retried", sameToken ? episode.jwt : undefined);
           }}
           languagePicker={languagePicker}
           languageSelect={languageSelect}

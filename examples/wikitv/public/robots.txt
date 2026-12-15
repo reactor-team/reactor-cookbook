@@ -1,0 +1,41 @@
+# WikiTV shows Wikipedia's articles and films them as TV episodes.
+#
+# The articles themselves are Wikipedia's: every page under /wiki/ names its
+# wikipedia.org address as canonical, so there is nothing here for a search
+# engine to index but the home page. And a page here is not free to load: its
+# script plans an episode with language models, and a ?watch= link starts a
+# video session on a GPU. So crawlers are asked to stay on the home page.
+
+# Link previews (the card a shared link shows) need the page's title and its
+# picture, and nothing else. These fetch one page when someone shares it, and
+# do not run its script.
+User-agent: Twitterbot
+User-agent: facebookexternalhit
+User-agent: Facebot
+User-agent: LinkedInBot
+User-agent: Slackbot
+User-agent: Slackbot-LinkExpanding
+User-agent: Discordbot
+User-agent: TelegramBot
+User-agent: WhatsApp
+User-agent: Pinterestbot
+User-agent: redditbot
+User-agent: Bluesky Cardyb
+User-agent: Mastodon
+User-agent: Iframely
+User-agent: Embedly
+Allow: /wiki/
+Allow: /api/card
+Disallow: /api/
+Disallow: /ingest/
+Disallow: /w/
+
+# Everyone else: the home page, its pictures and llms.txt.
+User-agent: *
+Allow: /$
+Allow: /llms.txt
+Allow: /api/card
+Disallow: /wiki/
+Disallow: /w/
+Disallow: /api/
+Disallow: /ingest/

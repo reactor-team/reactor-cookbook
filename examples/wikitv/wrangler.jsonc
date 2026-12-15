@@ -8,7 +8,7 @@
     "binding": "ASSETS",
     "not_found_handling": "none",
     // The root (the home page), Wikipedia pages and search, our API and the analytics proxy go through the Worker;
-    // everything else (landing page, client bundle) is served as static assets.
+    // everything else (the client bundle, robots.txt, pictures) is served as static assets.
     "run_worker_first": ["/", "/wiki/*", "/w/*", "/api/*", "/ingest/*"]
   },
   // Workers AI, for "@cf/…" models (see src/worker/llm.ts). Local dev calls it
@@ -16,7 +16,8 @@
   "ai": { "binding": "AI", "remote": true },
   // Planned episodes, script edits and shots, kept for a week and shared by every visitor
   // (see cached() in src/worker/api.ts). Also the note that the GPUs are
-  // busy (src/worker/capacity.ts). With no id here, `wrangler deploy` creates
+  // busy (src/worker/capacity.ts), and how many free episodes each address has
+  // started today (src/worker/access.ts). With no id here, `wrangler deploy` creates
   // the store on your account the first time; local dev keeps its own on disk.
   "kv_namespaces": [{ "binding": "EPISODES" }],
   // Cloudflare Images, for the picture a shared article shows: the article's own picture with the

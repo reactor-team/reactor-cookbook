@@ -5,9 +5,11 @@
 // tonight's line-up (ten articles drawn afresh from the topic list on every visit,
 // each a link that starts its episode, and one to read it), and the show styles,
 // each starting a topic in that style. The Worker writes the whole page, links and
-// all; the app's script is loaded only for its styles (client.css, in the bundle).
+// all, and the app's stylesheet dresses it: the page needs no script. One small script
+// (src/client/home.ts) counts the visit, and only when analytics are on.
 
 import { busyNotice } from "./capacity";
+import { styleTags } from "./wiki";
 import { UA } from "./article";
 import { APP, reactorUrl } from "../shared/config";
 import { markSvg } from "../shared/mark";
@@ -95,7 +97,7 @@ export async function home(url: URL, dev: boolean, env: Env, analytics: Analytic
   const [all, articles, busy] = await Promise.all([pool().catch((): Pick[] => []), articleCount(), busyNotice(env).catch(() => null)]);
   const gallery = shuffled(all).slice(0, SHOWN);
   const demoPicture = all.find((p) => p.title === DEMO.title)?.picture ?? "";
-  const client = dev ? "/src/client/main.tsx" : "/assets/wtv-client.js";
+  const counter = dev ? "/src/client/home.ts" : "/assets/wtv-home.js";
   const about = "Any Wikipedia article as a short TV episode, filmed live while you watch.";
   const reactor = esc(reactorUrl("home"));
   const searchHint = articles ? `Search ${articles.toLocaleString("en-US")} articles` : "Search Wikipedia";
@@ -110,7 +112,6 @@ export async function home(url: URL, dev: boolean, env: Env, analytics: Analytic
         : `<li><span class="wtv-home-style"><span aria-hidden="true">${s.emoji}</span>${esc(s.label)}</span></li>`;
     })
     .join("");
-  // Until the script brings the styles, the page is plain white. Without scripts it is shown as it is.
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -126,10 +127,9 @@ export async function home(url: URL, dev: boolean, env: Env, analytics: Analytic
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<style>body{margin:0;background:#fff}.wtv-home{visibility:hidden}</style>
-<noscript><style>.wtv-home{visibility:visible;color:#202122;font-family:sans-serif}.wtv-home img,.wtv-home svg{max-width:160px}</style></noscript>
-<script type="application/json" id="wtv-home-data">${JSON.stringify({ analytics }).replace(/</g, "\\u003c")}</script>
-<script type="module" src="${client}"></script>
+<style>body{margin:0;background:#fff}</style>
+${styleTags(dev)}
+<script type="application/json" id="wtv-home-data">${JSON.stringify({ analytics }).replace(/</g, "\\u003c")}</script>${analytics ? `\n<script type="module" src="${counter}"></script>` : ""}
 </head>
 <body>
 <div class="wtv-home">

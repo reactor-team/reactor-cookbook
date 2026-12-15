@@ -130,8 +130,8 @@ ends, `takeBreak()` plays out its last second and puts up the end card:
 Continue, Download the part just watched, Back to the article, and other
 articles to watch. The session stays open, so Continue (`goOn()`) only sends
 that waiting prompt, and the part is on air as soon as its first clip is
-built. An open session holds a GPU, so after `BREAK_WAIT_MS` (3 minutes) with
-no answer it closes, and Continue starts the part as an episode of its own,
+built. An open session holds a GPU that another viewer may be waiting for, so after
+`BREAK_WAIT_MS` (30 seconds) with no answer it closes, and Continue starts the part as an episode of its own,
 from its kept plan and shots.
 
 Each part is recorded on its own (`record()`), and its recording is closed
@@ -168,7 +168,7 @@ programme on air. The page under the TV stays the first article, so read
 along highlights sections for that article's chapters only.
 
 Because every part ends on that question, a forgotten tab spends nothing past
-the end of the part on air and the three minutes the session waits. The end
+the end of the part on air and the 30 seconds the session waits. The end
 card's first question is always the way on, "Continue: part 2" or "Watch
 next", with Download and "Back to the article" beside it. Other topics and the
 link to share come below. With nothing to go on to, the card says "That's all

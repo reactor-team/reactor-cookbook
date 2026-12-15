@@ -21,4 +21,3 @@
 ## Pages
 
 - /wiki/<Article>: any Wikipedia article, same path as on Wikipedia. Add ?watch=1 to start the episode, ?vibe=auto|kids|documentary|adventure|scifi|fantasy|thriller|horror|romcom|mockumentary|stopmotion|news|infomercial|trailer|history|rapper|bodybuilder|glamrock|cooking|sports|noir|telenovela|bedtime to pick a style, ?lang=fr for other languages.
-- /tonight: a few hand-picked episodes.

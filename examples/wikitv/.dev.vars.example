@@ -21,7 +21,8 @@ REACTOR_API_KEY=rk_your_api_key_here
 # AI_GATEWAY_ID=
 
 # Optional: free episodes a visitor gets a day on your Reactor account, in place of
-# ACCESS.freeEpisodes in src/shared/config.ts (3). 0 for no limit. Local dev has no limit
+# ACCESS.freeEpisodes in src/shared/config.ts (3). 0 for no limit. An address gets
+# ACCESS.freeEpisodesPerAddress (10), or this number if it is higher. Local dev has no limit
 # unless this is set: set it to try the card that asks for the visitor's own Reactor key.
 # FREE_EPISODES=
 

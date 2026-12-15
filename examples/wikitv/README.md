@@ -212,7 +212,7 @@ name your site (Wikimedia asks every client to identify itself), and
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
 | `EPISODES` | `wrangler.jsonc` | A Workers KV store that keeps each planned episode for a week (its plan, script edit and shots), so the next viewer of the same article and show style starts without a language-model call. `npm run deploy` creates it the first time. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
-| `ACCESS` | `src/shared/config.ts` | Free episodes a visitor gets a day on your Reactor account (3), how the TV waits when no GPU is free, and how long pages say the site is busy. See [Busy GPUs and free episodes](#busy-gpus-and-free-episodes). |
+| `ACCESS` | `src/shared/config.ts` | Free episodes a visitor gets a day on your Reactor account (3) and an address gets (10), how the TV waits when no GPU is free, and how long pages say the site is busy. See [Busy GPUs and free episodes](#busy-gpus-and-free-episodes). |
 | `FREE_EPISODES` | optional var | Overrides `ACCESS.freeEpisodes`: `0` for no limit. Local dev has no limit unless `.dev.vars` sets it. |
 | `API_LIMIT` | `wrangler.jsonc` | Allows 90 calls per visitor per minute to the routes that run a language model (plan, script, director, face). An episode makes about 25. |
 | `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |
@@ -277,18 +277,25 @@ before anyone presses Watch. To raise your account's limits, write to Reactor
 support.
 
 **Free episodes.** A visitor (a browser, counted for a day in a cookie) can start 3
-episodes on your account. After that the TV asks them to make a Reactor account
+episodes on your account, and an address (an IPv4 address or an IPv6 network,
+counted for a day in the `EPISODES` store) can start 10. After that the TV asks them to make a Reactor account
 and add its API key (`POST /api/key`): their episodes are then filmed and
 billed on their account, with no limit. The key is checked with Reactor, kept in
 a cookie that the page's scripts cannot read (`HttpOnly`, `SameSite=Strict`),
 and sent only to this site's `/api/` routes, where the Worker swaps it for a
-session token as it does your own. The Worker stores no key and no count: both are cookies in the visitor's browser.
-Set `ACCESS.freeEpisodes` to `0`, or the `FREE_EPISODES` variable,
-for no limit.
+session token as it does your own. The Worker stores no key: it is a cookie in
+the visitor's browser. Set `ACCESS.freeEpisodes` to `0`, or the `FREE_EPISODES`
+variable, for no limit.
 
-The count is a nudge, not a lock: clearing cookies, a private window or another
-browser starts it again. `TOKEN_LIMIT` is the hard limit on how fast anyone can
-open sessions.
+A visitor's own count is a cookie too, and alone it is a nudge, not a lock:
+clearing cookies, a private window or a script that sends none starts it again.
+The address's count is the lock. The Worker keeps it under a hash of the
+address, so the store holds no address, and drops it after two days. Several
+people can share an address (a home, an office, a phone network), which is why
+it gets more episodes than one visitor: set `ACCESS.freeEpisodesPerAddress` to
+the same number as `freeEpisodes` for a strict limit. A try that found no GPU
+free keeps its token, so trying again does not count twice. `TOKEN_LIMIT` is the
+limit on how fast anyone can ask.
 
 ## Files
 
@@ -323,8 +330,9 @@ open sessions.
 | `src/client/Intro.tsx` | The welcome shown on a first visit, with a frame from a real episode (`public/intro-preview.jpg`). |
 | `src/client/Remix.tsx` | The Remix button and panel. |
 | `src/client/analytics.ts` | Loads PostHog when the Worker has a key, and the list of events. |
-| `src/client/client.css` | All the app's styles, prefixed `wtv-` so they don't clash with Wikipedia's. |
-| `tonight.html`, `src/landing/` | A small page of suggested episodes, at `/tonight`. |
+| `src/client/client.css` | All the app's styles, prefixed `wtv-` so they don't clash with Wikipedia's. A stylesheet of its own (`/assets/wtv-client.css`), linked from the head of every page the Worker writes. |
+| `src/client/home.ts` | The home page's only script: it counts the visit, and is added only when analytics are on. |
+| `public/robots.txt` | Asks crawlers to stay on the home page: a page under `/wiki/` plans an episode when it loads, and a `?watch=` link starts a video session. Link previews may fetch a shared page and its picture. |
 | `docs/EPISODES.md` | How an episode is prepared, step by step. |
 | `AGENTS.md` | Instructions for coding agents. |
 | `scripts/smoke.mjs` | `npm run smoke`. |

@@ -39,9 +39,10 @@ const RECENT_PROMPTS = EPISODE.recentPrompts;
 /**
  * How long the TV waits at the end of a part for the viewer to say whether to go on (see takeBreak()). The
  * video session stays open meanwhile, so Continue only has to send the next chapter's prompt. An open session
- * holds a GPU, so after this it closes, and Continue starts the next part in a new one.
+ * holds a GPU that another viewer may be waiting for, so after this it closes, and Continue starts the next
+ * part in a new one. Keep it short: every episode ends on this break, and most viewers have left by then.
  */
-const BREAK_WAIT_MS = 3 * 60_000;
+const BREAK_WAIT_MS = 30_000;
 /** How many prints are drawn at once (developStills): enough to finish a part's strip well inside its first clip, few enough to leave the connections free. */
 const STILLS_AT_ONCE = 2;
 
@@ -87,8 +88,12 @@ function Episode(props: {
   page: PageData;
   /** This episode's session token: the same answer the video session gets (see tokenSource() in access.ts). */
   jwt: () => Promise<string>;
-  /** Start this episode again, with a new token: after no GPU was free, or once the viewer has added their own Reactor key. */
-  onRetry: () => void;
+  /**
+   * Start this episode again: after no GPU was free, or once the viewer has added their own Reactor key.
+   * `sameToken`: no session was made with this episode's token, so the next try uses it again and does
+   * not count as another of today's free episodes.
+   */
+  onRetry: (sameToken?: boolean) => void;
   /** The page's shared audio element, unlocked during the Watch tap. */
   audio: HTMLAudioElement;
   vibe: Vibe;
@@ -132,7 +137,7 @@ function Episode(props: {
   const [error, setError] = useState<string | null>(null);
   // No episode could start, for a reason the TV has a screen for: every GPU is busy (`wait` seconds
   // before another try), or the viewer needs their own Reactor key (see Gate.tsx).
-  const [trouble, setTrouble] = useState<{ kind: Refusal; wait: number } | null>(null);
+  const [trouble, setTrouble] = useState<{ kind: Refusal; wait: number; sameToken?: boolean } | null>(null);
   const refused = useRef(false);
   /** A line under the tuning steps while a GPU is slow to come. */
   const [notice, setNotice] = useState<string | null>(null);
@@ -378,6 +383,8 @@ function Episode(props: {
    * again, a few times (ACCESS.retrySeconds), with the same token, since no session was made with it.
    */
   const triedSession = useRef(false);
+  /** The wait for a GPU was given up: a session may have been made with the token by then. */
+  const gaveUp = useRef(false);
   async function openSession(): Promise<void> {
     await props.jwt();
     const waits: number[] = [...ACCESS.retrySeconds];
@@ -387,7 +394,10 @@ function Episode(props: {
       try {
         await Promise.race([
           latest.current.model.connect(),
-          new Promise<never>((_, reject) => (giveUp = setTimeout(() => reject(new Refused("No GPU came in time.", "busy")), ACCESS.giveUpSeconds * 1000))),
+          new Promise<never>((_, reject) => (giveUp = setTimeout(() => {
+            gaveUp.current = true;
+            reject(new Refused("No GPU came in time.", "busy"));
+          }, ACCESS.giveUpSeconds * 1000))),
         ]);
         return;
       } catch (e) {
@@ -418,7 +428,8 @@ function Episode(props: {
       // A session that was asked for and never came. (When the Worker's own token call is refused, it notes that itself.)
       if (triedSession.current) reportBusy();
       const asked = e instanceof Refused ? (e.retryAfter ?? 0) : Math.ceil(((e as { retry_after_ms?: number }).retry_after_ms ?? 0) / 1000);
-      setTrouble({ kind, wait: Math.min(120, Math.max(15, asked)) });
+      // Turned away before a session was made: the token is still good, and Try again uses it.
+      setTrouble({ kind, wait: Math.min(120, Math.max(15, asked)), sameToken: !gaveUp.current });
     } else if (kind) setTrouble({ kind, wait: 0 });
     if (triedSession.current) void latest.current.model.disconnect();
     setError(message);
@@ -625,7 +636,7 @@ function Episode(props: {
   /** Nobody said to go on: close the session, which holds a GPU while it waits. Continue then starts a new one. */
   function breakOver() {
     if (!onBreakRef.current || unmounted.current || phaseRef.current !== "live") return;
-    say(`break   no answer in ${BREAK_WAIT_MS / 60_000} min: closing the session`);
+    say(`break   no answer in ${BREAK_WAIT_MS / 1000} s: closing the session`);
     track("break_timed_out", { part: parts.current[approved.current - 1]?.n, vibe });
     over.current = true;
     setPhase("ended");
@@ -1676,9 +1687,9 @@ function Episode(props: {
               <div className="wtv-overlay">
                 <Static faint />
                 {trouble?.kind === "busy" ? (
-                  <BusyCard wait={trouble.wait} onRetry={props.onRetry} onBack={() => void close()} />
+                  <BusyCard wait={trouble.wait} onRetry={() => props.onRetry(trouble.sameToken)} onBack={() => void close()} />
                 ) : trouble ? (
-                  <KeyCard reason={trouble.kind} message={error ?? ""} onReady={props.onRetry} onBack={() => void close()} />
+                  <KeyCard reason={trouble.kind} message={error ?? ""} onReady={() => props.onRetry()} onBack={() => void close()} />
                 ) : (
                 <div className="wtv-end-card">
                   <div className="wtv-end-kicker">Technical difficulties</div>

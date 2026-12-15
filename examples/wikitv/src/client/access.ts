@@ -39,7 +39,12 @@ export function status(fresh = false): Promise<Status | null> {
   return known;
 }
 
-/** A fresh JWT per episode: a session can only be driven by the token that opened it. */
+/**
+ * A fresh JWT per episode: a session can only be driven by the token that opened it. The Worker counts
+ * one of today's free episodes for each token it gives, so an episode that is tried again because no
+ * GPU was free keeps its token source (see restart() in App.tsx): a token that opened no session is
+ * still good, and a refused one is asked for again here.
+ */
 export function tokenSource(): () => Promise<string> {
   let token: Promise<string> | null = null;
   return () =>

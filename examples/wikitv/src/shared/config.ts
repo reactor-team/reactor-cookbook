@@ -63,6 +63,13 @@ export const ACCESS = {
    * FREE_EPISODES variable overrides it (and turns the limit on in local dev, where it is off).
    */
   freeEpisodes: 3,
+  /**
+   * Episodes one address (an IPv4 address, or an IPv6 network) may start a day on your account, whatever
+   * its cookies say. A visitor's own count is a cookie, which a script can leave out; this one is kept
+   * by the Worker, in the EPISODES store. Several people share an address (a home, an office, a phone
+   * network), so it is higher than `freeEpisodes`: set it to the same number for a strict limit.
+   */
+  freeEpisodesPerAddress: 10,
   /** How long pages say the site is busy after Reactor last had no GPU free. */
   busySeconds: 180,
   /**

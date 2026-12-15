@@ -67,11 +67,15 @@
 /* Opacity as well as visibility: Wikipedia sets visibility: visible on some children (the old table of contents), which would show through. */
 /* content-visibility: while the episode plays, the browser skips the article's layout and style (a long article is tens of thousands of elements), so resizing the window or going full screen stays quick. */
 #wtv-page.wtv-hidden { visibility: hidden; opacity: 0; pointer-events: none; content-visibility: hidden; }
-#wtv-bar-placeholder { display: none; }
+/* The bar's place, painted by the Worker until the app's own bar takes it (App.tsx removes it). */
+#wtv-bar-placeholder { position: fixed; top: 0; left: 0; right: 0; height: var(--wtv-bar-h); background: var(--wtv-bg-subtle, #f8f9fa); box-shadow: inset 0 -1px 0 #c8ccd1; z-index: 60; }
+/* Opened straight on the TV (?watch=tv): the article stays out of sight until the script takes over. */
+body.wtv-direct { background: #fff; }
+.wtv-direct #wtv-page { visibility: hidden; }
 .wtv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* Our wordmark in Wikipedia's header slot, where Wikipedia's own sits: the mark, the name in Wikipedia's
-   serif, and the tag line under it. The Worker paints the first frame with the same rules (headTags in wiki.ts). */
+   serif, and the tag line under it. */
 .wtv-wiki-logo { display: inline-flex; align-items: center; gap: 10px; color: var(--wtv-text); }
 .wtv-wiki-logo .wtv-mark { display: block; flex: none; width: auto; height: 24px; }
 .wtv-wiki-logo-text { display: flex; flex-direction: column; line-height: 1.1; }
@@ -1021,7 +1025,7 @@ ol.wtv-intro-steps li::marker { color: var(--wtv-text-subtle); }
    and search, tabs, then a hero that says and shows the one idea (any article,
    its Watch button, and the TV playing it), the three steps, the line-up in the
    Main Page's purple box, and the show styles in its green one. */
-.wtv-home { visibility: visible; display: flex; flex-direction: column; min-height: 100dvh; background: var(--wtv-bg); color: var(--wtv-text); font: 14px/1.6 var(--wtv-sans); }
+.wtv-home { display: flex; flex-direction: column; min-height: 100dvh; background: var(--wtv-bg); color: var(--wtv-text); font: 14px/1.6 var(--wtv-sans); }
 .wtv-home a { color: var(--wtv-link); text-decoration: none; }
 .wtv-home a:hover { text-decoration: underline; }
 .wtv-home-header, .wtv-home-page, .wtv-home-footer { box-sizing: border-box; width: 100%; max-width: 1240px; margin: 0 auto; padding-left: clamp(12px, 3vw, 32px); padding-right: clamp(12px, 3vw, 32px); }

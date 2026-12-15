@@ -52,6 +52,8 @@ export async function proxyWiki(req: Request, url: URL, dev: boolean, analytics:
   if (!type.includes("text/html")) return new Response(upstream.body, upstream);
 
   const page = { canonical: "", ns0: false, mainPage: false, mobile: view.mobile, disambig: false };
+  // The title's text can arrive in pieces: it is put together first, and renamed whole.
+  let title = "";
   const rewritten = new HTMLRewriter()
     .on("script", { element: (el) => void el.remove() })
     .on("link[rel=modulepreload], link[rel=preload][as=script]", { element: (el) => void el.remove() })
@@ -61,7 +63,11 @@ export async function proxyWiki(req: Request, url: URL, dev: boolean, analytics:
     .on("link[rel=canonical]", { element: (el) => void (page.canonical = el.getAttribute("href") ?? "") })
     .on("title", {
       text(t) {
-        if (t.text) t.replace(titled(t.text));
+        title += t.text;
+        if (!t.lastInTextNode) return void t.remove();
+        // The text is the page's own HTML ("AT&amp;T"), so it goes back as HTML, not escaped a second time.
+        t.replace(titled(title), { html: true });
+        title = "";
       },
     })
     .on('meta[property="og:title"]', { element: (el) => void el.setAttribute("content", titled(el.getAttribute("content") ?? "")) })
@@ -220,30 +226,24 @@ function withLang(href: string, lang: string): string {
 }
 
 /**
- * What goes in the page's head. The app's styles arrive with its script
- * (client.css, inside the bundle), a moment after the page is first painted. The
- * few rules here are what that first paint needs: room for the bar, and the
- * header logo at its size and colour. Without them the mark, an SVG with no
- * size of its own, fills the header in the link colour until the script runs.
- * Keep them in step with the `.wtv-wiki-logo` rules in client.css.
+ * The app's stylesheet (src/client/client.css), as a link for a page's head. It is a file of its own,
+ * not part of the script: the page waits for it before it is first drawn, so the bar's place, the
+ * header logo and the home page are right from the first paint, with or without scripts.
+ * In `npm run dev` Vite serves the source file, and its client swaps a style edit in place, so an
+ * episode on screen keeps playing.
  */
+export function styleTags(dev: boolean): string {
+  return dev
+    ? `<link rel="stylesheet" href="/src/client/client.css">\n<script type="module" src="/@vite/client"></script>`
+    : `<link rel="stylesheet" href="/assets/wtv-client.css">`;
+}
+
+/** What goes in a Wikipedia page's head: the app's styles and its script. */
 function headTags(dev: boolean): string {
   const client = dev ? "/src/client/main.tsx" : "/assets/wtv-client.js";
   return `<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <meta name="twitter:card" content="summary_large_image">
-<style>
-  #wtv-page{padding-top:var(--wtv-bar-h,48px)}
-  body.wtv-direct{background:#fff}
-  .wtv-direct #wtv-page{visibility:hidden}
-  #wtv-bar-placeholder{position:fixed;top:0;left:0;right:0;height:var(--wtv-bar-h,48px);background:#f8f9fa;box-shadow:inset 0 -1px 0 #c8ccd1;z-index:60}
-  .wtv-wiki-logo{display:inline-flex;align-items:center;gap:10px;color:#202122}
-  .wtv-wiki-logo .wtv-mark{display:block;flex:none;width:auto;height:24px}
-  .wtv-wiki-logo-mobile{gap:8px}
-  .wtv-wiki-logo-mobile .wtv-mark{height:15px}
-  .wtv-wiki-logo-text{display:flex;flex-direction:column;line-height:1.1}
-  .wtv-wiki-logo-word{font:400 26px/1 "Linux Libertine","Georgia","Times",serif;color:#000}
-  .wtv-wiki-logo-tag{margin-top:2px;font:400 12.5px/1.2 "Linux Libertine","Georgia","Times",serif;color:#54595d;white-space:nowrap}
-</style>
+${styleTags(dev)}
 <script type="module" src="${client}"></script>`;
 }
 

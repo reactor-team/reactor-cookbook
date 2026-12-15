@@ -98,6 +98,24 @@ await check("the client script loads", async () => {
   expect(/javascript/.test(type), `served as ${type}`);
 });
 
+await check("the stylesheet is linked from the head, and loads", async () => {
+  // The same file dresses an article and the home page, which has no app script at all.
+  const home = await (await fetch(`${base}/`)).text();
+  for (const [name, html] of [["an article", articleHtml], ["the home page", home]]) {
+    const href = html.match(/<link rel="stylesheet" href="([^"]*(?:wtv-client\.css|client\.css))">/)?.[1];
+    expect(href, `${name} links no stylesheet`);
+    const res = await fetch(new URL(href, base), { headers: { Accept: "text/css,*/*;q=0.1" } });
+    expect(res.ok && /css/.test(res.headers.get("content-type") ?? ""), `${href}: ${res.status} ${res.headers.get("content-type")}`);
+  }
+  expect(!/<script type="module" src="[^"]*(?:wtv-client\.js|main\.tsx)"/.test(home), "the home page loads the app's script");
+});
+
+await check("page titles keep their own escaping", async () => {
+  const html = await (await fetch(`${base}/wiki/AT%26T`)).text();
+  const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
+  expect(title.startsWith("AT&amp;T "), `the title is ${title}`);
+});
+
 await check("the Main Page, talk pages and disambiguation pages have no Watch", async () => {
   for (const path of ["/wiki/Main_Page", "/wiki/Talk:Octopus", "/wiki/Mercury"]) {
     const { data } = await pageData(path);
@@ -145,7 +163,7 @@ await check("other MediaWiki paths go to Wikipedia, and only Wikipedia", async (
 });
 
 await check("static files", async () => {
-  for (const [path, type] of [["/llms.txt", "text/plain"], ["/favicon.svg", "image/svg+xml"], ["/tonight", "text/html"]]) {
+  for (const [path, type] of [["/llms.txt", "text/plain"], ["/favicon.svg", "image/svg+xml"], ["/robots.txt", "text/plain"]]) {
     const res = await fetch(`${base}${path}`);
     expect(res.ok && (res.headers.get("content-type") ?? "").startsWith(type), `${path}: ${res.status} ${res.headers.get("content-type")}`);
   }
