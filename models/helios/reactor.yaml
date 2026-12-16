@@ -18,7 +18,7 @@ model:
 runtime:
   import: helios_app:HeliosApp
   config: helios.yaml
-  weights_path: ~/.cache/reactor_registry/helios
+  weights_path: ./weights
   recording:
     enabled: true
     chunk_seconds: 4
@@ -37,6 +37,7 @@ build:
     - git clone https://github.com/PKU-YuanGroup/Helios.git /opt/helios
     - git -C /opt/helios checkout f1a8aadd7c42df29968b9ed73b5c3bc6ae2980c4
   runtime_env:
+    HF_HUB_OFFLINE: "1"
     TOKENIZERS_PARALLELISM: "false"
     HF_ENABLE_PARALLEL_LOADING: "yes"
     HF_PARALLEL_LOADING_WORKERS: "8"

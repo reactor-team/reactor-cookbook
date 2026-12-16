@@ -60,17 +60,26 @@ Native training and inference files are unchanged.
 ## 2. Start the model
 
 ```sh
-reactor run --gpus device=0 --shm-size 2g --port 8090
+python -m pip install huggingface_hub
+python prepare_weights.py --output ./weights
+reactor run --gpus device=0 --shm-size 2g --port 8090 --weights ./weights
 ```
 
-Select a free GPU on a shared host. The first start downloads only the inference
-components of `BestWishYSH/Helios-Distilled` at
-`b991c0379a018f4de3227d95468237f56066f5bb`, under the manifest's weights directory.
-It excludes the ODE teacher. A prepared checkpoint can be reused with:
+Select a free GPU on a shared host. The preparation script downloads the
+inference components of `BestWishYSH/Helios-Distilled` at
+`b991c0379a018f4de3227d95468237f56066f5bb`. An existing prepared checkpoint can be
+mounted using its directory:
 
 ```sh
 reactor run --gpus device=0 --shm-size 2g --port 8090 \
   --weights /absolute/path/to/Helios-Distilled
+```
+
+For [Reactor Serve](https://docs.reactor.inc/deploy/platform/deploy), qualify `model.name`
+with your account and use the same prepared weights:
+
+```sh
+reactor deploy production --gpu NVIDIA_B200x1 --weights ./weights
 ```
 
 Keep the terminal running. Readiness includes loading all weights and warming

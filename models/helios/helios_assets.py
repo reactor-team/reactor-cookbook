@@ -8,19 +8,6 @@ import yaml
 
 from helios_model import Settings
 
-CHECKPOINT = "BestWishYSH/Helios-Distilled"
-REVISION = "b991c0379a018f4de3227d95468237f56066f5bb"
-PATTERNS = [
-    "model_index.json",
-    "scheduler/*",
-    "text_encoder/*",
-    "tokenizer/*",
-    "transformer/*",
-    "vae/*",
-    "README.md",
-]
-
-
 def complete_checkpoint(path: Path) -> bool:
     """Recognize a prepared snapshot without taking a writable download lock."""
     required = [
@@ -59,13 +46,10 @@ def prepare(config_path: Path | None, weights_root: Path) -> Settings:
     root = weights_root.expanduser().resolve()
     checkpoint = root if (root / "model_index.json").exists() else root / "distilled"
     if not complete_checkpoint(checkpoint):
-        from huggingface_hub import snapshot_download
-
-        snapshot_download(
-            CHECKPOINT, revision=REVISION, local_dir=checkpoint, allow_patterns=PATTERNS
+        raise FileNotFoundError(
+            f"Helios checkpoint is incomplete at {checkpoint}. Run "
+            "`python prepare_weights.py --output ./weights` and pass `--weights ./weights`."
         )
-    if not complete_checkpoint(checkpoint):
-        raise FileNotFoundError("Helios checkpoint is incomplete")
     return Settings(
         source_path=source.resolve(),
         checkpoint_path=checkpoint,
