@@ -10,13 +10,16 @@ import yaml
 from inworld_model import InWorldSettings
 
 SOURCE_SHA = "4f57b6fd56b3d12624aebe95a1e3c747c8074908"
+BASE_REPO = "Lightricks/LTX-2.5-Diffusers"
+CHECKPOINT_REPO = "MureaLabs/InWorld"
+CHECKPOINT_NAME = "murea-fast.safetensors"
 BASE_SHA = "a6de4b5354f078db24d9cf4778c14846788aea3d"
 CHECKPOINT_SHA = "6f432abdd9fc0c2927122edf7c305c9e0e15c2a5"
 
 
-def prepare_connectors(
+def connectors_valid(
     source: Path, checkpoint: Path, base: Path, output: Path
-) -> None:
+) -> bool:
     """Reuse the pinned validator without taking its materialization write lock."""
     script = source / "inference/scripts/materialize_connectors.py"
     verify = """
@@ -46,24 +49,13 @@ sys.exit(0 if valid else 1)
         ],
         check=False,
     )
-    if verified.returncode == 0:
-        return
-    if verified.returncode != 1:
+    if verified.returncode not in (0, 1):
         verified.check_returncode()
-    subprocess.run(
-        [
-            sys.executable,
-            str(script),
-            "--checkpoint",
-            str(checkpoint),
-            "--base-dir",
-            str(base),
-            "--output-dir",
-            str(output),
-            "--verify-existing-hashes",
-        ],
-        check=True,
-    )
+    return verified.returncode == 0
+
+
+def snapshot(cache: Path, repo: str, revision: str) -> Path:
+    return cache / ("models--" + repo.replace("/", "--")) / "snapshots" / revision
 
 
 def prepare_assets(weights_root: Path, config_path: Path | None) -> InWorldSettings:
@@ -80,8 +72,6 @@ def prepare_assets(weights_root: Path, config_path: Path | None) -> InWorldSetti
         raise ValueError(
             "attention_backend must be torch_sdpa or fa (FlashAttention 4)"
         )
-    from huggingface_hub import hf_hub_download, snapshot_download
-
     source = Path(config.get("source", "upstream")).expanduser()
     if not source.is_absolute():
         source = config_path.parent / source
@@ -92,42 +82,19 @@ def prepare_assets(weights_root: Path, config_path: Path | None) -> InWorldSetti
     if actual != SOURCE_SHA:
         raise ValueError(f"InWorld source must be pinned to {SOURCE_SHA}")
     weights_root = Path(weights_root).expanduser().resolve()
-    weights_root.mkdir(parents=True, exist_ok=True)
     cache = weights_root / "hub"
-    base = Path(
-        snapshot_download(
-            "Lightricks/LTX-2.5-Diffusers",
-            revision=BASE_SHA,
-            cache_dir=cache,
-            allow_patterns=[
-                "model_index.json",
-                "scheduler/*",
-                "tokenizer/*",
-                "text_encoder/*",
-                "connectors/config.json",
-                "connectors/*index.json",
-                "connectors/*-of-00002.safetensors",
-                "vae/*",
-                "audio_vae/*",
-                "vocoder/*",
-                "duration_head/*",
-                "diffusion_decoder/*",
-                "transformer/config.json",
-                "transformer/*index.json",
-                "transformer/*-of-00004.safetensors",
-            ],
-        )
-    )
-    checkpoint = Path(
-        hf_hub_download(
-            "MureaLabs/InWorld",
-            "murea-fast.safetensors",
-            revision=CHECKPOINT_SHA,
-            cache_dir=cache,
-        )
-    )
+    base = snapshot(cache, BASE_REPO, BASE_SHA)
+    checkpoint = snapshot(cache, CHECKPOINT_REPO, CHECKPOINT_SHA) / CHECKPOINT_NAME
     connectors = weights_root / "connectors-murea-fast"
-    prepare_connectors(source, checkpoint, base / "connectors", connectors)
+    if not (
+        (base / "model_index.json").is_file()
+        and checkpoint.is_file()
+        and connectors_valid(source, checkpoint, base / "connectors", connectors)
+    ):
+        raise FileNotFoundError(
+            f"InWorld weights are incomplete at {weights_root}. "
+            "Run `prepare_weights.py` as shown in the README and mount that directory."
+        )
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]

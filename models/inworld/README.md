@@ -45,10 +45,20 @@ Set `HF_TOKEN` in your shell without committing it, then:
 
 ```sh
 reactor build
-reactor run --gpus '"device=0,1,2,3"' --port 8080 --shm-size 4g -e HF_TOKEN
+mkdir -p ./weights
+docker run --rm -e HF_TOKEN -e HF_HUB_OFFLINE=0 \
+  -v "$PWD/weights:/weights" --entrypoint /opt/venv/bin/python reactor-local/inworld:dev \
+  /app/prepare_weights.py --output /weights
+reactor run --gpus '"device=0,1,2,3"' --port 8080 --shm-size 4g --weights ./weights
 ```
 
-Select an available GPU on shared machines. Startup downloads the pinned Murea-Fast checkpoint and required LTX-2.5 components and prepares the trained text connectors. Cached downloads are reused. Use `--weights /path/to/model-cache` to choose a different storage location.
+The preparation step downloads the pinned Murea-Fast and LTX-2.5 checkpoints
+and builds the trained text connectors in `./weights`. Select available GPUs
+on shared machines. Pass `--weights /path/to/model-cache` to reuse a prepared
+weight set in another directory.
+
+For [Reactor Serve](https://docs.reactor.inc/deploy/platform/deploy), qualify `model.name`
+with your account and run `reactor deploy production --gpu NVIDIA_B200x4 --weights ./weights`.
 
 `inworld.yaml` defaults to `num_gpus: 4`, `attention_backend: fa` and `cuda_graph: true`. FA4 and CUDA Graph preserve the eight sampling steps and 17-frame continuation.
 Startup runs first-segment and continuation warmups for each offered chunk length,
@@ -58,7 +68,9 @@ Expandable CUDA allocator segments keep the largest warmup within memory while
 all captured shapes remain resident.
 FA4 has floating-point differences from SDPA. For single-GPU use, set `num_gpus: 1` and expose one GPU; rebuild after configuration changes. Set `cuda_graph: false` and `attention_backend: torch_sdpa` for the original attention path.
 
-**Check:** `curl -fsS http://localhost:8080/health` reports `"state":"available"`. Initial downloads and loading take time. Leave the service running; `Ctrl+C` stops it. After changing code or dependencies, rebuild before restarting. A crashed model requires a service restart, not just a browser reconnect.
+**Check:** `curl -fsS http://localhost:8080/health` reports `"state":"available"`
+after loading and warmup. `Ctrl+C` stops the service. Rebuild after changing
+code or dependencies. Restart the service after a model crash.
 
 ## 3. Open the client
 

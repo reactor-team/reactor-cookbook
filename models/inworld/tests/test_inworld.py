@@ -552,7 +552,7 @@ def test_serving_request_is_not_marked_as_warmup(monkeypatch, tmp_path):
 
 
 def test_prepared_connectors_are_verified_without_materialization_lock(tmp_path):
-    from inworld_assets import prepare_connectors
+    from inworld_assets import connectors_valid
 
     source = tmp_path / "source"
     script = source / "inference/scripts/materialize_connectors.py"
@@ -580,7 +580,7 @@ if __name__ == "__main__":
     base.mkdir()
     output.mkdir()
     before = {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*")}
-    prepare_connectors(source, checkpoint, base, output)
+    assert connectors_valid(source, checkpoint, base, output)
     after = {p: p.stat().st_mtime_ns for p in tmp_path.rglob("*")}
     # Importing the source can create __pycache__, outside the weight directory.
     assert all(

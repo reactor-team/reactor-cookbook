@@ -8,3 +8,4 @@ demo/node_modules
 demo/dist
 upstream
 *.mp4
+weights/

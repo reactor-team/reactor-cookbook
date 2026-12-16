@@ -18,7 +18,7 @@ model:
 runtime:
   import: inworld:InWorld
   config: inworld.yaml
-  weights_path: ~/.cache/reactor_registry/inworld
+  weights_path: ./weights
 
 build:
   runtime_version: "3.10.0"
@@ -41,6 +41,7 @@ build:
     - SGLANG_BUILD_RUST_EXTS=none SETUPTOOLS_SCM_PRETEND_VERSION_FOR_SGLANG=0.5.18.dev634 pip install --no-deps -e ./upstream/inference/vendor/sglang/python -e ./upstream/inference
     - python -c "from sglang.multimodal_gen.runtime.managers.gpu_worker import GPUWorker; import torch; assert not torch.cuda.is_initialized()"
   runtime_env:
+    HF_HUB_OFFLINE: "1"
     PYTORCH_ALLOC_CONF: "expandable_segments:True"
     TOKENIZERS_PARALLELISM: "false"
     OMP_NUM_THREADS: "16"
