@@ -23,13 +23,15 @@ variants keep their model weights resident. Reactor streams both variants at
 From this model directory:
 
 ```sh
+python -m pip install huggingface_hub numpy
+python prepare_weights.py --output ./weights --variant ff-s
 reactor validate
 reactor build
-reactor run --gpus device=0 --port 8080 --shm-size 1g
+reactor run --gpus device=0 --port 8080 --shm-size 1g --weights ./weights
 ```
 
-Select an allocated GPU. The first run downloads the selected variant's pinned
-inference weights, tokenizer and text encoder. Reuse them across restarts with
+Select an allocated GPU. Match the preparation script's `--variant` to
+`apple_fastframes.yaml`. To reuse prepared weights in another directory, pass
 `--weights /path/to/fastframes-cache`. Check readiness and the client contract:
 
 ```sh

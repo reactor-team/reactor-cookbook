@@ -16,12 +16,14 @@ loads and warms the model before the first connection. The first build and
 warmup can take several minutes.
 
 ```sh
+python -m pip install huggingface_hub numpy
+python prepare_weights.py --output ./weights
 reactor validate
 reactor build
-reactor run --gpus device=0 --port 8080 --shm-size 1g
+reactor run --gpus device=0 --port 8080 --shm-size 1g --weights ./weights
 ```
 
-Use `--weights /path/to/cache` to reuse the pinned downloads across restarts.
+Use `--weights /path/to/cache` to reuse prepared weights in another directory.
 Check `http://localhost:8080/health` for the `available` state.
 
 In another terminal, from the model directory, start the demo with
@@ -84,7 +86,7 @@ Subscribe to `state_update` for world progress and the `main_video` track
 for video. The model step uses Apple's `KeyboardCamera`, `LiveCamera` and
 `FastFramesLingBot`. Vertical arrows apply two native 3° pitch rotations per
 latent frame. The build downloads the pinned Apple and
-LingBot source trees. The first run downloads the 1.3B DiT, shared text and
+LingBot source trees. The preparation script downloads the 1.3B DiT, shared text and
 image encoders, KV refiner and pixel decoder.
 
 See the published [Apple model terms][weights] and

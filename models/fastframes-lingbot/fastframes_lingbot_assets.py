@@ -1,14 +1,11 @@
 """Resolve the pinned inference sources and selected Hugging Face assets."""
 
-import argparse
 import subprocess
 from pathlib import Path
 
 from fastframes_lingbot_model import Settings
 
-APPLE_SOURCE = "https://github.com/apple-aiml-research/ml-fastframes.git"
 APPLE_COMMIT = "6044a56f44bffec500d04f2c21be3c5066891431"
-LINGBOT_SOURCE = "https://github.com/robbyant/lingbot-world-v2.git"
 LINGBOT_COMMIT = "1895d300d8ac936401689b26389f51cbd36530eb"
 APPLE = "apple/FastFrames-S", "aa099efcedf1b65447106bf9004cde75821f7387"
 DIT = "robbyant/lingbot-world-v2-1.3b-causal-fast", "7e36a5f919f86cb4255cc9bfc30adb44963fbde1"
@@ -21,22 +18,21 @@ SHARED_FILES = (
 )
 
 
-def checkout(url: str, revision: str, destination: Path) -> None:
-    subprocess.run(["git", "init", str(destination)], check=True)
-    subprocess.run(["git", "-C", str(destination), "fetch", "--depth=1", url, revision], check=True)
-    subprocess.run(["git", "-C", str(destination), "checkout", "--detach", "FETCH_HEAD"], check=True)
+ASSETS = {
+    "apple": (*APPLE, APPLE_FILES),
+    "dit": (*DIT, DIT_FILES),
+    "shared": (*SHARED, SHARED_FILES),
+}
 
 
-def snapshot(repo: str, revision: str, files: tuple[str, ...], cache: Path) -> Path:
-    from huggingface_hub import snapshot_download
-
-    root = cache / ("models--" + repo.replace("/", "--")) / "snapshots" / revision
-    if all((root / name).is_file() for name in files):
-        return root
-    root = Path(snapshot_download(repo, revision=revision, allow_patterns=list(files), cache_dir=cache))
+def snapshot(repo: str, revision: str, files: tuple[str, ...], weights: Path) -> Path:
+    root = weights / ("models--" + repo.replace("/", "--")) / "snapshots" / revision
     missing = [name for name in files if not (root / name).is_file()]
     if missing:
-        raise FileNotFoundError(f"Incomplete {repo} snapshot: {', '.join(missing)}")
+        raise FileNotFoundError(
+            f"Incomplete {repo} snapshot at {root}: {', '.join(missing)}. "
+            "Run `python prepare_weights.py --output ./weights` for this model."
+        )
     return root
 
 
@@ -60,15 +56,7 @@ def prepare(config_path: Path, weights: Path) -> Settings:
     return Settings(
         fastframes_source=source_path(config_path, config["fastframes_source"], APPLE_COMMIT),
         lingbot_source=source_path(config_path, config["lingbot_source"], LINGBOT_COMMIT),
-        networks=snapshot(*APPLE, APPLE_FILES, weights) / "lingbot-1.3b",
-        dit=snapshot(*DIT, DIT_FILES, weights),
-        shared=snapshot(*SHARED, SHARED_FILES, weights),
+        networks=snapshot(*ASSETS["apple"], weights) / "lingbot-1.3b",
+        dit=snapshot(*ASSETS["dit"], weights),
+        shared=snapshot(*ASSETS["shared"], weights),
     )
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--checkout", type=Path, required=True)
-    args = parser.parse_args()
-    checkout(APPLE_SOURCE, APPLE_COMMIT, args.checkout / "fastframes")
-    checkout(LINGBOT_SOURCE, LINGBOT_COMMIT, args.checkout / "lingbot-world-v2")

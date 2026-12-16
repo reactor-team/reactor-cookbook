@@ -18,7 +18,7 @@ model:
 runtime:
   import: apple_fastframes:FastFramesApp
   config: apple_fastframes.yaml
-  weights_path: ~/.cache/reactor_registry/fastframes
+  weights_path: ./weights
 
 build:
   runtime_version: "3.11.7"
@@ -27,8 +27,13 @@ build:
   python_version: "3.12"
   system_packages: [git]
   run:
-    - --mount=type=cache,target=/root/.cache/uv UV_LINK_MODE=copy uv pip install 'torch==2.9.1+cu128' --index-url https://download.pytorch.org/whl/cu128
-    - --mount=type=bind,source=.,target=/port python /port/apple_fastframes_assets.py --checkout /opt/fastframes
+    - UV_LINK_MODE=copy uv pip install 'torch==2.9.1+cu128' --index-url https://download.pytorch.org/whl/cu128
+    - >-
+      git init /opt/fastframes
+      && git -C /opt/fastframes fetch --depth 1
+      https://github.com/apple-aiml-research/ml-fastframes.git 6044a56f44bffec500d04f2c21be3c5066891431
+      && git -C /opt/fastframes checkout --detach FETCH_HEAD
   runtime_env:
+    HF_HUB_OFFLINE: "1"
     OMP_NUM_THREADS: "4"
     TOKENIZERS_PARALLELISM: "false"

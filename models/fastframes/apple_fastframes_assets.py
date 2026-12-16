@@ -1,12 +1,10 @@
 """Resolve the pinned Apple inference code and only the checkpoints it reads."""
 
-import argparse
 import subprocess
 from pathlib import Path
 
 from apple_fastframes_model import Settings
 
-SOURCE = "https://github.com/apple-aiml-research/ml-fastframes.git"
 SOURCE_REVISION = "6044a56f44bffec500d04f2c21be3c5066891431"
 APPLE_REVISIONS = {
     "ff-s": ("apple/FastFrames-S", "aa099efcedf1b65447106bf9004cde75821f7387"),
@@ -28,46 +26,31 @@ WAN_FILES = (
 )
 
 
-def checkout(destination: Path) -> None:
-    subprocess.run(["git", "init", str(destination)], check=True)
-    subprocess.run(
-        [
-            "git",
-            "-C",
-            str(destination),
-            "fetch",
-            "--depth",
-            "1",
-            SOURCE,
-            SOURCE_REVISION,
-        ],
-        check=True,
+def asset_specs(variant: str) -> dict[str, tuple[str, str, tuple[str, ...]]]:
+    size = "fastframes-s" if variant == "ff-s" else "fastframes-l"
+    apple_files = (
+        "LICENSE",
+        f"{size}/kv_refiner.safetensors",
+        f"{size}/pixel_decoder.safetensors",
     )
-    subprocess.run(
-        ["git", "-C", str(destination), "checkout", "--detach", "FETCH_HEAD"],
-        check=True,
-    )
+    if variant == "ff-l":
+        apple_files += ("fastframes-l/dit.safetensors",)
+    assets = {"apple": (*APPLE_REVISIONS[variant], apple_files)}
+    if variant == "ff-s":
+        assets["generator"] = (CF_REPO, CF_REVISION, (CF_GENERATOR,))
+    assets["wan"] = (*WAN_REVISIONS[variant], WAN_FILES)
+    return assets
 
 
 def snapshot(repo: str, revision: str, files: tuple[str, ...], weights: Path) -> Path:
-    from huggingface_hub import snapshot_download
-
     root = weights / ("models--" + repo.replace("/", "--")) / "snapshots" / revision
-    if all((root / name).is_file() for name in files):
-        return root
-
-    path = Path(
-        snapshot_download(
-            repo,
-            revision=revision,
-            allow_patterns=list(files),
-            cache_dir=weights,
-        )
-    )
-    missing = [name for name in files if not (path / name).is_file()]
+    missing = [name for name in files if not (root / name).is_file()]
     if missing:
-        raise FileNotFoundError(f"Incomplete {repo} snapshot: {', '.join(missing)}")
-    return path
+        raise FileNotFoundError(
+            f"Incomplete {repo} snapshot at {root}: {', '.join(missing)}. "
+            "Run `python prepare_weights.py --output ./weights` for this model."
+        )
+    return root
 
 
 def prepare(config_path: Path, weights: Path) -> Settings:
@@ -104,30 +87,16 @@ def prepare(config_path: Path, weights: Path) -> Settings:
         ],
         check=True,
     )
-    size = "fastframes-s" if variant == "ff-s" else "fastframes-l"
-    apple_files = (
-        "LICENSE",
-        f"{size}/kv_refiner.safetensors",
-        f"{size}/pixel_decoder.safetensors",
-    )
-    if variant == "ff-l":
-        apple_files += ("fastframes-l/dit.safetensors",)
-    apple = snapshot(*APPLE_REVISIONS[variant], apple_files, weights)
+    paths = {
+        key: snapshot(repo, revision, files, weights)
+        for key, (repo, revision, files) in asset_specs(variant).items()
+    }
     generator = (
-        snapshot(CF_REPO, CF_REVISION, (CF_GENERATOR,), weights) / CF_GENERATOR
+        paths["generator"] / CF_GENERATOR
         if variant == "ff-s"
-        else apple / "fastframes-l/dit.safetensors"
+        else paths["apple"] / "fastframes-l/dit.safetensors"
     )
     return Settings(
-        variant=variant,
-        source=source,
-        apple=apple,
-        wan=snapshot(*WAN_REVISIONS[variant], WAN_FILES, weights),
-        generator=generator,
+        variant=variant, source=source, apple=paths["apple"],
+        wan=paths["wan"], generator=generator,
     )
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--checkout", required=True, type=Path)
-    checkout(parser.parse_args().checkout)
