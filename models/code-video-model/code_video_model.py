@@ -78,18 +78,22 @@ class CodeVideo(ReactorApp):
             # Validated inputs reach the engine; unexpected model/GPU failures need operator attention.
             raise outcome.error
         result: CodeVideoResult = outcome.result
-        self.state._acknowledged = result.job_id
-        self.state._phase = result.phase
-        self.state._step = result.denoising_step
-        self.state._seconds += outcome.elapsed
-        await self.send(StateUpdate.of(self.state))
+        state = self.state
+        if result.job_id != state._job_id or state._phase == "cancelled":
+            return None
+        output = None
         if result.complete:
             if result.sample_rate != 32000:
                 raise ValueError("Unexpected native audio sample rate")
-            self.state._request = None
             audio = _playback_audio(result.audio, result.sample_rate)
-            return CodeVideoOutput(main_video=result.frames, main_audio=audio)
-        return None
+            output = CodeVideoOutput(main_video=result.frames, main_audio=audio)
+            state._request = None
+        state._acknowledged = result.job_id
+        state._phase = result.phase
+        state._step = result.denoising_step
+        state._seconds += outcome.elapsed
+        await self.send(StateUpdate.of(state))
+        return output
 
     def _require_idle(self) -> None:
         if self.state._phase in {"queued", "denoising", "decoding"}:
@@ -222,7 +226,8 @@ class CodeVideo(ReactorApp):
 
     @session_ended
     def on_session_ended(self) -> None:
-        self._engine.reset()
+        if self._engine.healthy:
+            self._engine.reset()
         self.output.flush()
 
 

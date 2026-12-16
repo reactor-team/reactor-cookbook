@@ -100,6 +100,26 @@ def test_cancel_and_new_session():
     assert application.state._proxy is None
 
 
+def test_cancel_and_restart_ignore_the_previous_jobs_result():
+    application, messages = app()
+    start(application)
+    asyncio.run(application.cancel())
+    old = StepOutcome(
+        result=CodeVideoResult(job_id=1, phase="complete", denoising_step=20, complete=True),
+        elapsed=3,
+    )
+    messages.clear()
+    assert asyncio.run(application.process_output(old)) is None
+    assert application.state._phase == "cancelled"
+    assert not messages
+    start(application)
+    messages.clear()
+    assert asyncio.run(application.process_output(old)) is None
+    assert application.state._phase == "queued"
+    assert asyncio.run(application.process_input()).job_id == 2
+    assert not messages
+
+
 def test_native_audio_track_and_quantization():
     application, _ = app()
     start(application)
