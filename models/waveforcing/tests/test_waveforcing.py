@@ -63,7 +63,8 @@ def test_prepared_weights_are_reusable_without_network_or_writes(tmp_path, monke
 
     import huggingface_hub
 
-    from waveforcing_assets import BASE_FILES, PROVENANCE, prepare_weights
+    from prepare_weights import prepare_weights
+    from waveforcing_assets import BASE_FILES, PROVENANCE
 
     root = tmp_path / "wan_models/Wan2.1-T2V-1.3B"
     for name in (
@@ -82,6 +83,30 @@ def test_prepared_weights_are_reusable_without_network_or_writes(tmp_path, monke
     monkeypatch.setattr(Path, "write_text", forbidden)
     prepare_weights(tmp_path)
     forbidden.assert_not_called()
+
+
+def test_prepared_weights_links_survive_mapping_to_another_root(tmp_path, monkeypatch):
+    import huggingface_hub
+
+    from prepare_weights import prepare_weights
+    from waveforcing_assets import BASE_FILES
+
+    weights = tmp_path / "prepared"
+    base, wave = weights / "hub/base", weights / "hub/wave"
+    for source, names in (
+        (base, (*BASE_FILES, "google/umt5-xxl/tokenizer_config.json", "google/umt5-xxl/spiece.model")),
+        (wave, ("4step/model.safetensors",)),
+    ):
+        for name in names:
+            file = source / name
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_bytes(b"prepared asset")
+    download = Mock(side_effect=[str(base), str(wave)])
+    monkeypatch.setattr(huggingface_hub, "snapshot_download", download)
+    prepare_weights(weights)
+    mounted = weights.rename(tmp_path / "mount")
+    prepare_weights(mounted)
+    assert download.call_count == 2
 
 
 def app():

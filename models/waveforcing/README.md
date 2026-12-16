@@ -37,21 +37,25 @@ Run the remaining backend commands from this directory.
 ## 2. Build and start the model
 
 ```sh
+python -m pip install huggingface_hub numpy pyyaml
+python prepare_weights.py --output ./weights
 reactor validate
 reactor build
-reactor run --gpus device=0 --port 8080 --shm-size 1g
+reactor run --gpus device=0 --port 8080 --shm-size 1g --weights ./weights
 ```
 
 Select a free GPU on a shared machine. `device=0` selects host GPU 0; the worker
-sees it as its own device 0. First startup downloads the pinned 4-step EMA, Wan
-text encoder, tokenizer and VAE automatically. It loads weights and warms up
-before reporting ready; subsequent starts reuse the weights cache. The base
-teacher DiT and training assets are not downloaded.
+sees it as its own device 0. The preparation script downloads the pinned
+4-step EMA, Wan text encoder, tokenizer and VAE. Runtime opens the prepared
+weight set and warms the model before reporting ready. Use
+`--weights /path/to/waveforcing` to reuse a previously prepared cache.
 
-The default weights directory is `~/.cache/reactor_registry/waveforcing`.
-To place weights on another volume, change `runtime.weights_path` in
-`reactor.yaml` before starting. A completely prepared cache can be mounted
-read-only; generation writes no session files into it.
+For [Reactor Serve](https://docs.reactor.inc/deploy/platform/deploy), qualify
+`model.name` with your account and deploy using the same weights:
+
+```sh
+reactor deploy production --gpu NVIDIA_B200x1 --weights ./weights
+```
 
 **Check**, in another terminal:
 

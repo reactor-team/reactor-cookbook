@@ -1,4 +1,4 @@
-"""Prepare pinned inference assets outside the model worker."""
+"""Resolve the pinned source and prepared inference weight set."""
 
 from __future__ import annotations
 
@@ -35,12 +35,16 @@ def prepare(config_path: Path, weights: Path) -> Settings:
         raise ValueError(
             f"Expected WaveForcing source {SOURCE_REVISION}, got {revision}"
         )
-    prepare_weights(weights.resolve())
-    return Settings(source=source, weights=weights.resolve())
+    weights = weights.resolve()
+    if not weights_ready(weights):
+        raise FileNotFoundError(
+            f"WaveForcing weights are incomplete at {weights}. Run "
+            "`python prepare_weights.py --output ./weights` and pass `--weights ./weights`."
+        )
+    return Settings(source=source, weights=weights)
 
 
-def prepare_weights(weights: Path) -> None:
-    """Reuse a complete read-only layout; fetch only the served EMA and encoders."""
+def weights_ready(weights: Path) -> bool:
     marker = weights / "waveforcing-assets.json"
     model = weights / "wan_models/Wan2.1-T2V-1.3B"
     required = [
@@ -52,39 +56,8 @@ def prepare_weights(weights: Path) -> None:
             "google/umt5-xxl/spiece.model",
         )
     ]
-    if (
+    return (
         marker.is_file()
         and json.loads(marker.read_text()) == PROVENANCE
         and all(p.is_file() for p in required)
-    ):
-        return
-    from huggingface_hub import snapshot_download
-
-    base = Path(
-        snapshot_download(
-            "Wan-AI/Wan2.1-T2V-1.3B",
-            revision=BASE_REVISION,
-            allow_patterns=[*BASE_FILES, "google/umt5-xxl/*"],
-            cache_dir=weights / "hub",
-        )
     )
-    wave = Path(
-        snapshot_download(
-            "SJTU-DENG-Lab/WaveForcing-1.3B",
-            revision=WAVE_REVISION,
-            allow_patterns=["4step/model.safetensors", "4step/configuration.json"],
-            cache_dir=weights / "hub",
-        )
-    )
-    model.mkdir(parents=True, exist_ok=True)
-    links = {n: base / n for n in BASE_FILES}
-    links["google"] = base / "google"
-    links["diffusion_pytorch_model.safetensors"] = wave / "4step/model.safetensors"
-    for name, target in links.items():
-        path = model / name
-        if path.is_symlink() and path.resolve() == target.resolve():
-            continue
-        if path.exists() or path.is_symlink():
-            raise ValueError(f"Asset destination already exists: {path}")
-        path.symlink_to(target.resolve(), target_is_directory=target.is_dir())
-    marker.write_text(json.dumps(PROVENANCE, indent=2) + "\n")

@@ -12,17 +12,21 @@ from reactor_runtime import (
 from waveforcing_model import Anchor
 
 
+PROMPT_FIELD = InputField(
+    default="",
+    moderate=True,
+    max_length=4096,
+    description="Describe the scene and motion for the next generated chunk.",
+)
+PAUSED_FIELD = InputField(
+    default=False,
+    description="Pause generation between chunks; buffered frames can still play.",
+)
+
+
 class WaveForcingState(InputState):
-    prompt: str = InputField(
-        default="",
-        moderate=True,
-        max_length=4096,
-        description="Describe the scene and motion for the next generated chunk.",
-    )
-    paused: bool = InputField(
-        default=False,
-        description="Pause generation between chunks; buffered frames can still play.",
-    )
+    prompt: str = PROMPT_FIELD
+    paused: bool = PAUSED_FIELD
     _world_id: int = 0
     _applied_world_id: int | None = None
     _anchor: Anchor | None = None

@@ -10,7 +10,7 @@ model:
 runtime:
   import: waveforcing:WaveForcing
   config: waveforcing.yaml
-  weights_path: ~/.cache/reactor_registry/waveforcing
+  weights_path: ./weights
 build:
   runtime_version: "3.11.0"
   python_version: "3.12"
@@ -23,5 +23,6 @@ build:
     # Native T5 queries CUDA during import; load it only inside the GPU worker.
     - python -m compileall -q /opt/waveforcing/naive_rt
   runtime_env:
+    HF_HUB_OFFLINE: "1"
     TOKENIZERS_PARALLELISM: "false"
     PYTORCH_ALLOC_CONF: expandable_segments:True
