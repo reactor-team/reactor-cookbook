@@ -23,7 +23,13 @@ from history_forcing_model import (
     HistoryForcingModel,
     HistoryForcingResult,
 )
-from history_forcing_types import HistoryForcingOutput, HistoryForcingState, StateUpdate
+from history_forcing_types import (
+    PAUSED_FIELD,
+    PROMPT_FIELD,
+    HistoryForcingOutput,
+    HistoryForcingState,
+    StateUpdate,
+)
 
 
 class HistoryForcing(ReactorApp):
@@ -136,7 +142,7 @@ class HistoryForcing(ReactorApp):
         description="Guide upcoming chunks while keeping the current video and pause state. Buffered frames retain their earlier prompt. Can stage text before Start. Fails with `invalid_prompt` for empty text.",
     )
     async def set_prompt(
-        self, prompt: str = HistoryForcingState._public_fields["prompt"]
+        self, prompt: str = PROMPT_FIELD
     ) -> StateUpdate:
         if not prompt.strip():
             raise CommandError("invalid_prompt", "Enter a scene description")
@@ -148,7 +154,7 @@ class HistoryForcing(ReactorApp):
         description="Pause or resume generation between chunks without restarting the video. Buffered frames may still play. Fails with `no_video` before Start or after Stop.",
     )
     async def set_paused(
-        self, paused: bool = HistoryForcingState._public_fields["paused"]
+        self, paused: bool = PAUSED_FIELD
     ) -> StateUpdate:
         if self.state._anchor is None:
             raise CommandError("no_video", "Start a video first")

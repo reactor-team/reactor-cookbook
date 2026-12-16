@@ -85,7 +85,11 @@ def prepare_weights(weights: Path) -> None:
         if link.is_symlink() and link.resolve() == target.resolve():
             continue
         if link.exists() or link.is_symlink():
-            raise ValueError(f"Asset destination already exists: {link}")
+            raise ValueError(
+                f"Asset destination already exists: {link}. If it was prepared for "
+                f"a different revision, remove {link} or pass a fresh weights directory "
+                "to prepare the pinned assets again."
+            )
         # Relative targets survive mounting this cache at Runtime's weights path.
         link.symlink_to(
             os.path.relpath(target.resolve(), link.parent), target_is_directory=True
