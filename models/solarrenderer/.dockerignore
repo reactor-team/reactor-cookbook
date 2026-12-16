@@ -1,0 +1,12 @@
+__pycache__
+.pytest_cache
+.ruff_cache
+tests
+demo
+assets
+weights/
+*.mp4
+*.safetensors
+*.pt
+*.log
+.venv
