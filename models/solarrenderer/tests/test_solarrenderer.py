@@ -110,7 +110,9 @@ def test_pause_completion_and_session_reset():
     with pytest.raises(ApplicationError):
         asyncio.run(model.process_input())
     calls = []
-    model.engine = SimpleNamespace(reset=lambda: calls.append("reset"))
+    model.engine = SimpleNamespace(healthy=True, reset=lambda: calls.append("reset"))
+    model.on_session_ended()
+    model.engine.healthy = False
     model.on_session_ended()
     assert calls == ["reset"]
     assert not hasattr(SolarRenderer, "on_disconnected")

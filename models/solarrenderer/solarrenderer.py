@@ -69,7 +69,8 @@ class SolarRenderer(ReactorApp):
 
     @session_ended
     def on_session_ended(self) -> None:
-        self.engine.reset()
+        if self.engine.healthy:
+            self.engine.reset()
         self.output.flush()
 
     @event(

@@ -4,6 +4,7 @@ __pycache__
 tests
 demo
 assets
+weights/
 *.mp4
 *.safetensors
 *.pt

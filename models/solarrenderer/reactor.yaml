@@ -18,7 +18,7 @@ model:
 runtime:
   import: solarrenderer:SolarRenderer
   config: solarrenderer.yaml
-  weights_path: ~/.cache/reactor_registry/solarrenderer
+  weights_path: ./weights
 
 build:
   runtime_version: "3.10.0"
@@ -37,5 +37,6 @@ build:
     - pip install --no-deps --force-reinstall flash-attn-4==4.0.0b34
     - python -c "from flash_attn.cute.interface import flash_attn_func"
   runtime_env:
+    HF_HUB_OFFLINE: "1"
     TOKENIZERS_PARALLELISM: "false"
     PYTORCH_ALLOC_CONF: "expandable_segments:True"
