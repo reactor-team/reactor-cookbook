@@ -403,6 +403,30 @@ def test_trajectory_cursor_ack_and_exhaustion_do_not_reset_world():
     asyncio.run(check())
 
 
+def test_in_flight_chunk_does_not_consume_a_replacement_camera_path():
+    async def check():
+        instance, _ = app()
+        original = UploadedFile(
+            name="original.npz", mime_type="application/octet-stream", data=npz()
+        )
+        await begin(instance, prompt="garden", trajectory=original)
+        await instance.process_input()
+        replacement_poses, _ = plan_camera("backward", 240)
+        await instance.set_camera_path(
+            UploadedFile(
+                name="replacement.npz",
+                mime_type="application/octet-stream",
+                data=npz(poses=replacement_poses),
+            )
+        )
+        await instance.process_output(StepOutcome(result=result(), elapsed=1))
+        assert instance.state._camera_cursor == 0
+        next_input = await instance.process_input()
+        assert np.array_equal(next_input.c2ws, replacement_poses[:120])
+
+    asyncio.run(check())
+
+
 def test_connect_sends_current_world_only_to_joiner_without_reset():
     instance, messages = app()
     asyncio.run(begin(instance, prompt="courtyard"))

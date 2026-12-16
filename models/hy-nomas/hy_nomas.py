@@ -72,6 +72,7 @@ class HyNomas(ReactorApp):
         if not state.prompt.strip():
             raise ApplicationError("Enter a prompt before generating.")
         count = min(state._start.segment_frames, MAX_WORLD_FRAMES - state._generated)
+        state._step_camera_poses = None
         if state.camera == "trajectory":
             if state._camera_poses is None or state._camera_cursor + count > len(
                 state._camera_poses
@@ -80,6 +81,7 @@ class HyNomas(ReactorApp):
                     "Upload a longer camera path or choose another camera motion."
                 )
             start = state._camera_cursor
+            state._step_camera_poses = state._camera_poses
             poses = state._camera_poses[start : start + count].copy()
             intrinsics = state._camera_intrinsics[start : start + count].copy()
         elif state.camera == "keyboard":
@@ -114,8 +116,12 @@ class HyNomas(ReactorApp):
         state = self.state
         if result.world_id != state._world_id:
             return None
-        if state.camera == "trajectory":
+        if (
+            state._step_camera_poses is not None
+            and state._step_camera_poses is state._camera_poses
+        ):
             state._camera_cursor += result.generated_frames - state._generated
+        state._step_camera_poses = None
         state._applied_world_id = result.world_id
         state._completed = result.chunk_index
         state._generated = result.generated_frames
@@ -138,7 +144,8 @@ class HyNomas(ReactorApp):
 
     @session_ended
     def on_session_ended(self) -> None:
-        self.engine.reset()
+        if self.engine.healthy:
+            self.engine.reset()
         self.output.flush()
 
     @event(
@@ -367,6 +374,7 @@ class HyNomas(ReactorApp):
         state._complete = False
         state._last_seconds = None
         state._camera_cursor = 0
+        state._step_camera_poses = None
         state._held_keys = ()
         state._pending_keys = None
         state.paused = False

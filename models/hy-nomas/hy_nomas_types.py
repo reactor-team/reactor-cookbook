@@ -60,6 +60,7 @@ class HyNomasState(InputState):
     _camera_intrinsics: np.ndarray | None = None
     _camera_name: str = ""
     _camera_cursor: int = 0
+    _step_camera_poses: np.ndarray | None = None
     _held_keys: tuple[str, ...] = ()
     _pending_keys: tuple[str, ...] | None = None
 
