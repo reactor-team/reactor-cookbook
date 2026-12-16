@@ -33,6 +33,10 @@ REQUIRED_FILES = (
     f"{CHECKPOINT_FOLDER}/release-manifest.json",
 )
 _RUNTIME_ROOT = Path("~/.cache/solarwm-stage2")
+COMPONENTS_OVERLAY = (
+    Path(__file__).with_name("upstream_patched")
+    / "solarwm/backends/wan22/runtime/components.py"
+)
 
 
 @dataclass(frozen=True)
@@ -100,6 +104,8 @@ def check_runtime(config: SolarWMConfig) -> None:
     ``prepare_weights.py`` builds the weights folder.
     """
     check_source(config)
+    if f" at {config.source_revision}," not in COMPONENTS_OVERLAY.read_text().splitlines()[0]:
+        raise RuntimeError("SolarWM components overlay does not match the pinned source")
     check_weights(config)
     config.runtime_root.mkdir(parents=True, exist_ok=True)
 

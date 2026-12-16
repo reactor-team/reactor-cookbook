@@ -2,13 +2,39 @@
 
 from __future__ import annotations
 
+import importlib.abc
+import importlib.util
+import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
+from solarwm_stage2_config import COMPONENTS_OVERLAY
+
 _LATENT = (48, 30, 54)
+_COMPONENTS_MODULE = "solarwm.backends.wan22.runtime.components"
+
+
+class _ComponentsFinder(importlib.abc.MetaPathFinder):
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == _COMPONENTS_MODULE:
+            return importlib.util.spec_from_file_location(fullname, COMPONENTS_OVERLAY)
+        return None
+
+
+def _stage2_provider_factory():
+    finder = _ComponentsFinder()
+    sys.meta_path.insert(0, finder)
+    try:
+        from solarwm.backends.wan22.runtime.stage2 import build_stage2_generation_provider
+    finally:
+        sys.meta_path.remove(finder)
+    module = sys.modules[_COMPONENTS_MODULE]
+    if Path(module.__file__).resolve() != COMPONENTS_OVERLAY.resolve():
+        raise RuntimeError("SolarWM components were imported before their overlay")
+    return build_stage2_generation_provider
 
 
 @dataclass(frozen=True)
@@ -39,9 +65,7 @@ class SolarWMBackend:
 
     def __init__(self, settings: BackendSettings) -> None:
         import torch
-        from solarwm.backends.wan22.runtime.stage2 import (
-            build_stage2_generation_provider,
-        )
+        build_stage2_generation_provider = _stage2_provider_factory()
         from solarwm.config.loader import load_config
 
         overrides = (

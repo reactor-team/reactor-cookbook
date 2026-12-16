@@ -7,9 +7,19 @@ from pathlib import Path
 import tarfile
 
 import pytest
+import yaml
 
 import prepare_source
 import worldcrafter_assets as assets
+
+
+def test_serve_build_pins_source_and_weights_without_a_context_mount():
+    manifest = yaml.safe_load((Path(__file__).parents[1] / "reactor.yaml").read_text())
+    steps = manifest["build"]["run"]
+    assert any(assets.SOURCE_REVISION in step for step in steps)
+    assert all(not step.startswith("--mount") for step in steps)
+    assert manifest["build"]["runtime_env"]["HF_HUB_OFFLINE"] == "1"
+    assert manifest["runtime"]["weights_path"] == f"hf://TencentARC/WorldCrafter-Fast@{assets.MODEL_REVISION}"
 
 
 @pytest.fixture

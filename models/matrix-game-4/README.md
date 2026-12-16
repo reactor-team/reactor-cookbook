@@ -228,7 +228,9 @@ prompt edits are not exposed by this native-game interface.
   running service's `/schema` describe the client contract.
 - `matrix_game4.py` owns commands and the step hooks; `matrix_game4_model.py`
   owns the runtime-independent model contract; `matrix_game4_backend.py` calls
-  the original loader and stream; `matrix_game4_game.py` owns game capture.
+  the released loader and stream. The loader maps the same BF16 T5 weights
+  directly to avoid duplicate host allocations. `matrix_game4_game.py` owns
+  game capture.
 - `reactor.yaml` pins the upstream source. The build uses that checkout even
   when this directory is placed beside another source checkout.
 

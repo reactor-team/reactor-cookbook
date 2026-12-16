@@ -65,10 +65,10 @@ def prepare_runtime(settings: Settings):
     """Validate the image environment, the staged GeoCalib checkpoint and the mounted weights."""
     for path in (settings.python, settings.source / "demo/engine.py"):
         if not path.exists():
-            raise FileNotFoundError(f"Missing prepared asset: {path}; run bash prepare.sh before starting the Runtime")
+            raise FileNotFoundError(f"Missing prepared asset: {path}; rebuild the image or run bash prepare.sh for direct Runtime development")
     marker = settings.source / ".reactor-source.json"
     if not marker.is_file() or json.loads(marker.read_text()).get("revision") != SOURCE_REVISION:
-        raise ValueError("Source must be the pinned snapshot prepared by prepare.sh")
+        raise ValueError("Source must match the pinned WorldCrafter revision")
     verify_geocalib(settings.torch_home / GEOCALIB_FILE)
     verify_weights(settings.weights, settings.scratch / "weights-verified.json")
 

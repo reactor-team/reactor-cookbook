@@ -38,6 +38,37 @@ def _materialized_image(source: Path | bytes, suffix: str) -> Iterator[Path]:
         yield Path(temporary.name)
 
 
+def _load_text_encoder(modules: dict[str, Any], config: Any, device: Any) -> Any:
+    """Load the native UMT5 encoder without allocating an initialized CPU copy."""
+    torch = modules["torch"]
+
+    class CheckpointTextEncoder(modules["text_encoder_type"]):
+        def __init__(self) -> None:
+            torch.nn.Module.__init__(self)
+            model = modules["umt5_xxl"](
+                encoder_only=True,
+                return_tokenizer=False,
+                dtype=torch.bfloat16,
+                device=torch.device("meta"),
+            )
+            state = torch.load(
+                config.encoder_pth_path,
+                map_location="cpu",
+                weights_only=True,
+                mmap=True,
+            )
+            expected = model.state_dict()
+            for name in state.keys() & expected.keys():
+                state[name] = state[name].to(dtype=expected[name].dtype).contiguous()
+            model.load_state_dict(state, strict=True, assign=True)
+            self.text_encoder = model.eval().requires_grad_(False).to(device=device)
+            self.tokenizer = modules["tokenizer_type"](
+                name=config.tokenizer_path, seq_len=512, clean="whitespace"
+            )
+
+    return CheckpointTextEncoder()
+
+
 class _FrameCapture:
     """Collect frames from the upstream decoder's writer interface."""
 
@@ -122,8 +153,27 @@ class ABotWorldModel:
 
         modules["set_seed"](config.seed)
         torch.set_grad_enabled(False)
+        logger.info("Loading ABot-World generator checkpoint")
+        # The released checkpoint is already BF16, the generator's execution dtype.
+        generator = modules["generator_type"](
+            **modules["generator_kwargs"](upstream_config),
+            is_causal=True,
+            model_type=upstream_config.model_type,
+            torch_dtype=torch.bfloat16,
+        )
+        logger.info("Loading ABot-World text encoder checkpoint")
+        text_encoder = _load_text_encoder(
+            modules, upstream_config.text_encoder_kwargs, device
+        )
+        logger.info("Loading ABot-World VAE checkpoints")
         vae = modules["create_vae"](upstream_config)
-        pipeline = modules["pipeline_type"](upstream_config, device=device, vae=vae)
+        pipeline = modules["pipeline_type"](
+            upstream_config,
+            device=device,
+            generator=generator,
+            text_encoder=text_encoder,
+            vae=vae,
+        )
         try:
             modules["replace_norms"](pipeline.generator.model)
             modules["replace_rope"]()
@@ -131,7 +181,6 @@ class ABotWorldModel:
         except Exception as error:  # noqa: BLE001 - optional upstream kernels may be unavailable.
             logger.warning("ABot-World Helios kernels unavailable: %s", error)
         pipeline = pipeline.to(dtype=torch.bfloat16)
-        pipeline.text_encoder.to(device=device)
         pipeline.generator.to(device=device)
         pipeline.vae.to(device=device)
         if pipeline.encoder is not None:
