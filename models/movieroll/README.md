@@ -45,20 +45,18 @@ Make an authorized Hugging Face read token available as `HF_TOKEN` in your shell
 then run:
 
 ```sh
+python -m pip install huggingface_hub modelscope numpy pyyaml
+python prepare_weights.py --output ./weights
 reactor validate
 reactor build
-reactor run --gpus '"device=0,1,2,3"' --port 8080 --shm-size 4g -e HF_TOKEN
+reactor run --gpus '"device=0,1,2,3"' --port 8080 --shm-size 4g --weights ./weights
 ```
 
-`-e HF_TOKEN` forwards the existing environment value. Keep its value outside
-source files and the manifest. First startup downloads only the two distilled
-checkpoints and their shared VAE, Qwen, ByT5 and Glyph assets. Base-model and
-training checkpoints are unnecessary.
-
-Weights default to `~/.cache/reactor_registry/movieroll`; use
-`--weights /path/to/movieroll` for another volume. A fully prepared cache is
-reusable without downloads or writes, including with a read-only weights mount.
-The source and asset revisions are recorded in `movieroll_assets.py`.
+The preparation script reads `HF_TOKEN` in your shell and downloads the two
+distilled checkpoints and their shared VAE, Qwen, ByT5 and Glyph assets. Pass
+`--weights /path/to/movieroll` to reuse a cache prepared in another directory.
+Runtime opens that weight set read-only. The source and asset revisions are
+recorded in `movieroll_assets.py`.
 
 The selected host devices are presented to the workers as GPUs 0–3. Select
 available GPUs on a shared machine. Rebuild after changing code, dependencies
@@ -70,12 +68,19 @@ For a single-GPU local run:
 
 ```sh
 reactor run --gpus device=0 --port 8080 --shm-size 4g \
-  -e MOVIEROLL_GPU_COUNT=1 -e HF_TOKEN
+  -e MOVIEROLL_GPU_COUNT=1 --weights ./weights
 ```
 
 `gpu_count` accepts 1 or 4; `MOVIEROLL_GPU_COUNT` overrides it for local runs.
 For a single-GPU platform deployment, set both `model.resources.gpu.count` in
 `reactor.yaml` and `gpu_count` in `movieroll.yaml` to 1.
+
+For [Reactor Serve](https://docs.reactor.inc/deploy/platform/deploy), qualify `model.name`
+with your account and deploy with the prepared weight set:
+
+```sh
+reactor deploy production --gpu NVIDIA_B200x4 --weights ./weights
+```
 
 In another terminal, wait for readiness:
 

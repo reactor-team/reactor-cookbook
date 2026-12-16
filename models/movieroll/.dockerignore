@@ -7,3 +7,4 @@ demo/node_modules
 demo/dist
 assets
 *.pyc
+weights/

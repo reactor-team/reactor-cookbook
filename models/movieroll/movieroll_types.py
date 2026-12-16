@@ -15,17 +15,21 @@ from reactor_runtime import (
 from movieroll_model import MAX_PROMPTS, Anchor
 
 
+PROMPT_FIELD = InputField(
+    default="",
+    moderate=True,
+    max_length=8192,
+    description="Full scene description for upcoming rolling windows.",
+)
+PAUSED_FIELD = InputField(
+    default=False,
+    description="Hold generation between chunks; buffered video can still play.",
+)
+
+
 class MovieRollState(InputState):
-    prompt: str = InputField(
-        default="",
-        moderate=True,
-        max_length=8192,
-        description="Full scene description for upcoming rolling windows.",
-    )
-    paused: bool = InputField(
-        default=False,
-        description="Hold generation between chunks; buffered video can still play.",
-    )
+    prompt: str = PROMPT_FIELD
+    paused: bool = PAUSED_FIELD
     _world_id: int = 0
     _applied_world_id: int | None = None
     _anchor: Anchor | None = None

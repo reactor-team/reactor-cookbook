@@ -18,7 +18,8 @@ from reactor_runtime import ApplicationError, CommandError, StepOutcome, Uploade
 from reactor_runtime.interface.model.contract import ModelContract
 
 from movieroll_app import MovieRoll
-from movieroll_assets import REVISIONS, prepare_weights
+from movieroll_assets import REVISIONS
+from prepare_weights import prepare_weights
 from movieroll_history import LatentHistory
 from movieroll_images import ImageError, decode_image
 from movieroll_model import (
@@ -74,12 +75,12 @@ def test_four_gpu_deployment_override_resolves_into_worker_settings(
         "check_output",
         Mock(return_value=movieroll_assets.SOURCE_REVISION),
     )
-    prepare_assets = Mock()
-    monkeypatch.setattr(movieroll_assets, "prepare_weights", prepare_assets)
+    weights_complete = Mock(return_value=True)
+    monkeypatch.setattr(movieroll_assets, "weights_complete", weights_complete)
     settings = movieroll_assets.prepare(config, tmp_path)
     assert settings.gpu_count == 4
     assert settings.sessions.is_dir()
-    prepare_assets.assert_called_once_with(tmp_path.resolve())
+    weights_complete.assert_called_once_with(tmp_path.resolve())
 
 
 @pytest.mark.parametrize("gpu_count", [0, 2, 8, True, "4"])
@@ -99,7 +100,7 @@ def test_invalid_gpu_config_is_rejected_before_asset_preparation(
         Mock(return_value=movieroll_assets.SOURCE_REVISION),
     )
     forbidden = Mock(side_effect=AssertionError("must reject before downloads"))
-    monkeypatch.setattr(movieroll_assets, "prepare_weights", forbidden)
+    monkeypatch.setattr(movieroll_assets, "weights_complete", forbidden)
     with pytest.raises(ValueError, match="gpu_count"):
         movieroll_assets.prepare(config, tmp_path)
     forbidden.assert_not_called()
@@ -508,7 +509,7 @@ def test_contract_has_one_control_path_and_moderated_free_content():
         "stop",
         "get_state",
     }
-    assert MovieRollState._public_fields["prompt"].moderate
+    assert inspect.signature(MovieRoll.set_prompt).parameters["prompt"].default.moderate
     assert inspect.signature(MovieRoll.start).parameters["prompt"].default.moderate
     assert inspect.signature(MovieRoll.set_image).parameters["image"].default.moderate
     assert (

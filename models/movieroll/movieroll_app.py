@@ -29,7 +29,13 @@ from movieroll_model import (
     MovieRollModel,
     MovieRollResult,
 )
-from movieroll_types import MovieRollOutput, MovieRollState, StateUpdate
+from movieroll_types import (
+    PAUSED_FIELD,
+    PROMPT_FIELD,
+    MovieRollOutput,
+    MovieRollState,
+    StateUpdate,
+)
 
 
 class MovieRoll(ReactorApp):
@@ -197,7 +203,7 @@ class MovieRoll(ReactorApp):
         description="Replace the full scene caption while the same video continues. Frames already generated keep their previous caption; changes blend through several chunks. Keeps pause state. Fails with `invalid_prompt` for empty text or `prompt_limit` after 20 accepted captions in one video.",
     )
     async def set_prompt(
-        self, prompt: str = MovieRollState._public_fields["prompt"]
+        self, prompt: str = PROMPT_FIELD
     ) -> StateUpdate:
         prompt = prompt.strip()
         if not prompt:
@@ -218,7 +224,7 @@ class MovieRoll(ReactorApp):
         description="Hold or resume generation between chunks. Buffered frames may still play. Fails with `no_video` before Start or after Stop.",
     )
     async def set_paused(
-        self, paused: bool = MovieRollState._public_fields["paused"]
+        self, paused: bool = PAUSED_FIELD
     ) -> StateUpdate:
         if self.state._anchor is None:
             raise CommandError("no_video", "Start a video first")
