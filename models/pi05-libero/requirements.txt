@@ -1,0 +1,4 @@
+# reactor-runtime is installed by the Reactor CLI using build.runtime_version in reactor.yaml.
+# Only direct application dependencies belong here.
+numpy
+pyyaml

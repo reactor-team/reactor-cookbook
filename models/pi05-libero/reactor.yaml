@@ -1,0 +1,36 @@
+$schema: reactor/v2
+model:
+  name: pi05-libero
+  version: v0.1.1
+  description: Run Physical Intelligence's Pi0.5 LIBERO policy in a stepped session.
+runtime:
+  import: pi05_libero:Pi05Libero
+  config: pi05_libero.yaml
+  weights_path: ./weights
+build:
+  runtime_version: "3.11.10"
+  python_requirements: requirements.txt
+  cuda_version: "12.8.1"
+  python_version: "3.12"
+  system_packages:
+    - git
+    - git-lfs
+    - build-essential
+    - clang
+    - libgl1
+    - libglib2.0-0
+  runtime_env:
+    HF_HUB_OFFLINE: "1"
+    HF_DATASETS_OFFLINE: "1"
+    JAX_PLATFORMS: cuda
+    XLA_PYTHON_CLIENT_PREALLOCATE: "false"
+  run:
+    - pip install --no-cache-dir uv==0.11.19
+    - >-
+      git init /opt/openpi
+      && git -C /opt/openpi fetch --depth 1
+      https://github.com/Physical-Intelligence/openpi.git
+      215abfb217dbac7d5f1273282331b9b1866c0479
+      && GIT_LFS_SKIP_SMUDGE=1 git -C /opt/openpi checkout --detach FETCH_HEAD
+      && GIT_LFS_SKIP_SMUDGE=1 UV_PROJECT_ENVIRONMENT=/opt/openpi-env
+      uv sync --project /opt/openpi --python 3.11 --frozen --no-dev --no-editable
