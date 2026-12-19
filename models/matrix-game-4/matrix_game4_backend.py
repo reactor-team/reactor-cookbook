@@ -1,10 +1,14 @@
-"""Use Matrix-Game's released loader and streaming inference unchanged."""
+"""Use Matrix-Game's released components and streaming inference."""
 
 from __future__ import annotations
 
+import importlib.abc
+import importlib.util
+import subprocess
 import sys
 from argparse import Namespace
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -18,12 +22,40 @@ class NativeSettings:
     arguments: dict
 
 
+class _LoaderFinder(importlib.abc.MetaPathFinder):
+    def __init__(self, overlay: Path) -> None:
+        self.overlay = overlay
+
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == "matrix_game.inference.loader":
+            return importlib.util.spec_from_file_location(fullname, self.overlay)
+        return None
+
+
+@cache
+def _load_native_components(source_dir: Path):
+    overlay = Path(__file__).with_name("upstream_patched") / "matrix_game/inference/loader.py"
+    revision = subprocess.check_output(
+        ["git", "-C", str(source_dir), "rev-parse", "HEAD"], text=True
+    ).strip()
+    if f"# Upstream revision: {revision}\n" not in overlay.read_text():
+        raise RuntimeError(f"Matrix-Game loader overlay does not match source revision {revision}")
+    sys.path.insert(0, str(source_dir))
+    finder = _LoaderFinder(overlay)
+    sys.meta_path.insert(0, finder)
+    try:
+        from matrix_game.inference import loader
+    finally:
+        sys.meta_path.remove(finder)
+    if Path(loader.__file__).resolve() != overlay.resolve():
+        raise RuntimeError("Matrix-Game inference loader was imported before its overlay")
+    return loader.ModelComponents
+
+
 class MatrixGame4Backend:
     def __init__(self, settings: NativeSettings) -> None:
-        sys.path.insert(0, str(settings.source_dir))
-        from matrix_game.inference.loader import ModelComponents
-
-        self.components = ModelComponents(Namespace(**settings.arguments))
+        components = _load_native_components(settings.source_dir)
+        self.components = components(Namespace(**settings.arguments))
         self.components.load()
         self.stream = None
         self.prompt = self.components.args.prompt

@@ -2,7 +2,7 @@ $schema: reactor/v2
 
 model:
   name: dreamx-world-5b
-  version: v0.4.0
+  version: v0.4.1
   description: |
     Explore an autoregressive world from an image, event prompt, and native
     composable camera controls.

@@ -66,12 +66,20 @@ class StreamRenderModel:
         self.chunk_index = -1
         self.failed = False
 
-    def load(self, source_root: Path, assets_path: Path) -> None:
+    def load(
+        self,
+        source_root: Path,
+        assets_path: Path,
+        *,
+        text_encoder_cpu_offload: bool | None = None,
+    ) -> None:
         """Load resolved local source and weights inside an existing worker group."""
         from streamrender_h3_backend import StreamRenderBackend
 
         self.backend = StreamRenderBackend()
-        self.backend.load(source_root, assets_path)
+        self.backend.load(
+            source_root, assets_path, text_encoder_cpu_offload=text_encoder_cpu_offload
+        )
 
     def reset(self) -> None:
         """Release per-drive caches and counters while keeping weights resident."""

@@ -79,7 +79,27 @@ weights/fast/high_noise_model/diffusion_pytorch_model.safetensors
 weights/fast/low_noise_model/diffusion_pytorch_model.safetensors
 ```
 
-Deploy the same folder with `reactor deploy production --weights ./weights`.
+Deploy the same weights through [Reactor Serve](../README.md#deploy-on-reactor-serve):
+
+```sh
+reactor deploy production --gpu NVIDIA_B200x4 --require-regions "$REGION" \
+  --weights ./weights
+```
+
+For a single-B200 deployment, set `world_size: 1` in `worldplay2.yaml` and
+use `--gpu NVIDIA_B200x1`.
+
+For a short Sandbox test on two RTX PRO 6000 GPUs, set the following in
+`worldplay2.yaml` and deploy with `--gpu NVIDIA_RTX6000_PROx2`.
+
+```yaml
+world_size: 2
+warmup_chunks: 1
+preallocate_kv_cache: false
+```
+
+The KV cache grows with the rollout and retains its full history. Use the four-B200
+profile for long sessions that need the full 256-chunk capacity.
 
 **Check:** `find weights -type f -not -path '*/.cache/*' | wc -l` prints `10`, and
 `du -sh --si weights` prints about `82G`.

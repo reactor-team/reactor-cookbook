@@ -1,42 +1,56 @@
 # Play Open Oasis through Reactor
 
-Explore a Minecraft-style world with the
-[Open Oasis 500M model](https://github.com/etched-ai/open-oasis).
+Explore a Minecraft-style world with Etched and Decart's
+[Open Oasis 500M model](https://huggingface.co/Etched/oasis-500m).
 Select an image or a short video, then use keyboard, mouse-button and camera
 controls to guide the generated view.
 
 ## Prerequisites
 
-- [Reactor CLI](https://docs.reactor.inc/deploy/platform/installation), Docker,
-  NVIDIA driver and NVIDIA Container Toolkit.
-- One NVIDIA B200 GPU and storage for model weights and the serving image.
-- Review the [upstream source](https://github.com/etched-ai/open-oasis), and
-  accept the terms on the [model card](https://huggingface.co/Etched/oasis-500m)
-  with your Hugging Face account. The repository is gated.
+- [Reactor CLI](https://docs.reactor.inc/deploy/platform/installation) and storage
+  for the weights.
+- For Serve, a Reactor account with a B200 allocation. For local testing, one
+  B200 with Docker, the NVIDIA driver, and NVIDIA Container Toolkit.
+- Review the [pinned upstream source](https://github.com/DecartAI/open-oasis-tnr/tree/f59deef2c019c212bd0c5a3a5b986a51f3701847).
+  Accept the terms on the [model card](https://huggingface.co/Etched/oasis-500m)
+  with your Hugging Face account to access the gated checkpoints.
 
 ## Run
 
 The YAML manifest declares the image build, Runtime and recording
-configuration. The image build fetches the pinned upstream source. Build the
-weights folder once, with a Hugging Face token that can read the gated
-repository. It downloads the two checkpoints that `load()` reads, about
-3.4 GB, at the pinned revision:
+configuration. The image build fetches the pinned Open Oasis source from
+Decart's public fork. Prepare the weights folder with a Hugging Face token
+that can read the gated repository. It downloads the two checkpoints that
+`load()` reads, about 3.4 GB, at the pinned revision.
 
 ```sh
 cd models/open-oasis
 pip install huggingface-hub pyyaml
-HF_TOKEN=<your token> python prepare_weights.py --output ./weights
+hf auth login
+python prepare_weights.py --output ./weights
 ```
 
-Then build, run and deploy. `runtime.weights_path` points `reactor run` at the
-same folder, and the deploy uploads it, so a new instance does not download
-the checkpoints:
+For local testing, `runtime.weights_path` points `reactor run` at this folder:
 
 ```sh
 reactor build
 reactor run --gpus device=0
-reactor deploy production --weights ./weights
 ```
+
+To deploy on Reactor Serve, set `model.name` in `reactor.yaml` to
+`your-org/open-oasis` and set `REGION` to a region where your account has a B200
+allocation. The deployment uploads the weights separately.
+
+```sh
+export REACTOR_PROJECTS_ENABLED=1
+reactor auth login
+REGION=us-west
+reactor deploy production --gpu NVIDIA_B200x1 --require-regions "$REGION" --weights ./weights
+```
+
+Once the instance is ready, connect to `your-org/open-oasis` in the
+[Reactor Sandbox](https://reactor-sandbox.vercel.app/) using the Production
+endpoint. Run `random_scene` and change `set_key_state` to steer the stream.
 
 Nothing downloads at runtime (`HF_HUB_OFFLINE=1`). A missing checkpoint stops
 `load()` with an error that names the command that builds the folder.

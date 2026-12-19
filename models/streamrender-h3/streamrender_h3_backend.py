@@ -14,7 +14,13 @@ class StreamRenderBackend:
         self._reference_directory = None
         self._reference_path = None
 
-    def load(self, source_root: Path, assets_path: Path) -> None:
+    def load(
+        self,
+        source_root: Path,
+        assets_path: Path,
+        *,
+        text_encoder_cpu_offload: bool | None = None,
+    ) -> None:
         root = Path(source_root).resolve() / "models/streamrender_h3"
         spec = importlib.util.spec_from_file_location(
             "streamrender_native_config", root / "runtime/config.py"
@@ -24,6 +30,10 @@ class StreamRenderBackend:
         settings, _ = config_module.load_config(
             root / "configs/runtime.json", assets_path
         )
+        inference = settings["inference"]
+        if text_encoder_cpu_offload is not None:
+            encoder_placement = inference["models"]["text_encoder"]["placement"]
+            encoder_placement["fsdp"]["cpu_offload"] = text_encoder_cpu_offload
         sys.path.insert(0, str(root))
         config_module.mount_vendor()
 
@@ -43,7 +53,7 @@ class StreamRenderBackend:
             raise RuntimeError(
                 "StreamRender-H3 requires an initialized 4- or 8-rank group"
             )
-        config = CfgNode(settings["inference"])
+        config = CfgNode(inference)
         world = dist.get_world_size()
         # Native FSDP placement expects torchrun's node-local topology. The
         # runner owns a single-node group; derive it from that existing group.

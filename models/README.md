@@ -8,6 +8,33 @@ adapter built on the
 [Build your own model](https://docs.reactor.inc/deploy/overview) explains the
 workspace shape they follow.
 
+## Deploy on Reactor Serve
+
+From the model folder, set `model.name` in `reactor.yaml` to your
+account-qualified name, such as `your-org/my-model`. Sign in with
+`reactor auth login` and confirm the account with `reactor whoami`.
+Select a supported GPU and a region where your account has capacity.
+
+```sh
+export REACTOR_PROJECTS_ENABLED=1
+reactor deploy production --desired 1 --gpu NVIDIA_B200x1 --require-regions "$REGION" \
+  --weights "$WEIGHTS"
+```
+
+Set `REGION` to your allocated region and use the GPU configuration in the
+model README. Set `WEIGHTS` to the model's pinned `hf://` reference or the
+folder produced by its `prepare_weights.py`. Deploy builds the image on
+Reactor and attaches the weight set before starting the model.
+
+When `reactor status production` reports a ready instance, open the
+[Reactor Sandbox](https://reactor-sandbox.vercel.app/) on **Production**.
+Use an API key for your account, select the same model name, and send the
+starting commands from the model README. To release the GPU after the
+test, run `reactor scale production --desired 0`.
+See [Deploy & Update](https://docs.reactor.inc/deploy/platform/deploy).
+
+## Layout
+
 An example folder is self-contained. Whatever it needs stays inside it —
 configuration, pinned upstream revisions, and any client written to demonstrate
 it — so the model and the code that exercises it are read, changed, and copied

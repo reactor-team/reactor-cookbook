@@ -23,8 +23,8 @@ the current inputs, generates one native chunk, and publishes its media and stat
 
 Install the [`reactor` CLI](https://docs.reactor.inc/deploy/platform/installation)
 and Docker with the NVIDIA Container Toolkit, then run the model from this
-directory. At native resolution the distilled model uses about 23 GB of VRAM;
-the deployment manifest requests a B200 and allows up to 32 GiB of host memory.
+directory. At native resolution the distilled model uses about 23 GB of VRAM.
+The deployment manifest requests a B200. Reactor Serve sets host memory.
 
 ```sh
 reactor build

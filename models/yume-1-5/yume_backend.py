@@ -18,16 +18,17 @@ class YumeBackend:
         if not torch.cuda.is_available():
             raise RuntimeError("YUME-5B requires CUDA")
         sys.path.insert(0, str(config.source_path))
-        from wan23 import Yume
         from wan23.configs import WAN_CONFIGS
+        from yume_loader import SingleGPUYume
 
         self.config = config
         self.device = torch.device("cuda")
         self.dtype = torch.bfloat16
-        self.wan = Yume(
+        self.wan = SingleGPUYume(
             config=WAN_CONFIGS["ti2v-5B"],
-            checkpoint_dir=str(config.checkpoint_path),
+            checkpoint=config.checkpoint_path,
             device_id=torch.cuda.current_device(),
+            dit_dtype=self.dtype,
         )
         # sample_5b.py main() enables TF32 matmuls for its float32 regions.
         torch.backends.cuda.matmul.allow_tf32 = True

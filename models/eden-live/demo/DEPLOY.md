@@ -27,8 +27,8 @@ environment and set `EDEN_GAMES_ROOT` to its `realtime/games/` directory.
 Weights and a GPU are not needed to build the demo. `vercel.json` supplies
 `npm ci`, `npm run build` and output `dist`.
 
-For a deployment without a custom source-checkout step, build locally with
-`EDEN_BUNDLE` set and upload `dist/` using the Vercel CLI above.
+To upload the built demo, set `EDEN_GAMES_ROOT` locally as described in the model
+README and deploy `dist/` using the Vercel CLI above.
 
 Do not set `VITE_REACTOR_URL` for a public deploy: it only prefills the Local server URL and
 makes Local the default.
