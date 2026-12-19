@@ -26,9 +26,9 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
    Recent npm versions ask before running install scripts. `package.json`
    already allows the two that are needed (`workerd` and `esbuild`).
 
-3. **Secrets.** Ask the user for their Reactor API key (`rk_…`, from
-   https://reactor.inc under API Keys). Write it to `.dev.vars`, never to a
-   tracked file:
+3. **Secrets.** Ask the user for their Reactor API key (`rk_…`, from the
+   [Reactor dashboard](https://reactor.inc/dashboard)). Write it to
+   `.dev.vars`, never to a tracked file:
 
    ```bash
    cp .dev.vars.example .dev.vars   # then set REACTOR_API_KEY=rk_…
@@ -73,6 +73,11 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
    npm run deploy
    npm run smoke -- https://<worker>.<subdomain>.workers.dev
    ```
+
+   Each episode on the user's key is a `reactor/pika-h3-flex` session on
+   their Reactor account. To see those sessions and what they cost, connect
+   [Reactor MCP](https://docs.reactor.inc/resources/mcp-server) (read only is
+   enough).
 
 7. **Make it theirs.** Set `APP.name`, `APP.station`, `APP.sourceUrl`,
    `APP.degitPath` and `APP.userAgent` in `src/shared/config.ts` (Wikimedia
