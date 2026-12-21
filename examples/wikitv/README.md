@@ -178,6 +178,10 @@ sent when, the script editor's order, the break between parts) against a
 stand-in for the TV and the video model. It needs no server, no keys and no GPU,
 and Node 22.18 or later.
 
+If you change how chapters connect, run `npm test` and check the case in
+[`tests/broadcast.test.mjs`](./tests/broadcast.test.mjs) where chapter 2 fails
+during a continuous shot. Chapter 3 should pick up from chapter 1.
+
 ## Deploy
 
 ```bash
@@ -263,8 +267,9 @@ the moment it is written, and all of it kept for the next viewer.
    plays, the app finds the host's face in the video and sends it with later
    clips, so the host looks the same all episode.
 
-[docs/EPISODES.md](./docs/EPISODES.md) has the details: the data at each step,
-the prompts, the timings, and how to use another source than Wikipedia.
+See [how WikiTV builds an episode](./docs/EPISODES.md) for the prompts, timings
+and how to use another source instead of Wikipedia. For help writing a shot,
+see the [Pika H3 Flex prompt guide](https://docs.reactor.inc/model-api-reference/pika-h3-flex/prompt-guide).
 
 ## Busy GPUs and free episodes
 
