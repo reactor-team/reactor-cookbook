@@ -89,8 +89,8 @@ The runtime's `ReactorAvatarApp`, which `aura_app.py` and `liveavatar_app.py` su
   plays with the next block.
 - **A playout clock mirrors the runtime's pacer.** Every emitted block is placed on it, starting when the block before it
   ends. The clock says how far playout runs ahead of now, which paces the idle blocks and the speech: the next block
-  of a reply starts once the queued video drops to one measured render time plus one block. It also dates the
-  playback reports.
+  of a reply starts once the queued video drops to one measured render time plus a margin, 0.1 s plus how much the
+  recent render times vary, at most one block. It also dates the playback reports.
 - **Speech does not wait behind idle video.** When an utterance's first block is ready and only idle frames are queued
   ahead of it, those are dropped (the picture holds its last frame for the cut), so the reply starts at once.
 
