@@ -33,6 +33,11 @@ required by your model.
 
 The helper repeats the last supplied images at its configured `fps`. All views
 in one `set_frames` call share a capture timestamp; repeats retain that timestamp.
+
+Pass `repeat_frames=False` for a model that pairs every state row with its own
+frames, such as `reactor/bagel-robotics-1`. Then `set_frames` sends each
+observation once, after `connect()`, and nothing repeats it. A repeated frame
+carries the same capture timestamp again, which such a model cannot pair.
 You can supply `capture_time_us` in the SDK's clock domain. Repetition does not
 produce fresh measurements, and shared timestamps do not guarantee the model
 consumed synchronized observations. For temporal-history policies, use the model's

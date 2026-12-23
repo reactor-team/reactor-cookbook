@@ -718,7 +718,8 @@ class SteppedClientTest(unittest.TestCase):
 
     def test_yam_rtc_calls_while_moving_and_sends_the_plan(self):
         reactor, robot, [chunks] = self.run_client(
-            YAM, chunks=4, robot=EchoRobot(YAM), schedule="rtc", rtc_stride=12
+            YAM, chunks=4, robot=EchoRobot(YAM), schedule="rtc", rtc_stride=12,
+            tick_s=0.02,  # a call (H.264 both ways) must land within the 24 rows
         )
         self.assertEqual([c.step for c in chunks], [0, 1, 2, 3])
         self.assertEqual(reactor.commands.count("step"), 4)
