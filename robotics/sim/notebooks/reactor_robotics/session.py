@@ -101,6 +101,7 @@ class ReactorSession:
         api_url_: str | None = None,
         fps: int = 15,
         frame_size: tuple[int, int] = (240, 320),
+        repeat_frames: bool = True,
     ) -> None:
         from reactor_sdk import Reactor
 
@@ -108,6 +109,11 @@ class ReactorSession:
         self.api_url = api_url_ or api_url()
         self.fps = fps
         self.frame_size = frame_size
+        #: True: a background task re-sends the current observation at ``fps``.
+        #: False: ``set_frames`` sends each observation once, when it is set.
+        #: Use False for a model that pairs every state row with its own
+        #: frames: a re-sent frame carries the same capture stamp again.
+        self.repeat_frames = repeat_frames
         self._reactor = Reactor(
             model, api_key=api_key or require_api_key(), api_url=self.api_url
         )
@@ -223,6 +229,8 @@ class ReactorSession:
         )
 
         # (3) Push all views from one task so their wire cadence stays together.
+        if not getattr(self, "repeat_frames", True):
+            return
         if self._publisher_task is None or self._publisher_task.done():
             self._publisher_task = asyncio.create_task(self._publish_frames())
             self._publisher_task.add_done_callback(self._report_publish_failure)
@@ -311,6 +319,11 @@ class ReactorSession:
                 frame,
                 capture_time_us=capture_time_us,
             )
+        if not getattr(self, "repeat_frames", True):
+            if not self._connected:
+                raise RuntimeError("connect before set_frames when repeat_frames=False")
+            for name in frames:
+                self.tracks[name].push_current()
 
     # ----------------------------------------------------------------- close
 

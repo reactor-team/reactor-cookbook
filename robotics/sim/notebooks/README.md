@@ -1,4 +1,4 @@
-# DROID first-action examples
+# First-action examples
 
 Run the same examples shown in the official robotics quickstarts. They send
 synthetic camera observations and measured-state-shaped inputs, then check the
@@ -23,11 +23,12 @@ return values. On Linux, the SDK wheel requires glibc 2.34 or newer.
 
 | Model | Endpoint | Run from this directory | Documentation |
 | --- | --- | --- | --- |
+| Bagel-Robotics-1 RoboDojo-Sim | `reactor/bagel-robotics-1` | `uv run --frozen python first_bagel_actions.py` | [Quickstart](https://docs.reactor.inc/robotics/bagel/robodojo-sim/quickstart) |
 | Cosmos Nano Policy DROID | `reactor/cosmos-nano-policy-droid` | `uv run --frozen python first_cosmos_actions.py` | [Quickstart](https://docs.reactor.inc/robotics/cosmos/nano-policy-droid/quickstart) |
 | DreamZero DROID | `reactor/dreamzero` | `uv run --frozen python first_dreamzero_droid_actions.py` | [Quickstart](https://docs.reactor.inc/robotics/dreamzero/droid/quickstart) |
 | FLUX Action DROID | `reactor/flux3-action-droid` | `uv run --frozen python first_flux_actions.py` | [Quickstart](https://docs.reactor.inc/robotics/flux-action/droid/quickstart) |
 
-Source: [Cosmos](./first_cosmos_actions.py),
+Source: [Bagel-Robotics-1](./first_bagel_actions.py), [Cosmos](./first_cosmos_actions.py),
 [DreamZero](./first_dreamzero_droid_actions.py),
 [FLUX Action](./first_flux_actions.py).
 
@@ -43,7 +44,9 @@ NPZ inputs and checkpoint selection.
 ## Session lifecycle
 
 `ReactorSession` registers handlers before connecting, waits for readiness, and
-publishes camera tracks. It repeats the last supplied image until replaced.
+publishes camera tracks. By default it repeats the last supplied image until
+replaced; pass `repeat_frames=False` to push each image once, as Bagel-Robotics-1
+needs.
 Shared capture timestamps do not guarantee synchronized model observations;
 use fresh measurements and the model's simulator adapter for a control loop.
 
