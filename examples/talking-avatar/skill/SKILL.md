@@ -51,7 +51,8 @@ is missing.
 
 ## 2. The model
 
-Skip to step 3 if it runs on Reactor.
+Skip to step 3 if it runs on Reactor. If you have [Reactor MCP](https://docs.reactor.inc/resources/mcp-server)
+connected, check there that the deployment's environment is running before you go on.
 
 ```sh
 cd aura-model
@@ -102,8 +103,9 @@ Tell the user to open `http://localhost:3000` (through the port forward if remot
 
 If something fails, the page shows the error the server got. Match it against the README's "When it does not work"
 table, then read the log of the piece it names: the page's server for the start sequence, the agent for the
-conversation, the model for the avatar. A model error during a call stops that call's video and logs
-`the avatar model failed`; the model keeps serving, so the next call starts normally.
+conversation, the model for the avatar (on Reactor, its environment's logs, which Reactor MCP reads). A model error
+during a call stops that call's video and logs `the avatar model failed`; the model keeps serving, so the next call
+starts normally.
 
 ## 6. Stop
 
