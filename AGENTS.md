@@ -146,6 +146,9 @@ per-model reference frontend belongs in that repository, under the
 [`scaffold-model-example`](https://github.com/reactor-team/ai-skills/blob/main/workflow/scaffold-model-example.md)
 standard. A complete application or demo belongs here.
 
+Before changing how an example prompts Pika H3 Flex, read the
+[Pika H3 Flex prompt guide](https://docs.reactor.inc/model-api-reference/pika-h3-flex/prompt-guide).
+
 Two rules when you touch a frontend here, because both are things a reader
 copies verbatim:
 
