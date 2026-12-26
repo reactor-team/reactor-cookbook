@@ -1,0 +1,104 @@
+{
+  "pi05_libero/assets/physical-intelligence/libero/norm_stats.json": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/assets/physical-intelligence/libero/norm_stats.json",
+    "generation": "1757354341826612",
+    "size": 1914
+  },
+  "pi05_libero/params/_METADATA": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/_METADATA",
+    "generation": "1757354341847223",
+    "size": 23493
+  },
+  "pi05_libero/params/_sharding": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/_sharding",
+    "generation": "1757354341829429",
+    "size": 17952
+  },
+  "pi05_libero/params/array_metadatas/process_0": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/array_metadatas/process_0",
+    "generation": "1757354341837422",
+    "size": 9062
+  },
+  "pi05_libero/params/d/98a77a52a8eb845ae4830eb7fe983979": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/d/98a77a52a8eb845ae4830eb7fe983979",
+    "generation": "1757354341898666",
+    "size": 42307
+  },
+  "pi05_libero/params/manifest.ocdbt": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/manifest.ocdbt",
+    "generation": "1757354341840925",
+    "size": 120
+  },
+  "pi05_libero/params/ocdbt.process_0/d/0eaaecefaa9720d30a32cc56e65fd345": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/ocdbt.process_0/d/0eaaecefaa9720d30a32cc56e65fd345",
+    "generation": "1757354342041664",
+    "size": 2449323387
+  },
+  "pi05_libero/params/ocdbt.process_0/d/155391c1cbf93a1be16266de052e5b48": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/ocdbt.process_0/d/155391c1cbf93a1be16266de052e5b48",
+    "generation": "1757354341926731",
+    "size": 2307885530
+  },
+  "pi05_libero/params/ocdbt.process_0/d/2b6985f48e9da86f68627a7608c5bc25": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/ocdbt.process_0/d/2b6985f48e9da86f68627a7608c5bc25",
+    "generation": "1757354341840735",
+    "size": 1077
+  },
+  "pi05_libero/params/ocdbt.process_0/d/475fab3ee8821662585a8cde3eb32e22": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/ocdbt.process_0/d/475fab3ee8821662585a8cde3eb32e22",
+    "generation": "1757354341938583",
+    "size": 2150232827
+  },
+  "pi05_libero/params/ocdbt.process_0/d/6c54da5a6f62c20a09c0f3f8c3329e00": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/ocdbt.process_0/d/6c54da5a6f62c20a09c0f3f8c3329e00",
+    "generation": "1757354341906218",
+    "size": 1608436908
+  },
+  "pi05_libero/params/ocdbt.process_0/d/896bf93c5cf2e8ddd274a6ea0a2feec0": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/ocdbt.process_0/d/896bf93c5cf2e8ddd274a6ea0a2feec0",
+    "generation": "1757354341915025",
+    "size": 2240080987
+  },
+  "pi05_libero/params/ocdbt.process_0/d/bc613ff288a162563e622d01bb60622a": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/ocdbt.process_0/d/bc613ff288a162563e622d01bb60622a",
+    "generation": "1757354341886074",
+    "size": 217
+  },
+  "pi05_libero/params/ocdbt.process_0/d/bda87d9791f23df771cd2d15293780cc": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/ocdbt.process_0/d/bda87d9791f23df771cd2d15293780cc",
+    "generation": "1757354341848154",
+    "size": 2926522
+  },
+  "pi05_libero/params/ocdbt.process_0/d/efbb46173882cb35ed41ffe0c2db8a5e": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/ocdbt.process_0/d/efbb46173882cb35ed41ffe0c2db8a5e",
+    "generation": "1757354341921326",
+    "size": 1680102856
+  },
+  "pi05_libero/params/ocdbt.process_0/manifest.ocdbt": {
+    "bucket": "openpi-assets",
+    "object": "checkpoints/pi05_libero/params/ocdbt.process_0/manifest.ocdbt",
+    "generation": "1757354341843968",
+    "size": 322
+  },
+  "paligemma_tokenizer.model": {
+    "bucket": "big_vision",
+    "object": "paligemma_tokenizer.model",
+    "generation": "1711547605575873",
+    "size": 4264023
+  }
+}
