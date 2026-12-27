@@ -34,6 +34,10 @@ The three top-level folders cover distinct ways to build with Reactor.
 
 Each example has a README explaining what it does and how to run it.
 
+For an agent that uses a computer, [BlueDiver](./examples/bluediver) watches a live
+video of the screen, then clicks and types. Test its client without a GPU, then deploy
+the model on Reactor Serve in your own account.
+
 For a first robotics API call, the [FLUX 0.3.0 quickstart](./robotics/flux3-action-droid)
 shows how to select a checkpoint for a session, stream camera observations and
 state, and receive action predictions. It runs without local model weights or

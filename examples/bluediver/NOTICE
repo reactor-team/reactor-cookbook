@@ -1,0 +1,16 @@
+BlueDiver
+Copyright 2026 Reactor Technologies, Inc.
+
+This product is licensed under the Apache License, Version 2.0
+(see LICENSE for the full text).
+
+The FlashCUA model image is built from FlashCUA
+(https://github.com/Pranjal2041/FlashCUA) by Pranjal Aggarwal and Sean Welleck,
+Carnegie Mellon University, under the Apache License, Version 2.0. Its source is
+downloaded when the image is built and is not copied into this repository. See
+FlashCUA's own NOTICE file for the third-party code it carries.
+
+Model weights are downloaded separately and keep their own licenses.
+
+BlueDiver is an independent project. It is not affiliated with or endorsed by
+OpenAI.

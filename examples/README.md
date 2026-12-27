@@ -8,6 +8,10 @@ Looking for the one reference frontend per API model — the templates
 `npx create-reactor-app` scaffolds from? Those live beside that CLI, in
 [reactor-team/create-reactor-app](https://github.com/reactor-team/create-reactor-app/tree/main/examples).
 
+- [`bluediver`](./bluediver): your own computer-use agent. It watches a live video
+  of the screen, then clicks and types to do what you ask, typed or out loud. The
+  model, which you deploy on Reactor Serve, a Python client, a Mac app and the
+  benchmarks are in one folder.
 - [`world-model-arcade`](./world-model-arcade): a navigable 3D arcade that turns
   LingBot World 2 into seven controller-first games with shared input and HUD
   systems.

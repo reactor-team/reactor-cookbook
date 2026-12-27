@@ -1,0 +1,24 @@
+# Model dependencies resolved with Reactor Runtime during `reactor build`.
+# `build.runtime_version` in reactor.yaml selects the Runtime release.
+[project]
+name = "bluediver"
+version = "0.3.1"
+requires-python = ">=3.12"
+dependencies = [
+    # vLLM pins torch and transformers.
+    "vllm==0.35.0",
+    "numpy",
+    "pillow",
+    "PyYAML",
+    # Reads GPU memory for the log.
+    "nvidia-ml-py",
+    # The live listener's connection to the speech service.
+    "websockets>=13",
+]
+
+[tool.uv]
+# vLLM asks for fastapi<0.137 and Reactor Runtime for fastapi>=0.139, so the two
+# do not install together without this. BlueDiver calls vLLM in Python and never
+# starts its web server, which is what vLLM uses fastapi for. Keep [standard]:
+# vLLM imports uvloop, which only that extra installs.
+override-dependencies = ["fastapi[standard]>=0.139.0"]

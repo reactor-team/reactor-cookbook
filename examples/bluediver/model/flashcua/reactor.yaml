@@ -1,0 +1,23 @@
+$schema: reactor/v2
+
+model:
+  name: bluediver-flashcua
+  version: v0.4.0
+  description: |
+    Voice-driven computer use in real time. The client publishes its screen and
+    microphone; the model answers with chunks of mouse and keyboard actions.
+    FlashCUA, on Qwen4-35B-A3B, is the pilot in the session, with speech
+    transcribed by a hosted service. No video out.
+
+runtime:
+  import: bluediver_flashcua:BlueDiverFlashCUA
+  config: bluediver.yaml
+  # The checkpoint at the commit bluediver.yaml names. Deploy with the same
+  # reference.
+  weights_path: hf://RadixArk/Qwen4-35B-A3B-NVFP4@b5e5f103d0413640b83981af5b9cb932fd0e6d53
+  # BlueDiver has no output tracks to record.
+  recording:
+    enabled: false
+
+build:
+  runtime_version: "3.14.1"

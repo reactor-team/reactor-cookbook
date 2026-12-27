@@ -1,0 +1,15 @@
+{
+  "originHash" : "75bbc6d11f069e56fbe4e14e471439048ec259199abafc283d4af4a4b05264c1",
+  "pins" : [
+    {
+      "identity" : "reactor-client-sdks",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/reactor-team/reactor-client-sdks",
+      "state" : {
+        "revision" : "692d7d3bdc3f1579c32221f83ab0f5ecffa15be8",
+        "version" : "1.8.0"
+      }
+    }
+  ],
+  "version" : 3
+}
