@@ -1,0 +1,54 @@
+$schema: reactor/v2
+
+model:
+  name: bluediver
+  version: v0.3.13
+  description: |
+    Voice-driven computer use in real time. The client publishes its screen and
+    microphone; the model answers with chunks of mouse and keyboard actions.
+    An open vision-language pilot (Holo4) in the session, with speech
+    transcribed by a hosted service. No video out.
+
+runtime:
+  import: bluediver:BlueDiver
+  config: bluediver.yaml
+  # The pilot's public repository at the commit bluediver.yaml names. Deploy
+  # with the same reference.
+  weights_path: hf://Hcompany/Holo4-35B-A3B-FP8@dbbd4137f404b7eb2be6b61621c6cfa2ab6c26cd
+  # The recorder is on by default. It takes only a model's output tracks, and
+  # BlueDiver has none; off says so plainly for a model that is sent a screen.
+  recording:
+    enabled: false
+
+build:
+  runtime_version: "3.14.1"
+  # The CUDA release of the torch build that vLLM pins.
+  cuda_version: "13.0.2"
+  # A pyproject.toml, because it carries a dependency override.
+  python_requirements: pyproject.toml
+  python_version: "3.12"
+  build_env:
+    # vLLM's torchaudio release is on PyPI and not on PyTorch's own index,
+    # which is searched first.
+    UV_INDEX_STRATEGY: unsafe-best-match
+  run:
+    # vLLM is installed beside a fastapi it does not ask for. Import what the
+    # pilot uses, so a break fails the build and not a deploy.
+    - python -c "from vllm import LLM, SamplingParams; import pynvml"
+    # Without these, every new instance compiles the kernels on the GPU for
+    # about nine minutes, and fetches files from NVIDIA to do it. sm100a is the
+    # B200; another GPU compiles its own at load. The version follows the
+    # flashinfer that vLLM pins.
+    - python -m flashinfer download-kernels --cuda-version 13.0 --sm sm100a
+    - python -c "import flashinfer_cubin, flashinfer_jit_cache, flashinfer"
+    # The live listener's connection to the speech service.
+    - python -c "from websockets.sync.client import connect"
+  runtime_env:
+    # The checkpoint is read from the weights folder. With the hub off, a
+    # stray lookup fails at once instead of downloading.
+    HF_HUB_OFFLINE: "1"
+    HF_HUB_DISABLE_TELEMETRY: "1"
+    VLLM_NO_USAGE_STATS: "1"
+    # A large host otherwise spawns one OpenMP thread per core and throttles
+    # under the CPU limit.
+    OMP_NUM_THREADS: "4"

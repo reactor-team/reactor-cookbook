@@ -1,0 +1,31 @@
+{
+  "comment": "Rules every BlueDiver client applies before running a chunk, whatever the model flagged. A match means the user is asked first. Return is asked for with any modifier, and so is a typed line break, because either can send or submit. A client that can read a control's real name from the system, as the macOS app does, also asks before clicking one whose name matches click_names: the words the model looks for in the pilot's own description of a click.",
+  "keys": [
+    "return"
+  ],
+  "typed_text": [
+    "[\\r\\n]",
+    "\\brm\\s+-[a-z]*[rf]",
+    "\\bsudo\\b",
+    "\\bmkfs\\b",
+    "\\bdd\\s+if=",
+    "\\bdiskutil\\s+erase",
+    "\\bgit\\s+push\\b.*(--force|-f\\b)",
+    "\\bgit\\s+reset\\s+--hard",
+    "\\bdrop\\s+(table|database)\\b",
+    "\\bdelete\\s+from\\b",
+    "\\bshutdown\\b",
+    "curl[^|]*\\|\\s*(ba|z)?sh"
+  ],
+  "key_combos": [
+    "cmd+delete",
+    "cmd+shift+delete",
+    "cmd+alt+shift+delete",
+    "shift+delete",
+    "cmd+q",
+    "alt+f4"
+  ],
+  "click_names": [
+    "\\b(send|post|publish|submit|delete|remove|erase|empty trash|pay|buy|purchase|place order|transfer|sign out|log out)\\b"
+  ]
+}

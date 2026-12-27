@@ -1,0 +1,22 @@
+[project]
+name = "bluediver-client"
+version = "0.1.0"
+description = "Headless reference client for BlueDiver, voice-driven computer use on Reactor"
+requires-python = ">=3.10"
+dependencies = ["reactor-sdk>=1.16.0,<2", "numpy>=1.26"]
+
+[project.optional-dependencies]
+# The local desktop: screen capture and input.
+desktop = ["mss>=9", "pynput>=1.7", "pillow>=10"]
+# A browser of its own, which needs no desktop permissions.
+browser = ["playwright>=1.50", "pillow>=10.1"]
+# Speaking the instruction instead of typing it.
+voice = ["sounddevice>=0.4"]
+# The simulated applications in bench/screens.
+bench = ["pillow>=10.1"]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

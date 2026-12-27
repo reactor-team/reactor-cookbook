@@ -1,0 +1,74 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>BlueDiver browser bench</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { height: 100vh; overflow: hidden; background: #0e1116; color: #e8ecf2; font: 16px system-ui, sans-serif; }
+  #bar { height: 76px; padding: 0 28px; display: flex; align-items: center; justify-content: space-between; font-size: 20px; }
+  #bar b { font-size: 30px; font-variant-numeric: tabular-nums; }
+  #stage { position: absolute; inset: 76px 28px 28px; }
+  .grid { display: grid; gap: 8px; width: 632px; height: 632px; margin: 0 auto; }
+  .cell { background: #1c222c; border-radius: 8px; }
+  .cell.on { background: #3b82f6; }
+  .target { position: absolute; width: 84px; height: 84px; border-radius: 50%; border: 0;
+    background: radial-gradient(circle, #fff 0 12%, #ef4444 13% 38%, #fff 39% 62%, #ef4444 63%); }
+</style>
+<div id="bar"><span id="title"></span><b id="score"></b></div>
+<div id="stage"></div>
+<script>
+// ?page=grid&seconds=20  click the lit square, as often as possible
+// ?page=aim&count=30     click each target once; the next appears when one is hit
+const query = new URLSearchParams(location.search), stage = document.getElementById('stage');
+const score = document.getElementById('score'), title = document.getElementById('title');
+let seed = Number(query.get('seed') || 1);
+const random = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+// Every result is kept here for the runner: times are milliseconds since the page opened.
+window.result = { hits: [], misses: 0, ended: false };
+const hit = shown => result.hits.push({ shown, at: performance.now() });
+
+if (query.get('page') === 'aim') {
+  const count = Number(query.get('count') || 30);
+  title.textContent = 'Hit the target';
+  const place = () => {
+    stage.replaceChildren();
+    score.textContent = `${count - result.hits.length} left`;
+    if (result.hits.length === count) {
+      const mean = (result.hits.at(-1).at - result.hits[0].at) / (count - 1);
+      title.textContent = 'Finished'; score.textContent = `${Math.round(mean)} ms per target`; result.ended = true; return;
+    }
+    const target = document.createElement('button'), shown = performance.now();
+    target.className = 'target';
+    target.style.left = `${random() * (stage.clientWidth - 84)}px`;
+    target.style.top = `${random() * (stage.clientHeight - 84)}px`;
+    target.addEventListener('mousedown', event => { event.stopPropagation(); hit(shown); place(); });
+    stage.append(target);
+  };
+  stage.addEventListener('mousedown', () => result.misses++);
+  place();
+} else {
+  const size = Number(query.get('size') || 8), limit = Number(query.get('seconds') || 20) * 1000;
+  title.textContent = 'Click the lit square';
+  const grid = document.createElement('div'); grid.className = 'grid';
+  grid.style.gridTemplate = `repeat(${size}, 1fr) / repeat(${size}, 1fr)`;
+  const cells = Array.from({ length: size * size }, () => { const c = document.createElement('div'); c.className = 'cell'; return c; });
+  grid.append(...cells); stage.append(grid);
+  let lit = -1, shown = 0, began = 0;
+  const light = () => {
+    let next = lit; while (next === lit) next = Math.floor(random() * cells.length);
+    if (lit >= 0) cells[lit].classList.remove('on');
+    lit = next; cells[lit].classList.add('on'); shown = performance.now();
+  };
+  const show = () => {
+    const left = began ? Math.max(0, limit - (performance.now() - began)) : limit;
+    score.textContent = `${result.hits.length} hits · ${(left / 1000).toFixed(1)} s`;
+    if (began && !left) { result.ended = true; cells[lit].classList.remove('on'); title.textContent = 'Time'; return; }
+    requestAnimationFrame(show);
+  };
+  grid.addEventListener('mousedown', event => {
+    if (result.ended) return;
+    if (event.target !== cells[lit]) { result.misses++; return; }
+    began ||= performance.now(); hit(shown); light();
+  });
+  light(); show();
+}
+</script>

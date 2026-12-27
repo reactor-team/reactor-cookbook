@@ -1,0 +1,56 @@
+# Which checkpoint BlueDiver serves and how its pilot and listener run. Read by
+# the model half (bluediver_model.py) through bluediver_assets.py.
+
+# The pilot: the vision-language model that looks at the screen and chooses
+# actions. Apache-2.0. The weights folder is this repository's tree, so
+# reactor.yaml's runtime.weights_path names the same repository and commit.
+pilot:
+  repo_id: Hcompany/Holo4-35B-A3B-FP8
+  revision: dbbd4137f404b7eb2be6b61621c6cfa2ab6c26cd
+
+# The listener: a hosted speech-to-text service. The key is read from the
+# environment variable named here; with it unset, speech is off and
+# instructions are typed.
+#
+# mode `live` transcribes while the user speaks, over one connection held for
+# the session: the words are known when the user stops, and "stop" is heard as
+# it is said. Audio is sent only from just before speech to its end. mode
+# `one_shot` sends each finished utterance in one request; `live` falls back to
+# it for an utterance the connection lost. `live` costs about four times as
+# much per minute of speech.
+listener:
+  url: https://api.openai.com/v1/audio/transcriptions
+  model: gpt-transcribe
+  key_env: OPENAI_API_KEY
+  mode: live
+  # Whose words are acted on in mode `live`. The live model is quick and
+  # mishears more, so by default the utterance also goes to the one-shot model
+  # at the first pause, and its text is used: the live text shows what is being
+  # said and catches "stop". `live` skips that second request.
+  final: one_shot
+  live_url: wss://api.openai.com/v1/realtime?intent=transcription
+  live_model: gpt-live-transcribe
+  live_delay: minimal
+  live_keywords: stop, cancel, yes, no
+
+# An utterance ends after this much quiet; audio above the threshold, as RMS of
+# full scale, is speech.
+end_silence_s: 0.6
+# With the live listener: the final text is asked for after commit_silence_s of
+# quiet, so it is there when the utterance ends, and a word that needs no more
+# words, such as "stop", is acted on after stop_silence_s.
+commit_silence_s: 0.2
+stop_silence_s: 0.15
+speech_threshold: 0.01
+
+# The pilot's conversation holds at most max_frames screenshots. One more
+# evicts all but the newest keep_frames at once, so the steps in between only
+# append and stay inside the engine's prefix cache.
+max_frames: 3
+keep_frames: 1
+max_turns: 120
+
+max_reply_tokens: 600
+max_think_tokens: 1024
+max_context_tokens: 65536
+gpu_memory_fraction: 0.9
