@@ -4,6 +4,7 @@ __pycache__/
 .ruff_cache/
 demo/node_modules/
 demo/dist/
+weights/
 
 # Keep the demo and screenshot despite broader upstream ignore rules.
 !/assets/

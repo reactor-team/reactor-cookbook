@@ -16,6 +16,32 @@ MODEL_REVISION = "bac719a80c8d02f91c485fca804bb8221e149b70"
 TEXT_REVISION = "cc594898137f460bfe9f0759e9844b3ce807cfb5"
 
 
+TEXT_FILES = (
+    "config.json",
+    "tokenizer.json",
+    "tokenizer_config.json",
+    "chat_template.json",
+    "model.safetensors.index.json",
+    *(f"model-{i:05d}-of-00005.safetensors" for i in range(1, 6)),
+)
+
+
+def checkpoint_files(precision: str) -> tuple[str, str]:
+    dit_folder = "DiT/distilled_int8" if precision == "int8_fp8" else "DiT/distilled"
+    dit_file = (
+        "diffusion_pytorch_model_ema_0_995_int8.safetensors"
+        if precision == "int8_fp8"
+        else "diffusion_pytorch_model_ema_0_995.safetensors"
+    )
+    decoder_folder = "VAE/PixelUMM_FT_FP8" if precision != "bf16" else "VAE/PixelUMM_FT"
+    decoder_file = (
+        "diffusion_pytorch_model_fp8.safetensors"
+        if precision != "bf16"
+        else "diffusion_pytorch_model.safetensors"
+    )
+    return f"{dit_folder}/{dit_file}", f"{decoder_folder}/{decoder_file}"
+
+
 @dataclass(frozen=True)
 class ServingSettings:
     """Application-owned device count, startup preparation and playback policy."""
@@ -28,8 +54,6 @@ class ServingSettings:
 def resolve_assets(
     config_path: Path | None, weights_root: Path
 ) -> tuple[ModelSettings, ServingSettings]:
-    from huggingface_hub import snapshot_download
-
     config_path = config_path or Path(__file__).with_name("hy_nomas.yaml")
     config = yaml.safe_load(config_path.read_text())
     count = int(config["num_gpus"])
@@ -75,6 +99,10 @@ def resolve_assets(
         else config_path.parent / configured_source
     )
     source = source.resolve()
+    if not (source / "hymm/pipeline/causal_ar.py").is_file():
+        raise FileNotFoundError(
+            f"Missing Hy-Nomas source at {source}. Rebuild the image."
+        )
     if (
         subprocess.check_output(
             ["git", "-C", str(source), "rev-parse", "HEAD"], text=True
@@ -85,37 +113,16 @@ def resolve_assets(
     root = Path(weights_root)
     model_dir = root / "model"
     text_dir = root / "text_encoder"
-    dit_folder = "DiT/distilled_int8" if precision == "int8_fp8" else "DiT/distilled"
-    dit_file = (
-        "diffusion_pytorch_model_ema_0_995_int8.safetensors"
-        if precision == "int8_fp8"
-        else "diffusion_pytorch_model_ema_0_995.safetensors"
-    )
-    decoder_folder = "VAE/PixelUMM_FT_FP8" if precision != "bf16" else "VAE/PixelUMM_FT"
-    decoder_file = (
-        "diffusion_pytorch_model_fp8.safetensors"
-        if precision != "bf16"
-        else "diffusion_pytorch_model.safetensors"
-    )
-    dit = model_dir / dit_folder / dit_file
-    decoder = model_dir / decoder_folder / decoder_file
-    if not dit.is_file() or not decoder.is_file():
-        snapshot_download(
-            "tencent/Hy-Nomas",
-            revision=MODEL_REVISION,
-            allow_patterns=[f"{dit_folder}/*", f"{decoder_folder}/*", "LICENSE"],
-            local_dir=model_dir,
-        )
-    if not (text_dir / "model.safetensors.index.json").is_file() or not all(
-        (text_dir / f"model-{index:05d}-of-00005.safetensors").is_file()
-        for index in range(1, 6)
-    ):
-        snapshot_download(
-            "Qwen/Qwen2.5-VL-7B-Instruct",
-            revision=TEXT_REVISION,
-            allow_patterns=["*.json", "*.txt", "*.safetensors", "LICENSE"],
-            local_dir=text_dir,
-        )
+    dit_file, decoder_file = checkpoint_files(precision)
+    dit = model_dir / dit_file
+    decoder = model_dir / decoder_file
+    for path in (dit, decoder, *(text_dir / name for name in TEXT_FILES)):
+        if not path.is_file() or path.stat().st_size == 0:
+            raise FileNotFoundError(
+                f"Missing or empty Hy-Nomas file at {path}. "
+                f"Run python prepare_weights.py --precision {precision} --output ./weights "
+                "and pass --weights ./weights."
+            )
     # Completed weights may be mounted read-only; workers inherit writable
     # compiler locations independently of checkpoint storage.
     kernels = (

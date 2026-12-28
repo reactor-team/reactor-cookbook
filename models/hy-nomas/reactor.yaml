@@ -2,7 +2,7 @@ $schema: reactor/v2
 
 model:
   name: hy-nomas
-  version: v0.3.0
+  version: v0.4.0
   description: Hy-Nomas distilled world generation with live prompts and camera trajectories.
   resources:
     gpu:
@@ -18,7 +18,7 @@ model:
 runtime:
   import: hy_nomas:HyNomas
   config: hy_nomas.yaml
-  weights_path: ~/.cache/reactor_registry/hy-nomas
+  weights_path: ./weights
   recording:
     enabled: true
     chunk_seconds: 5
@@ -48,5 +48,6 @@ build:
     - MAX_JOBS=16 NVCC_THREADS=4 TORCH_CUDA_ARCH_LIST=10.0 FLASH_ATTN_CUDA_ARCHS='80;100' uv pip install --no-build-isolation flash-attn==2.8.3.post2
     - git init /opt/cutlass && git -C /opt/cutlass remote add origin https://github.com/NVIDIA/cutlass.git && git -C /opt/cutlass fetch --depth 1 origin 91843b71d90737e0a9b86f7d9df213cff5a3526f && git -C /opt/cutlass checkout --detach FETCH_HEAD
   runtime_env:
+    HF_HUB_OFFLINE: "1"
     TOKENIZERS_PARALLELISM: "false"
     PYTORCH_ALLOC_CONF: expandable_segments:True

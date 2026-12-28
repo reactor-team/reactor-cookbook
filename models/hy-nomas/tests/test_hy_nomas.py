@@ -771,32 +771,80 @@ def test_decoder_ranges_reject_invalid_geometry():
             decoder_ranges(grid, tile)
 
 
+@pytest.fixture
+def prepared_weights(tmp_path, monkeypatch):
+    from hy_nomas_assets import (
+        MODEL_REVISION,
+        SOURCE_REVISION,
+        TEXT_FILES,
+        TEXT_REVISION,
+    )
+    from prepare_weights import prepare
+
+    def download(repo, revision, allow_patterns, local_dir):
+        if repo == "tencent/Hy-Nomas":
+            assert revision == MODEL_REVISION
+            files = allow_patterns
+        else:
+            assert repo == "Qwen/Qwen2.5-VL-7B-Instruct"
+            assert revision == TEXT_REVISION
+            files = TEXT_FILES
+        for name in files:
+            path = local_dir / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"weight")
+
+    source = tmp_path / "hymm/pipeline/causal_ar.py"
+    source.parent.mkdir(parents=True)
+    source.touch()
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: SOURCE_REVISION)
+
+    def stage(output, precision):
+        with monkeypatch.context() as patch:
+            patch.setitem(
+                sys.modules,
+                "huggingface_hub",
+                SimpleNamespace(snapshot_download=download),
+            )
+            prepare(output, precision)
+        monkeypatch.setitem(sys.modules, "huggingface_hub", None)
+
+    return stage
+
+
+def test_weights_manifest_and_missing_assets(tmp_path, monkeypatch, prepared_weights):
+    from hy_nomas_assets import SOURCE_REVISION, resolve_assets
+
+    root = Path(__file__).resolve().parents[1]
+    manifest = yaml.safe_load((root / "reactor.yaml").read_text())
+    assert manifest["runtime"]["weights_path"] == "./weights"
+    assert manifest["build"]["runtime_env"]["HF_HUB_OFFLINE"] == "1"
+    assert SOURCE_REVISION in " ".join(manifest["build"]["run"])
+    monkeypatch.setenv("HY_NOMAS_SOURCE", str(tmp_path))
+    weights = tmp_path / "weights"
+    prepared_weights(weights, "bf16")
+    shard = weights / "text_encoder/model-00004-of-00005.safetensors"
+    shard.unlink()
+    with pytest.raises(FileNotFoundError, match="model-00004.*prepare_weights.py"):
+        resolve_assets(None, weights)
+    assert not shard.exists()
+    monkeypatch.setenv("HY_NOMAS_SOURCE", str(tmp_path / "missing"))
+    monkeypatch.setattr(subprocess, "check_output", Mock(side_effect=AssertionError))
+    with pytest.raises(FileNotFoundError, match="Rebuild"):
+        resolve_assets(None, weights)
+
+
 @pytest.mark.parametrize("precision", ["bf16", "fp8", "int8_fp8"])
 @pytest.mark.parametrize(
     "steps,history,sampling",
     [(4, 36, "recent"), (6, 18, "temporal_context"), (8, None, "recent")],
 )
 def test_resolved_performance_settings(
-    tmp_path, monkeypatch, steps, history, sampling, precision
+    tmp_path, prepared_weights, steps, history, sampling, precision
 ):
-    from hy_nomas_assets import SOURCE_REVISION, resolve_assets
+    from hy_nomas_assets import resolve_assets
 
-    download = Mock()
-    monkeypatch.setitem(
-        sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=download)
-    )
-    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: SOURCE_REVISION)
-    for name in [
-        "model/DiT/distilled/diffusion_pytorch_model_ema_0_995.safetensors",
-        "model/VAE/PixelUMM_FT/diffusion_pytorch_model.safetensors",
-        "model/DiT/distilled_int8/diffusion_pytorch_model_ema_0_995_int8.safetensors",
-        "model/VAE/PixelUMM_FT_FP8/diffusion_pytorch_model_fp8.safetensors",
-        "text_encoder/model.safetensors.index.json",
-        *[f"text_encoder/model-{i:05d}-of-00005.safetensors" for i in range(1, 6)],
-    ]:
-        path = tmp_path / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.touch()
+    prepared_weights(tmp_path, precision)
     config = {
         "source": str(tmp_path),
         "num_gpus": 4,
@@ -822,7 +870,6 @@ def test_resolved_performance_settings(
     assert ("distilled_int8" in str(settings.dit)) == (precision == "int8_fp8")
     assert ("PixelUMM_FT_FP8" in str(settings.decoder)) == (precision != "bf16")
     assert count.warmup_frames == 72 and count.playback_fps == 24
-    download.assert_not_called()
 
 
 @pytest.mark.parametrize(
@@ -867,25 +914,12 @@ def test_bad_performance_settings_fail_before_asset_access(
 
 @pytest.mark.parametrize("override", [False, True])
 def test_completed_read_only_weights_need_no_runtime_writes(
-    tmp_path, monkeypatch, override
+    tmp_path, monkeypatch, override, prepared_weights
 ):
-    from hy_nomas_assets import SOURCE_REVISION, resolve_assets
+    from hy_nomas_assets import resolve_assets
 
     weights = tmp_path / "weights"
-    for name in [
-        "model/DiT/distilled/diffusion_pytorch_model_ema_0_995.safetensors",
-        "model/VAE/PixelUMM_FT/diffusion_pytorch_model.safetensors",
-        "text_encoder/model.safetensors.index.json",
-        *[f"text_encoder/model-{i:05d}-of-00005.safetensors" for i in range(1, 6)],
-    ]:
-        path = weights / name
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.touch()
-    download = Mock(side_effect=AssertionError("Completed weights must not download"))
-    monkeypatch.setitem(
-        sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=download)
-    )
-    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: SOURCE_REVISION)
+    prepared_weights(weights, "bf16")
     config = tmp_path / "config.yaml"
     config.write_text(
         yaml.safe_dump(
@@ -921,7 +955,6 @@ def test_completed_read_only_weights_need_no_runtime_writes(
     assert settings.dit.is_file()
     assert all(os.environ[name] == str(path) for name, path in expected.items())
     assert not (weights / "kernels").exists()
-    download.assert_not_called()
 
 
 def test_startup_warmup_discards_world_and_counters(tmp_path, monkeypatch):

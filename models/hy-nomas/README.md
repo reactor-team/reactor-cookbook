@@ -28,12 +28,24 @@ live prompt editing, combined keyboard/touch camera controls, pause/resume, and 
 
 ## Build and start the model
 
-Run from this directory:
+From this directory, prepare the checkpoints for the selected precision. The
+default and fast presets use `bf16`. For `hy_nomas_quantized.yaml`, add
+`--precision int8_fp8` to the preparation command. For a quantized decoder
+only, use `--precision fp8`.
 
 ```sh
+python -m pip install huggingface_hub numpy pyyaml
+python prepare_weights.py --output ./weights
 reactor validate
 reactor build
-reactor run --gpus '"device=0,1,2,3,4,5,6,7"' --shm-size 8g --port 8080
+reactor run --gpus '"device=0,1,2,3,4,5,6,7"' --shm-size 8g --port 8080 --weights ./weights
+```
+
+For [Reactor Serve](https://docs.reactor.inc/deploy/platform/deploy), set
+`model.name` to `your-org/hy-nomas` in `reactor.yaml` and deploy the same folder:
+
+```sh
+reactor deploy production --gpu NVIDIA_B200x8 --weights ./weights
 ```
 
 The main, fast and resident quantized presets use eight workers. For another
@@ -51,16 +63,13 @@ The manifest checks out native source revision
 `01b7dba36b05cf532dd8985e379aecc8b80d395f`; the model repository is not copied
 into the adapter.
 
-Startup automatically downloads the selected official distilled DiT, PixelUMM
-decoder, and Qwen2.5-VL-7B text encoder into the persistent CLI weights directory.
-It reuses completed downloads on later starts. Completed checkpoint directories
-can be mounted read-only. Compiler caches use `TORCHINDUCTOR_CACHE_DIR` and
-`TORCH_EXTENSIONS_DIR`, defaulting under `$XDG_CACHE_HOME/hy-nomas` or
-`~/.cache/hy-nomas`; use writable persistent paths to retain compiled kernels
-across container restarts. No training or teacher weights
-are needed. Model and text revisions are pinned in `hy_nomas_assets.py`.
-To reuse an existing cache, pass `--weights /your/persistent/hy-nomas` containing
-`model/DiT/`, `model/VAE/`, and `text_encoder/` in the same layout.
+The preparation script downloads the selected distilled DiT and PixelUMM decoder
+from `tencent/Hy-Nomas` at `bac719a80c8d02f91c485fca804bb8221e149b70` and
+`Qwen/Qwen2.5-VL-7B-Instruct` at `cc594898137f460bfe9f0759e9844b3ce807cfb5`.
+To reuse a prepared cache, pass `--weights /your/persistent/hy-nomas` containing
+`model/DiT/`, `model/VAE/`, and `text_encoder/`. Startup reads this folder
+offline. Compiler caches use `TORCHINDUCTOR_CACHE_DIR` and `TORCH_EXTENSIONS_DIR`
+under `$XDG_CACHE_HOME/hy-nomas` or `~/.cache/hy-nomas` by default.
 
 Wait for model loading to finish, then check readiness in another terminal:
 
