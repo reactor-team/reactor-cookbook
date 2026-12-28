@@ -136,9 +136,15 @@ reactor deploy production --desired 1 --gpu NVIDIA_B200x1 --require-regions "$RE
   --weights "$WEIGHTS"
 ```
 
-When the instance is ready, select it in [Reactor Sandbox](https://reactor-sandbox.vercel.app/),
-send `set_prompt`, and call `start`. Use `set_prompt` again to queue the next
-scene. Run `reactor scale production --desired 0` after the check.
+When the instance is ready, select it in [Reactor Sandbox](https://reactor-sandbox.vercel.app/).
+Leave **Auto-Resume** enabled, create a session, send `set_prompt` and call
+`start`. Use `set_prompt` again to queue the next scene. On one B200, expect a
+gap between clips while the next one generates.
+
+If `clip_complete` advances but the player stays blank or silent, pause and
+resume the affected `main_video` or `main_audio` track in **Output Tracks**.
+Check for moving video and audible output. Stop the channel, disconnect and
+run `reactor scale production --desired 0` after the check.
 
 ## Configure story generation
 
