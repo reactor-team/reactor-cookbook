@@ -46,9 +46,15 @@ Run the following commands from this directory.
 ## 2. Get the weights
 
 Read the [weight license](https://huggingface.co/Enderfga/SolarRenderer/blob/main/LICENSE)
-before downloading. Follow the authors' [setup and causal inference instructions](https://github.com/Enderfga/SolarRenderer/blob/main/docs/inference.md).
-Use their `scripts/prepare_h3.py` to prepare the base and localize its component index.
-Arrange the files under one directory:
+before downloading. Stage the [Ref2VA components](https://github.com/Enderfga/SolarRenderer/blob/main/scripts/prepare_h3.py)
+and the two causal adapters at the revisions pinned in `prepare_weights.py`.
+
+```sh
+python -m pip install huggingface_hub
+python prepare_weights.py --output ./weights
+```
+
+To reuse an existing download, use this layout:
 
 ```text
 weights/
@@ -64,15 +70,14 @@ weights/
   solarrenderer_causal_4step_lora.safetensors
 ```
 
-Keep the prepared base at the same absolute path when mounting it into the container:
-the localized component index refers to that path. The CLI's filesystem `--weights`
-mount does this. The service does not automatically download or substitute checkpoints.
+The service reads the weights offline. It resolves component paths in a
+temporary copy of the index, so the read-only mount can move between machines.
 
 ## 3. Start the model
 
 ```sh
 reactor build
-reactor run --gpus device=0,1,2,3 --shm-size 8g --port 8080 --weights ./weights
+reactor run --gpus '"device=0,1,2,3"' --shm-size 8g --port 8080 --weights ./weights
 ```
 
 Select four available GPUs on a shared machine. In another terminal, check
@@ -83,6 +88,13 @@ temporary directory, separate from the read-only checkpoint mount.
 
 The manifest builds from YAML; no Dockerfile is needed. Rebuild after changing the
 adapter. `Ctrl+C` stops the service started by this command.
+
+For [Reactor Serve](https://docs.reactor.inc/deploy/platform/deploy), set
+`model.name` to `your-org/solarrenderer` in `reactor.yaml` and deploy the same weights:
+
+```sh
+reactor deploy production --gpu NVIDIA_B200x4 --weights ./weights
+```
 
 ## 4. Open the client
 

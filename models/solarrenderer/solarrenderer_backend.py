@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import sys
 import tempfile
 from pathlib import Path
@@ -10,17 +11,26 @@ from pathlib import Path
 from solarrenderer_model import SolarAnchor, SolarSettings
 
 
+def _load_encoder(native, h3: Path, device):
+    """Resolve the component index against this mount without modifying the weights."""
+    index = h3 / "modular_model_index.json"
+    spec = json.loads(index.read_text())
+    for component in spec.values():
+        if (
+            isinstance(component, list)
+            and len(component) == 3
+            and isinstance(component[2], dict)
+        ):
+            component[2]["pretrained_model_name_or_path"] = str(h3)
+    # The pinned encoder loads all components eagerly from the paths in this index.
+    with tempfile.TemporaryDirectory(prefix="solar-index-") as directory:
+        (Path(directory) / index.name).write_text(json.dumps(spec))
+        return native.load_encoder(directory, device)
+
+
 class FourBackend:
     def __init__(self, settings: SolarSettings, device, rank, world_size):
         self.settings = settings
-        for path in (
-            settings.source / "scripts/render.py",
-            settings.h3 / "modular_model_index.json",
-            settings.control,
-            settings.fewstep,
-        ):
-            if not path.is_file():
-                raise FileNotFoundError(f"Missing SolarRenderer asset: {path}")
         sys.path[:0] = [str(settings.source / "src"), str(settings.source / "tools")]
         spec = importlib.util.spec_from_file_location(
             "solarrenderer_native_render", settings.source / "scripts/render.py"
@@ -40,7 +50,7 @@ class FourBackend:
         self.device, self.rank = device, rank
         init_sequence_parallel(world_size)
         self.encoder = (
-            self.native.load_encoder(str(settings.h3), device) if rank == 0 else None
+            _load_encoder(self.native, settings.h3, device) if rank == 0 else None
         )
         self.renderer = self.native.load_renderer(
             str(settings.h3),

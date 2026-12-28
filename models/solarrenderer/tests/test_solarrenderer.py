@@ -2,6 +2,7 @@
 
 import asyncio
 import io
+import json
 import subprocess
 import sys
 from pathlib import Path
@@ -355,7 +356,15 @@ def test_backend_loads_weights_once_and_uses_temporary_session_files(
     (source / "scripts/render.py").touch()
     weights = tmp_path / "weights"
     weights.mkdir()
-    (weights / "modular_model_index.json").touch()
+    index = weights / "modular_model_index.json"
+    original = {
+        "vae": [
+            "diffusers",
+            "VAE",
+            {"pretrained_model_name_or_path": "/old", "subfolder": "vae"},
+        ]
+    }
+    index.write_text(json.dumps(original))
     for name in ["control", "fewstep"]:
         (weights / name).touch()
     settings = SolarSettings(
@@ -368,7 +377,14 @@ def test_backend_loads_weights_once_and_uses_temporary_session_files(
     def mark(name):
         return lambda *args: calls.update([name])
 
-    def load_encoder(*args):
+    def load_encoder(directory, device):
+        localized = Path(directory) / index.name
+        members.append(localized)
+        assert json.loads(localized.read_text())["vae"][2] == {
+            "pretrained_model_name_or_path": str(weights),
+            "subfolder": "vae",
+        }
+        assert json.loads(index.read_text()) == original
         calls["encoder"] += 1
         return object()
 
@@ -460,3 +476,57 @@ def test_backend_loads_weights_once_and_uses_temporary_session_files(
         not Path(member).exists() and not Path(member).is_relative_to(weights)
         for member in members
     )
+
+
+def test_prepare_and_load_offline(monkeypatch, tmp_path):
+    from fnmatch import fnmatchcase
+
+    from prepare_weights import prepare
+    from solarrenderer_assets import SOURCE_REVISION, read_settings
+
+    root = tmp_path / "weights"
+    source = tmp_path / "source/scripts"
+    source.mkdir(parents=True)
+    (source / "render.py").touch()
+    config = tmp_path / "solar.yaml"
+    config.write_text("source: source")
+    monkeypatch.setattr(
+        subprocess, "check_output", lambda *args, **kwargs: SOURCE_REVISION
+    )
+    with pytest.raises(FileNotFoundError, match="prepare_weights.py"):
+        read_settings(config, root)
+    assert not root.exists()
+
+    def download(repo, *, revision, allow_patterns, local_dir):
+        assert len(revision) == 40
+        files = {
+            "MiniMaxAI/MiniMax-H3": (
+                "modular_model_index.json",
+                "transformer_ref/diffusion_pytorch_model.safetensors.index.json",
+                "text_encoder/model.safetensors.index.json",
+                "vae/diffusion_pytorch_model.safetensors.index.json",
+            ),
+            "Enderfga/SolarRenderer": (
+                "solarrenderer_causal_control_lora.safetensors",
+                "solarrenderer_causal_4step_lora.safetensors",
+            ),
+        }
+        for name in files[repo]:
+            assert any(fnmatchcase(name, pattern) for pattern in allow_patterns)
+            path = local_dir / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"data")
+
+    monkeypatch.setitem(
+        sys.modules, "huggingface_hub", SimpleNamespace(snapshot_download=download)
+    )
+    prepare(root)
+    monkeypatch.setitem(sys.modules, "huggingface_hub", None)
+    mounted = tmp_path / "mounted"
+    root.rename(mounted)
+    settings = read_settings(config, mounted)
+    assert settings.h3 == mounted / "MiniMax-H3"
+    assert settings.control.is_file() and settings.fewstep.is_file()
+    settings.fewstep.write_bytes(b"")
+    with pytest.raises(FileNotFoundError, match="4step_lora"):
+        read_settings(config, mounted)
