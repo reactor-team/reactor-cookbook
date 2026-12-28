@@ -1,5 +1,7 @@
 """Python 3.11 inference worker; rank zero serves bounded local RPC requests."""
 import argparse
+import importlib.abc
+import importlib.util
 import io
 import json
 import os
@@ -10,7 +12,32 @@ import threading
 import time
 import traceback
 
+from worldcrafter_assets import SOURCE_REVISION
+
 WARMUP_PROMPT = "A first-person view of a quiet, softly lit courtyard."
+_PATCHED_UPSTREAM = Path(__file__).resolve().with_name("upstream_patched") / "worldcrafter"
+
+
+class _UpstreamOverlayFinder(importlib.abc.MetaPathFinder):
+    def __init__(self, files: dict[str, Path]) -> None:
+        self.files = files
+
+    def find_spec(self, fullname, path=None, target=None):
+        file = self.files.get(fullname)
+        if file is not None:
+            return importlib.util.spec_from_file_location(fullname, file)
+        return None
+
+
+def _install_upstream_overlays(gpu_count: int) -> None:
+    modules = ("inference", "model_loading") if gpu_count == 1 else ("inference",)
+    files = {f"worldcrafter.{name}": _PATCHED_UPSTREAM / f"{name}.py" for name in modules}
+    for module, file in files.items():
+        if f"# Revision: {SOURCE_REVISION}" not in file.read_text().splitlines():
+            raise RuntimeError(f"{module} overlay revision does not match pinned source")
+        if module in sys.modules:
+            raise RuntimeError(f"{module} was imported before its startup overlay")
+    sys.meta_path.insert(0, _UpstreamOverlayFinder(files))
 
 
 def main():
@@ -26,6 +53,7 @@ def main():
     size = int(os.environ.get("WORLD_SIZE", "1"))
     if size not in (1, 8):
         raise ValueError("Expected one or eight inference ranks")
+    _install_upstream_overlays(size)
     if size == 8:
         visible = os.environ.get("CUDA_VISIBLE_DEVICES", "0,1,2,3,4,5,6,7").split(",")
         if len(visible) != 8:

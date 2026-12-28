@@ -2,7 +2,7 @@ $schema: reactor/v2
 
 model:
   name: worldplay2
-  version: v0.3.0
+  version: v0.3.1
   public: false
   description: Steer an uploaded scene with native WorldPlay2 action-conditioned chunks.
   resources:

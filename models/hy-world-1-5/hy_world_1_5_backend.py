@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import atexit
 import importlib
+import importlib.abc
+import importlib.util
 import logging
 import os
 import sys
+from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
@@ -21,6 +24,23 @@ _HEIGHT = 480
 _WIDTH = 832
 _LATENTS_PER_CHUNK = 4
 _FLOW_SHIFT = 5.0
+_TEXT_PACKAGE = "hyvideo.models.text_encoders"
+_TEXT_SOURCE = Path("hyvideo/models/text_encoders")
+_TEXT_OVERLAY = Path(__file__).with_name("upstream_patched") / _TEXT_SOURCE / "__init__.py"
+
+
+class _TextEncoderFinder(importlib.abc.MetaPathFinder):
+    def __init__(self, source: Path) -> None:
+        self.source = source
+
+    def find_spec(self, fullname, path=None, target=None):
+        if fullname == _TEXT_PACKAGE:
+            return importlib.util.spec_from_file_location(
+                fullname,
+                _TEXT_OVERLAY,
+                submodule_search_locations=[str(self.source / _TEXT_SOURCE)],
+            )
+        return None
 
 
 class HYWorld15Backend:
@@ -59,9 +79,19 @@ class HYWorld15Backend:
         torch.cuda.set_device(0)
         self._initialize_upstream_globals(torch)
 
-        pipeline_module = importlib.import_module(
-            "hyvideo.pipelines.worldplay_video_pipeline"
-        )
+        overlay_header = _TEXT_OVERLAY.read_text().splitlines()[0]
+        if f" at {self._config.source.revision}," not in overlay_header:
+            raise RuntimeError("HY-World text encoder overlay does not match the pinned source")
+        finder = _TextEncoderFinder(source)
+        sys.meta_path.insert(0, finder)
+        try:
+            pipeline_module = importlib.import_module(
+                "hyvideo.pipelines.worldplay_video_pipeline"
+            )
+        finally:
+            sys.meta_path.remove(finder)
+        if Path(sys.modules[_TEXT_PACKAGE].__file__).resolve() != _TEXT_OVERLAY.resolve():
+            raise RuntimeError("HY-World text encoders were imported before their overlay")
         retrieval_module = importlib.import_module("hyvideo.utils.retrieval_context")
         pipeline_type = pipeline_module.HunyuanVideo_1_5_Pipeline
         action_checkpoint = (

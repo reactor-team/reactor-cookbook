@@ -23,6 +23,14 @@ The weight set is the full 35 GB repository, which holds about 0.15 GB more
 than the model reads. Use `--weights` to run with another copy and `--port` to
 change the HTTP port. Caches and compiled kernels go to `~/.cache/yume`.
 
+To deploy on [Reactor Serve](../README.md#deploy-on-reactor-serve), use the
+same pinned weight set from this folder:
+
+```sh
+reactor deploy production --gpu NVIDIA_B200x1 --require-regions "$REGION" \
+  --weights hf://stdstu123/Yume-5B-720P@b117c778405246a0b932d7ec5873b01a4840da3a
+```
+
 ## Select a scene
 
 Generation waits for an explicit scene command; no default image is selected.

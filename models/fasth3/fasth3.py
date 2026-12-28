@@ -237,17 +237,11 @@ class _StoryWriter:
         *,
         model: str,
         endpoint: str,
-        api_key_env: str,
-        api_key_file: Path,
+        api_key: str,
         max_tokens: int,
         reasoning_effort: str,
         timeout_seconds: float,
     ) -> None:
-        api_key = os.environ.get(api_key_env, "").strip()
-        if not api_key and api_key_file.is_file():
-            api_key = api_key_file.read_text().strip()
-        if not api_key:
-            raise RuntimeError(f"Set {api_key_env} or mount the key at {api_key_file}")
         self._api_key = api_key
         self._model_name = model
         self._endpoint = endpoint
@@ -552,6 +546,23 @@ class FastH3(ReactorApp):
         self._worker.start()
         self._preload_native_imports()
         self._run_on_worker(self._warmup)
+        self._load_story_writer()
+        logger.info("fasth3 loaded")
+
+    def _load_story_writer(self) -> None:
+        self._story_writer: _StoryWriter | None = None
+        api_key_env = str(self.story_cfg.get("api_key_env", "OPENROUTER_API_KEY"))
+        api_key_file = Path(
+            str(self.story_cfg.get("api_key_file", "/run/secrets/openrouter_api_key"))
+        )
+        api_key = os.environ.get(api_key_env, "").strip()
+        if not api_key and api_key_file.is_file():
+            api_key = api_key_file.read_text().strip()
+        if not api_key:
+            if self.default_auto_story_enabled or self.live_chat_enabled:
+                raise RuntimeError(f"Set {api_key_env} or mount the key at {api_key_file}")
+            return
+
         story_started = time.monotonic()
         story_writer = _StoryWriter(
             model=str(self.story_cfg.get("model", "openai/gpt-5.4-mini")),
@@ -560,19 +571,12 @@ class FastH3(ReactorApp):
                     "endpoint", "https://openrouter.ai/api/v1/chat/completions"
                 )
             ),
-            api_key_env=str(self.story_cfg.get("api_key_env", "OPENROUTER_API_KEY")),
-            api_key_file=Path(
-                str(
-                    self.story_cfg.get(
-                        "api_key_file", "/run/secrets/openrouter_api_key"
-                    )
-                )
-            ),
+            api_key=api_key,
             max_tokens=int(self.story_cfg.get("max_tokens", 450)),
             reasoning_effort=str(self.story_cfg.get("reasoning_effort", "minimal")),
             timeout_seconds=float(self.story_cfg.get("timeout_seconds", 45)),
         )
-        self._story_writer: _StoryWriter | None = story_writer
+        self._story_writer = story_writer
         warm_story = self._normalize_story_prompt(
             story_writer.generate(
                 [STORY_WRITER_WARMUP_PROMPT],
@@ -585,7 +589,6 @@ class FastH3(ReactorApp):
             model=str(self.story_cfg.get("model", "openai/gpt-5.4-mini")),
             seconds=round(time.monotonic() - story_started, 2),
         )
-        logger.info("fasth3 loaded")
 
     @staticmethod
     def _preload_native_imports() -> None:
@@ -1657,7 +1660,8 @@ class FastH3(ReactorApp):
             "When enabled, the story writer waits until the channel has "
             "run for 20 seconds, then keeps two future prompts queued from the "
             "seven most recent scenes. Human prompts retain FIFO priority. Emits "
-            "`auto_story_accepted` and `state_update`."
+            "`auto_story_accepted` and `state_update`. Fails with "
+            "`story_writer_unavailable` when enabling without a configured story writer."
         ),
     )
     async def set_auto_story(
@@ -1671,6 +1675,11 @@ class FastH3(ReactorApp):
         ),
     ) -> AutoStoryAccepted:
         """Set whether this session writes new scenes automatically."""
+        if enabled and self._story_writer is None:
+            raise CommandError(
+                "story_writer_unavailable",
+                "Automatic continuation requires a configured OpenRouter key.",
+            )
         self._auto_story_enabled = enabled
         if enabled and self._started:
             self._start_story_task()

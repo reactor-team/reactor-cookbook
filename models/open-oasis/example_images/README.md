@@ -1,7 +1,7 @@
 # Open Oasis example image
 
 `sample_image_0.png` is copied without modification from
-[etched-ai/open-oasis](https://github.com/etched-ai/open-oasis/blob/f59deef2c019c212bd0c5a3a5b986a51f3701847/sample_data/sample_image_0.png),
+[the original Open Oasis source available in Decart's fork](https://github.com/DecartAI/open-oasis-tnr/blob/f59deef2c019c212bd0c5a3a5b986a51f3701847/sample_data/sample_image_0.png),
 revision `f59deef2c019c212bd0c5a3a5b986a51f3701847`.
 The upstream repository includes it under the MIT license reproduced below.
 The model's checkpoint has separate usage terms; see its model card.

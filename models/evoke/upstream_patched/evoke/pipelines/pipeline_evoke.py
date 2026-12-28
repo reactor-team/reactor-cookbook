@@ -1,6 +1,7 @@
 # Copied from https://github.com/AlayaLab/Evoke at 74d268516d95c8fceadd2378f91a73f9f187042b,
 # evoke/pipelines/pipeline_evoke.py, under the Apache License 2.0.
 # Reactor changed it: it adds the `interactive_session` argument to `EvokePipeline.__call__`, which supplies each chunk's camera poses and prompt and receives its decoded frames.
+# Reactor also places the loaded transformer on CUDA before loading the text encoder.
 # Diff it against that revision to see the change.
 # Copyright 2025 The Helios Team and The HuggingFace Team. All rights reserved.
 # Copyright 2026 The Evoke Team. All rights reserved. (modifications)
@@ -157,6 +158,14 @@ class EvokePipeline(DiffusionPipeline, WanLoraLoaderMixin):
     model_cpu_offload_seq = "text_encoder->transformer->vae"
     _callback_tensor_inputs = ["latents", "prompt_embeds", "negative_prompt_embeds"]
     _optional_components = ["transformer"]
+
+    @classmethod
+    def from_pretrained(cls, pretrained_model_name_or_path, **kwargs):
+        # Place the preloaded transformer before Diffusers loads UMT5 on the host.
+        transformer = kwargs.get("transformer")
+        if transformer is not None:
+            transformer.to(device=torch.device("cuda"))
+        return super().from_pretrained(pretrained_model_name_or_path, **kwargs)
 
     def __init__(
         self,

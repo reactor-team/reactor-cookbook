@@ -1,6 +1,5 @@
 # Copyright (c) 2026 Reactor Technologies, Inc. All rights reserved.
-source: source
-checkpoint: weights/EdenLive
+source: /opt/eden-live
 attention_backend: fa4
 cuda_graph: true
 compile_model: true

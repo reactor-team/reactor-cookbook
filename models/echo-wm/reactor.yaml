@@ -54,7 +54,7 @@ build:
     - libglib2.0-0
     - libsndfile1
   runtime_env:
-    PYTORCH_ALLOC_CONF: expandable_segments:True
+    PYTORCH_CUDA_ALLOC_CONF: expandable_segments:True
     HF_HUB_OFFLINE: "1"
   run:
     # Pin the upstream source that echo_wm.yaml's source.path names.

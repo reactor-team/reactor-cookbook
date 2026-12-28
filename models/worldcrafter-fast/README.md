@@ -34,12 +34,11 @@ reactor build
 reactor run --gpus all --port 8090
 ```
 
-The image contains the pinned source and its frozen inference environment at
-`/opt/worldcrafter`. `prepare.sh` installs them during the build, and the build
-stages the hash-checked GeoCalib checkpoint under `/opt/worldcrafter/torch`,
-where calibration reads it, so calibration downloads nothing at run time. The
-build does not download weights. Reactor resolves the pinned `hf://` URI in `reactor.yaml`,
-mounts the weights separately and exposes them through `get_weights_path()`.
+The image build in `reactor.yaml` installs the pinned source and its frozen
+inference environment at `/opt/worldcrafter`. It stages the hash-checked
+GeoCalib asset under `/opt/worldcrafter/torch` for offline calibration. Reactor
+resolves the pinned `hf://` URI in `reactor.yaml` and mounts the WorldCrafter
+checkpoint separately through `get_weights_path()`.
 To reuse a complete local checkpoint:
 
 ```bash
@@ -72,13 +71,34 @@ a worker that fails during reset.
 
 Eight GPUs are the default. For a single-GPU smoke test set
 `-e WORLDCRAFTER_GPUS=1` on `reactor run`. Supported counts are
-one and eight. Compilation defaults on; `WORLDCRAFTER_COMPILE=0` disables it
-for diagnosis. `/health` must report `state: available` before connecting.
+one and eight. The single-GPU worker loads both BF16 transformer branches
+directly onto the GPU to reduce host memory during startup. The same weights
+and lossless branch packing are used. Compilation defaults on.
+Set `WORLDCRAFTER_COMPILE=0` for diagnosis. `/health` must report
+`state: available` before connecting.
 Caches and scratch use `/local-ssd`; provide a writable local disk there.
 
-`reactor.yaml` requests eight H200 GPUs for hosted deployment. Local execution
-uses the GPUs visible to the container. Hosted access and resource allocation
-must be arranged with Reactor; a local build does not provision a hosted model.
+### Deploy on Reactor Serve
+
+Enable the projects CLI and authenticate with `reactor auth login`. In
+`reactor.yaml`, set `model.name` to `your-org/worldcrafter-fast`. Set `REGION` to
+a region where your account has eight H200 GPUs per instance.
+
+```bash
+export REACTOR_PROJECTS_ENABLED=1
+REGION=us-west
+reactor deploy production --gpu NVIDIA_H200x8 --require-regions "$REGION" \
+  --weights hf://TencentARC/WorldCrafter-Fast@51320c3eb58a6313ccd6021a1da6d723d53e1a58
+```
+
+For a prepared copy of the pinned snapshot, use `--weights ./weights` to upload
+and mount a Serve weight set.
+
+For the single-GPU profile, request one compatible GPU with enough memory and
+add `--var WORLDCRAFTER_GPUS=1` to the deploy command. When
+`reactor status production` reports a ready instance, connect to
+`your-org/worldcrafter-fast` in the [Reactor Sandbox](https://reactor-sandbox.vercel.app/).
+Run `start_world` with an image and a prompt, then send `move` to explore.
 
 ### Direct Runtime development
 

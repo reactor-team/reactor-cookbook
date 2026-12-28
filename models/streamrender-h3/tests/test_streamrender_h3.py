@@ -287,6 +287,35 @@ def make_app():
     return app
 
 
+@pytest.mark.parametrize("offload", [None, False, True])
+def test_text_encoder_placement_reaches_each_worker(monkeypatch, tmp_path, offload):
+    from unittest.mock import Mock
+
+    import streamrender_h3
+    from streamrender_h3_backend import StreamRenderBackend
+
+    setting = "STREAMRENDER_TEXT_ENCODER_CPU_OFFLOAD"
+    monkeypatch.delenv(setting, raising=False)
+    if offload is not None:
+        monkeypatch.setenv(setting, "1" if offload else "0")
+    monkeypatch.setenv("STREAMRENDER_GPUS", "4")
+    monkeypatch.setenv("STREAMRENDER_SOURCE", str(tmp_path))
+    monkeypatch.delenv("STREAMRENDER_ASSETS", raising=False)
+    monkeypatch.setattr(streamrender_h3, "get_weights_path", lambda: tmp_path)
+    monkeypatch.setattr(streamrender_h3, "check_weights", Mock())
+    runner = Mock()
+    native_load = Mock()
+    monkeypatch.setattr(streamrender_h3, "DistributedRunner", runner)
+    monkeypatch.setattr(StreamRenderBackend, "load", native_load)
+
+    streamrender_h3.StreamRenderH3().load(None)
+    (worker,) = runner.call_args.args
+    worker().load(**runner.call_args.kwargs["load_kwargs"])
+    native_load.assert_called_once_with(
+        tmp_path, tmp_path / "assets.json", text_encoder_cpu_offload=offload
+    )
+
+
 def test_playout_uses_native_24_fps_for_variable_chunks():
     import asyncio
 

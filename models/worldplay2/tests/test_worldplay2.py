@@ -6,6 +6,7 @@ import unittest
 from dataclasses import FrozenInstanceError
 from io import BytesIO
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
@@ -278,6 +279,16 @@ class ModelTests(unittest.TestCase):
             (config.world_size, config.height, config.width), (4, 448, 832)
         )
         self.assertEqual(MAX_CHUNKS, 256)
+
+    def test_dynamic_kv_cache_is_opt_in(self):
+        self.assertTrue(load_settings(None).preallocate_kv_cache)
+        with TemporaryDirectory() as directory:
+            config_path = Path(directory) / "worldplay2.yaml"
+            config_path.write_text("preallocate_kv_cache: false\n")
+            self.assertFalse(load_settings(config_path).preallocate_kv_cache)
+            config_path.write_text('preallocate_kv_cache: "false"\n')
+            with self.assertRaisesRegex(ValueError, "preallocate_kv_cache must be a boolean"):
+                load_settings(config_path)
 
     def test_frozen_contract_and_model_chunk_bookkeeping(self):
         model = WorldPlay2Model()

@@ -2,7 +2,7 @@ $schema: reactor/v2
 
 model:
   name: streamrender-h3
-  version: v0.3.0
+  version: v0.3.1
   description: Render recorded semantic videos with an aligned reference and prompt using StreamRender-H3.
   resources:
     gpu:

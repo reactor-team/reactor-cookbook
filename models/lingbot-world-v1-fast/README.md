@@ -140,9 +140,10 @@ The model calls `lingbot_world_v1_backend.py` directly, and CPU frame arrays
 cross back through shared memory. The Runner owns startup, timeouts, and
 process cleanup; `reset()` releases the world while retaining loaded weights.
 
-For multi-GPU inference, set `inference.world_size` to 2 or 4, expose that many
-GPUs to the container, and match `model.resources.gpu.count` in `reactor.yaml` for
-deployment. Rebuild after changing the configuration. Each worker loads a full
+For multi-GPU inference, set `inference.world_size` to 2 or 4. Expose that many
+GPUs locally or use `--gpu NVIDIA_B200x2` or `--gpu NVIDIA_B200x4` on Serve,
+matching the configured worker count. Rebuild after changing the configuration.
+Each worker loads a full
 copy of the weights on its assigned GPU. The upstream sequence-parallel path
 partitions video tokens and attention cache heads across workers, exchanging
 attention data through collectives. All workers participate in each chunk;

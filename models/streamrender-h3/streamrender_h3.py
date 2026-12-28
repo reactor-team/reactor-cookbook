@@ -42,6 +42,9 @@ class StreamRenderH3(ReactorApp):
         world_size = int(os.environ.get("STREAMRENDER_GPUS", "4"))
         if world_size not in (4, 8):
             raise ValueError("The released Qwen checkpoint requires 4 or 8 GPUs")
+        text_cpu_offload = os.environ.get("STREAMRENDER_TEXT_ENCODER_CPU_OFFLOAD")
+        if text_cpu_offload not in (None, "0", "1"):
+            raise ValueError("STREAMRENDER_TEXT_ENCODER_CPU_OFFLOAD must be 0 or 1")
         source_root = Path(os.environ["STREAMRENDER_SOURCE"])
         assets_path = Path(
             os.environ.get(
@@ -52,7 +55,13 @@ class StreamRenderH3(ReactorApp):
         self._engine = DistributedRunner(
             StreamRenderModel,
             world_size=world_size,
-            load_kwargs={"source_root": source_root, "assets_path": assets_path},
+            load_kwargs={
+                "source_root": source_root,
+                "assets_path": assets_path,
+                "text_encoder_cpu_offload": (
+                    None if text_cpu_offload is None else text_cpu_offload == "1"
+                ),
+            },
             call_timeout=600.0,
         )
         self._engine.start()

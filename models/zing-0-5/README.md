@@ -32,6 +32,14 @@ The default endpoint is `http://localhost:8080`. Use `--port` to select
 another port and `--weights` to run with another copy of the checkpoint. Rebuild after
 changing code or dependencies. Connect a client after the service is available.
 
+To deploy on [Reactor Serve](../README.md#deploy-on-reactor-serve), use the
+same pinned weight set from this folder:
+
+```sh
+reactor deploy production --gpu NVIDIA_B200x1 --require-regions "$REGION" \
+  --weights hf://seedleap/zing-0.5@b7a6f480d5f36ec6a1e82a489cde8d8305a28438
+```
+
 ## Inputs and controls
 
 A new session waits for an explicit input selection.
