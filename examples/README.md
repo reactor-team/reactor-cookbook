@@ -12,6 +12,9 @@ Looking for the one reference frontend per API model — the templates
   of the screen, then clicks and types to do what you ask, typed or out loud. The
   model, which you deploy on Reactor Serve, a Python client, a Mac app and the
   benchmarks are in one folder.
+- [`sensenova-live`](./sensenova-live): ask a video a question and get back one of
+  your own answers. Replays what SenseNova Decision 4B said, with no GPU or key, and
+  connects your camera to your own private deployment of it.
 - [`world-model-arcade`](./world-model-arcade): a navigable 3D arcade that turns
   LingBot World 2 into seven controller-first games with shared input and HUD
   systems.

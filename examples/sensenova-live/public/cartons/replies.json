@@ -1,0 +1,437 @@
+{
+ "source": {
+  "model_package": "0.6.0",
+  "gpu": "NVIDIA B200",
+  "recorded": "2026-12-26",
+  "trace_sha256": "92fcd2c6ba2415059a13daaa60cc5c55c798ea3ff4cfaa4f71bfe1123842b989"
+ },
+ "note": "One run. Each carton was in view for 3 seconds on a drawn conveyor. Every matched reply is here, right or wrong. The photos are AI-generated.",
+ "cartons": [
+  {
+   "name": "Sealed",
+   "expected": "pass",
+   "looks": [
+    {
+     "answer": "pass",
+     "seen_ms": 414,
+     "reply_ms": 230,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 548,
+     "reply_ms": 347,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 814,
+     "reply_ms": 335,
+     "step_ms": 161
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1081,
+     "reply_ms": 329,
+     "step_ms": 168
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1349,
+     "reply_ms": 314,
+     "step_ms": 169
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1614,
+     "reply_ms": 296,
+     "step_ms": 162
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1881,
+     "reply_ms": 279,
+     "step_ms": 161
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2148,
+     "reply_ms": 269,
+     "step_ms": 161
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2414,
+     "reply_ms": 260,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2682,
+     "reply_ms": 245,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2948,
+     "reply_ms": 229,
+     "step_ms": 161
+    }
+   ]
+  },
+  {
+   "name": "Crushed",
+   "expected": "reject",
+   "looks": [
+    {
+     "answer": "pass",
+     "seen_ms": 414,
+     "reply_ms": 281,
+     "step_ms": 163
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 682,
+     "reply_ms": 268,
+     "step_ms": 160
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 948,
+     "reply_ms": 259,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1215,
+     "reply_ms": 243,
+     "step_ms": 165
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1347,
+     "reply_ms": 363,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1614,
+     "reply_ms": 347,
+     "step_ms": 162
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1881,
+     "reply_ms": 336,
+     "step_ms": 160
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2147,
+     "reply_ms": 324,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2414,
+     "reply_ms": 313,
+     "step_ms": 166
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 2682,
+     "reply_ms": 295,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2947,
+     "reply_ms": 280,
+     "step_ms": 162
+    }
+   ]
+  },
+  {
+   "name": "Sealed, tall",
+   "expected": "pass",
+   "looks": [
+    {
+     "answer": "pass",
+     "seen_ms": 414,
+     "reply_ms": 244,
+     "step_ms": 165
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 548,
+     "reply_ms": 364,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 815,
+     "reply_ms": 347,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1082,
+     "reply_ms": 334,
+     "step_ms": 161
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1348,
+     "reply_ms": 325,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1615,
+     "reply_ms": 308,
+     "step_ms": 162
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1882,
+     "reply_ms": 292,
+     "step_ms": 160
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2148,
+     "reply_ms": 279,
+     "step_ms": 161
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2414,
+     "reply_ms": 266,
+     "step_ms": 159
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2681,
+     "reply_ms": 261,
+     "step_ms": 166
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2947,
+     "reply_ms": 242,
+     "step_ms": 162
+    }
+   ]
+  },
+  {
+   "name": "Torn",
+   "expected": "reject",
+   "looks": [
+    {
+     "answer": "reject",
+     "seen_ms": 414,
+     "reply_ms": 244,
+     "step_ms": 164
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 549,
+     "reply_ms": 359,
+     "step_ms": 160
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 815,
+     "reply_ms": 350,
+     "step_ms": 161
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 1082,
+     "reply_ms": 335,
+     "step_ms": 162
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 1347,
+     "reply_ms": 327,
+     "step_ms": 162
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 1616,
+     "reply_ms": 309,
+     "step_ms": 162
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 1881,
+     "reply_ms": 297,
+     "step_ms": 161
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 2147,
+     "reply_ms": 282,
+     "step_ms": 162
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 2414,
+     "reply_ms": 269,
+     "step_ms": 161
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 2681,
+     "reply_ms": 258,
+     "step_ms": 162
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 2948,
+     "reply_ms": 241,
+     "step_ms": 162
+    }
+   ]
+  },
+  {
+   "name": "Sealed, low",
+   "expected": "pass",
+   "looks": [
+    {
+     "answer": "pass",
+     "seen_ms": 415,
+     "reply_ms": 240,
+     "step_ms": 161
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 548,
+     "reply_ms": 361,
+     "step_ms": 161
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 814,
+     "reply_ms": 349,
+     "step_ms": 164
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1082,
+     "reply_ms": 331,
+     "step_ms": 158
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1347,
+     "reply_ms": 324,
+     "step_ms": 162
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1614,
+     "reply_ms": 310,
+     "step_ms": 163
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 1882,
+     "reply_ms": 294,
+     "step_ms": 161
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2148,
+     "reply_ms": 279,
+     "step_ms": 161
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2414,
+     "reply_ms": 270,
+     "step_ms": 162
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2680,
+     "reply_ms": 260,
+     "step_ms": 162
+    },
+    {
+     "answer": "pass",
+     "seen_ms": 2947,
+     "reply_ms": 246,
+     "step_ms": 163
+    }
+   ]
+  },
+  {
+   "name": "Open",
+   "expected": "reject",
+   "looks": [
+    {
+     "answer": "reject",
+     "seen_ms": 414,
+     "reply_ms": 283,
+     "step_ms": 163
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 681,
+     "reply_ms": 270,
+     "step_ms": 160
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 947,
+     "reply_ms": 260,
+     "step_ms": 162
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 1214,
+     "reply_ms": 243,
+     "step_ms": 161
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 1346,
+     "reply_ms": 367,
+     "step_ms": 163
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 1614,
+     "reply_ms": 348,
+     "step_ms": 163
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 1882,
+     "reply_ms": 333,
+     "step_ms": 160
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 2147,
+     "reply_ms": 324,
+     "step_ms": 161
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 2414,
+     "reply_ms": 308,
+     "step_ms": 161
+    },
+    {
+     "answer": "reject",
+     "seen_ms": 2682,
+     "reply_ms": 294,
+     "step_ms": 161
+    }
+   ]
+  }
+ ]
+}

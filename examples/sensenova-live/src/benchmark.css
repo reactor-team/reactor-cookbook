@@ -1,0 +1,142 @@
+/* The full benchmark replay, in the same style as the main page.
+ * The built page embeds Aeonik, Reactor's typeface, and one font under the SIL Open Font License 1.1:
+ * IBM Plex Mono, Copyright 2017 IBM Corp., /font-licenses/ibm-plex-mono.txt */
+:root {
+  --sans: "Aeonik", "Helvetica Neue", Arial, sans-serif;
+  color-scheme: dark;
+  --night: #080807;
+  --surface: #0b0b0a;
+  --ink: #faf9f6;
+  --muted: #b1aea5;
+  --gold: #d6cfa8;
+  --dune: #c7c099;
+  --on-gold: #14130e;
+  --b200: #b89a3c;
+  --rtx: #5b8fd6;
+  --line: rgb(255 255 255 / 13%);
+  --edge: #23221f;
+  --ring: 0 0 0 1.5px rgb(255 255 255 / 14%);
+  --round: 22px;
+  --line-strong: rgb(255 255 255 / 38%);
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+  --gutter: max(clamp(16px, 3.4vw, 48px), (100vw - 1320px) / 2);
+  --pad: clamp(18px, 1.9vw, 28px);
+  font: 16px/1.5 var(--sans);
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--night); color: var(--ink); overflow-x: clip; }
+h1, h2, h3, p, figure { margin: 0; }
+h1, h2, h3 { font-weight: 700; letter-spacing: -.045em; line-height: 1.04; }
+p { text-wrap: pretty; }
+a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
+a:hover { color: var(--gold); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+
+.top { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 8px var(--gutter); }
+.top a { display: flex; align-items: center; min-height: 44px; font-size: 15px; color: rgb(250 249 246 / 84%); text-decoration: none; }
+.top a:hover { color: var(--gold); }
+.top img { display: block; width: 132px; height: auto; }
+main { padding-inline: var(--gutter); }
+.intro { display: grid; justify-items: center; gap: 12px; align-content: center; min-height: 148px; padding-block: 12px 36px; text-align: center; }
+.intro h1 { font-size: 44px; line-height: 1; letter-spacing: -.05em; text-wrap: balance; }
+.intro p { max-width: 74ch; font-size: 17px; line-height: 1.45; color: rgb(250 249 246 / 84%); text-wrap: balance; }
+.intro h1, .intro p { text-shadow: 0 0 16px #080807, 0 0 5px #080807; }
+
+/* Light seen through fine sand. src/grain.ts draws it. */
+#backdrop { position: absolute; z-index: -1; inset: 0 0 auto; width: 100%; height: min(100svh, 1000px); pointer-events: none; mask-image: linear-gradient(#000 82%, transparent); }
+
+.panel { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr); overflow: hidden; border-radius: var(--round); background: var(--surface); box-shadow: var(--ring), 0 40px 90px -30px rgb(0 0 0 / 90%); }
+.panel :focus-visible { outline-offset: -2px; }
+.viewer { min-width: 0; }
+.stage { position: relative; aspect-ratio: 4 / 3; width: 100%; background: #d8c8ae; }
+.stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
+#benchmark-overlay { position: absolute; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--edge); pointer-events: none; }
+.overlay-card { min-width: 0; padding: 10px 16px; background: var(--surface); font-size: 14px; line-height: 1.4; }
+.overlay-heading { display: flex; justify-content: space-between; gap: 6px; white-space: nowrap; }
+.overlay-heading strong { font: 400 1em/1.4 var(--mono); }
+.overlay-result { color: var(--muted); }
+.is-ready .overlay-result { color: var(--gold); }
+
+.transport { display: flex; flex-wrap: wrap; align-items: center; border-top: 1px solid var(--edge); }
+.transport #seek { flex: 1 0 calc(100% - 40px); margin-inline: 20px; }
+.transport button, .transport select { min-height: 56px; border-width: 1px 1px 0 0; border-radius: 0; border-color: var(--edge); }
+#elapsed { margin-left: auto; padding-inline: 14px 20px; font: 13px var(--mono); color: var(--muted); }
+button, select { min-height: 44px; padding: 0 14px; font: inherit; color: var(--ink); background: rgb(255 255 255 / 5%); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; transition: background .15s ease-out, border-color .15s ease-out; }
+/* Safari ignores the height of its own menus, so this draws one: two thin strokes make the arrow. */
+select { appearance: none; -webkit-appearance: none; padding-right: 34px;
+  background-image: linear-gradient(45deg, transparent 45%, currentColor 45% 60%, transparent 60%), linear-gradient(-45deg, transparent 45%, currentColor 45% 60%, transparent 60%);
+  background-position: right 18px center, right 13px center; background-size: 6px 6px; background-repeat: no-repeat; }
+option { color: var(--ink); background: var(--surface); }
+button:hover, select:hover { background-color: rgb(255 255 255 / 10%); border-color: rgb(255 255 255 / 22%); }
+#play, #play:hover { min-width: 116px; border: 0; background: var(--gold); color: var(--on-gold); font-weight: 700; }
+#play:hover { background: #fdf5c6; }
+input[type=range] { appearance: none; min-width: 0; height: 44px; margin: 0; background: none; cursor: pointer; }
+input[type=range]::-webkit-slider-runnable-track { height: 1px; background: var(--line-strong); }
+input[type=range]::-moz-range-track { height: 1px; background: var(--line-strong); }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 8px; height: 26px; margin-top: -13px; border: 0; border-radius: 0; background: var(--gold); }
+input[type=range]::-moz-range-thumb { width: 8px; height: 26px; border: 0; border-radius: 0; background: var(--gold); }
+
+.side { display: flex; flex-direction: column; gap: 30px; min-width: 0; padding: var(--pad); border-left: 1px solid var(--edge); container-type: inline-size; }
+.line { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 16px; }
+.side h2 { font-size: clamp(28px, 8cqi, 40px); line-height: 1.1; letter-spacing: -.05em; color: var(--dune); }
+.side h3 { font-size: 18px; letter-spacing: -.03em; }
+#position, .since { font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+#position, #clock { white-space: nowrap; }
+#clock { font: 400 15px var(--mono); color: var(--gold); }
+article { --mark: var(--b200); display: grid; gap: 8px; padding-top: 18px; border-top: 1px solid var(--line); }
+#r { --mark: var(--rtx); }
+/* How long each answer took is the largest thing in the panel. */
+article strong { font-size: clamp(44px, 15cqi, 76px); font-weight: 700; line-height: 1; letter-spacing: -.065em; font-variant-numeric: tabular-nums; }
+/* The bar covers the 2.5 seconds a picture stays up. The mark on it is 500 ms. */
+.wait { position: relative; }
+.wait::after { content: ""; position: absolute; left: 20%; top: -3px; bottom: -3px; width: 1px; background: var(--ink); }
+progress { appearance: none; display: block; width: 100%; height: 10px; overflow: hidden; border: 0; border-radius: 4px; background: rgb(255 255 255 / 9%); }
+progress::-webkit-progress-bar { background: rgb(255 255 255 / 9%); }
+progress::-webkit-progress-value { background: var(--mark); }
+progress::-moz-progress-bar { background: var(--mark); }
+article:not(.is-ready) strong { color: var(--muted); font-size: 28px; line-height: clamp(44px, 15cqi, 76px); }
+.side .note { margin-top: auto; }
+output { font-size: 15px; color: var(--muted); white-space: pre-wrap; }
+.is-ready output { color: var(--ink); }
+.note { font-size: 14px; color: var(--muted); }
+
+.summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 24px 56px; margin: clamp(56px, 9vh, 104px) calc(var(--gutter) * -1) 0; padding: clamp(72px, 12vh, 136px) var(--gutter); background: #fff; color: #0b0b0a; }
+.words { display: grid; gap: 12px; align-content: start; }
+.words h2 { margin-bottom: 8px; font-size: clamp(36px, 5vw, 72px); line-height: 1; letter-spacing: -.055em; }
+.words p { max-width: 56ch; color: #57544a; }
+.board { align-self: start; padding: var(--pad); border-radius: var(--round); background: var(--surface); color: var(--ink); }
+table { width: 100%; border-collapse: collapse; font-size: 15px; }
+th, td { padding: 12px 14px 12px 0; border-bottom: 1px solid var(--line); text-align: left; font-weight: 400; vertical-align: baseline; }
+th:last-child, td:last-child { padding-right: 0; }
+tbody tr:last-child > * { border-bottom: 0; padding-bottom: 0; }
+thead th { padding-top: 0; font-weight: 500; line-height: 1.35; }
+thead th::before { content: ""; display: block; width: 18px; height: 2px; margin-bottom: 8px; background: var(--b200); }
+thead th:last-child::before { background: var(--rtx); }
+tbody th { color: var(--muted); }
+tbody td { font-family: var(--mono); font-size: 14px; white-space: nowrap; }
+tbody tr:first-child th { color: var(--ink); }
+tbody tr:first-child td { font: 700 24px/1.2 var(--sans); letter-spacing: -.045em; }
+
+@media (max-width: 900px) {
+  .panel, .summary { grid-template-columns: minmax(0, 1fr); }
+  .side { gap: 16px; border-left: 0; border-top: 1px solid var(--edge); }
+}
+@media (max-width: 560px) {
+  .intro { min-height: 0; padding-block: 10px 24px; }
+  :root { --round: 18px; }
+  /* The replay runs almost to the edges of the screen. */
+  .panel { margin-inline: calc(8px - var(--gutter)); }
+  .intro h1 { font-size: 32px; }
+  .intro p { font-size: 15px; }
+  .overlay-card { padding: 7px 12px; font-size: 12px; }
+  .overlay-heading strong { letter-spacing: -.04em; }
+  /* Two buttons, then the run and the time. */
+  .transport button { flex: 1 0 40%; }
+  th, td { padding-right: 10px; }
+  tbody td { font-size: 13px; letter-spacing: -.03em; }
+  tbody tr:first-child td { font-size: 18px; }
+}
+@media (max-width: 380px) {
+  .top img { width: 112px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

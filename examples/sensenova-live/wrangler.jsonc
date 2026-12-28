@@ -1,0 +1,10 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "sensenova-live",
+  "main": "worker.ts",
+  "compatibility_date": "2026-12-24",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "vars": { "LIVE_ENABLED": "false", "REACTOR_MODEL": "your-org/sensenova-decision-4b", "LIVE_SEATS": "1", "DAILY_TURNS": "60" },
+  "durable_objects": { "bindings": [{ "name": "ADMISSION", "class_name": "Admission" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Admission"] }]
+}

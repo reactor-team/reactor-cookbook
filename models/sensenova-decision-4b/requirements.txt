@@ -1,0 +1,11 @@
+# Model dependencies resolved with Reactor Runtime during `reactor build`.
+# `build.runtime_version` in reactor.yaml selects the Runtime release.
+numpy==2.5.5
+pillow==13.0.0
+# Inference dependencies from the pinned SenseNova Decision release.
+av==19.1.0
+huggingface-hub==1.33.0
+safetensors==0.8.0
+torch==2.16.0
+torchvision==0.29.1
+transformers==5.13.1

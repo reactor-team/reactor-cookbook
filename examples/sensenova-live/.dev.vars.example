@@ -1,0 +1,3 @@
+LIVE_ENABLED="true"
+REACTOR_MODEL="your-org/sensenova-decision-4b"
+REACTOR_API_KEY=""
