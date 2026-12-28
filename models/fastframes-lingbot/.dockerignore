@@ -1,0 +1,9 @@
+.git
+__pycache__
+.pytest_cache
+.ruff_cache
+*.pyc
+tests
+demo
+assets
+weights/

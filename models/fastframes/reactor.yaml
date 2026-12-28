@@ -1,0 +1,39 @@
+$schema: reactor/v2
+
+model:
+  name: fastframes
+  version: v0.1.0
+  description: Stream Apple's FastFrames-S or FastFrames-L text-to-video model.
+  resources:
+    gpu:
+      type: NVIDIA_B200
+      count: 1
+    cpu:
+      request: "8"
+      limit: "16"
+    memory:
+      request: 96Gi
+      limit: 160Gi
+
+runtime:
+  import: apple_fastframes:FastFramesApp
+  config: apple_fastframes.yaml
+  weights_path: ./weights
+
+build:
+  runtime_version: "3.11.7"
+  python_requirements: requirements.txt
+  cuda_version: "12.8.1"
+  python_version: "3.12"
+  system_packages: [git]
+  run:
+    - UV_LINK_MODE=copy uv pip install 'torch==2.9.1+cu128' --index-url https://download.pytorch.org/whl/cu128
+    - >-
+      git init /opt/fastframes
+      && git -C /opt/fastframes fetch --depth 1
+      https://github.com/apple-aiml-research/ml-fastframes.git 6044a56f44bffec500d04f2c21be3c5066891431
+      && git -C /opt/fastframes checkout --detach FETCH_HEAD
+  runtime_env:
+    HF_HUB_OFFLINE: "1"
+    OMP_NUM_THREADS: "4"
+    TOKENIZERS_PARALLELISM: "false"
