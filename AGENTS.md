@@ -123,9 +123,11 @@ claude mcp login reactor
 ```
 
 Other clients are on the [Reactor MCP](https://docs.reactor.inc/resources/mcp-server)
-page. A write, such as scaling, takes a second call with `confirm: true`: show
-the developer the plan the first call returns and wait for their yes before
-you confirm. A connection gets at most 6 writes in 5 minutes, and it can be
+page. Make sure the developer has authorized a write before calling it. Some
+writes execute on the first call (for example, a small scale change on
+staging), while others return a plan first and require a second call with
+`confirm: true`—show the developer that plan and wait for their yes before
+confirming. A connection gets at most 6 writes in 5 minutes, and it can be
 read only.
 
 **Reactor Docs MCP**, at `https://docs.reactor.inc/mcp` (installed as

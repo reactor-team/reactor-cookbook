@@ -74,10 +74,11 @@ Do these in order. Ask the user before step 6 (it deploys to their account).
    npm run smoke -- https://<worker>.<subdomain>.workers.dev
    ```
 
-   Each episode on the user's key is a `reactor/pika-h3-flex` session on
-   their Reactor account. To see those sessions and what they cost, connect
-   [Reactor MCP](https://docs.reactor.inc/resources/mcp-server) (read only is
-   enough).
+   The app uses `reactor/pika-h3-flex` sessions on the user's Reactor
+   account. A session can cover more than one episode. To inspect sessions
+   and usage, connect [Reactor MCP](https://docs.reactor.inc/resources/mcp-server);
+   read-only access is enough. Use the model's pricing and reported usage to
+   estimate Reactor costs.
 
 7. **Make it theirs.** Set `APP.name`, `APP.station`, `APP.sourceUrl`,
    `APP.degitPath` and `APP.userAgent` in `src/shared/config.ts` (Wikimedia
