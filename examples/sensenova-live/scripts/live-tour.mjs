@@ -4,7 +4,7 @@
 // deployment, and ui-check.mjs runs all of it, from the first click, against a stand-in. That only
 // shows that the page and the tour work.
 import assert from "node:assert/strict";
-import { GONE, RADIUS } from "../src/chase.ts";
+import { RADIUS } from "../src/chase.ts";
 
 const words = (page, id) => page.locator(id).textContent();
 
@@ -50,9 +50,9 @@ async function recordChase(page, seconds, log) {
     const canvas = document.querySelector("#program"), frames = [], answers = [], byTurn = new Map(), began = performance.now();
     window.tour = { frames, answers };
     const round = value => Math.round(value * 10) / 10;
-    canvas.addEventListener("sent", ({ detail: { turn, at, x, y, view } }) => {
+    canvas.addEventListener("sent", ({ detail: { turn, at, ball, crosshair } }) => {
       byTurn.set(turn, frames.length);
-      frames.push([Math.round(at - began), round(x), round(y), round(view)]);
+      frames.push([Math.round(at - began), round(ball), round(crosshair)]);
     });
     canvas.addEventListener("answer", ({ detail: { turn, at, choice, probability, inference_ms, right, elapsed, from, to } }) => {
       if (!byTurn.has(turn)) return; // About a picture from before the recording began.
@@ -60,16 +60,16 @@ async function recordChase(page, seconds, log) {
       answers.push({ at: Math.round(at - began), frame: byTurn.get(turn), choice, probability, inference_ms, right, elapsed, from, to });
     });
   });
-  // Throws both ways, further than the view, and lets it settle between them.
+  // Moves the ball both ways and lets it settle between them.
   const until = Date.now() + seconds * 1000;
   for (let turn = 0; Date.now() < until; turn++) {
-    await page.locator(`[data-throw="${turn % 3 === 1 ? -1 : 1}"]`).click();
+    await page.locator(`[data-push="${[1, -1, -1, 1][turn % 4]}"]`).click();
     await page.waitForTimeout(Math.min(3500, Math.max(0, until - Date.now())));
   }
   const { frames, answers } = await page.evaluate(() => window.tour);
   // Where the ball was when its picture went up. It can move a little before the next one does.
-  const counts = {}, off = ({ frame }) => frames[frame][1] - frames[frame][3];
-  const place = offset => Math.abs(offset) < RADIUS ? "on the crosshair" : Math.abs(offset) >= GONE ? "out of view" : offset < 0 ? "in view, left" : "in view, right";
+  const counts = {}, off = ({ frame }) => frames[frame][1] - frames[frame][2];
+  const place = offset => Math.abs(offset) < RADIUS ? "on the crosshair" : offset < 0 ? "to the left" : "to the right";
   for (const answer of answers) {
     const of = counts[place(off(answer))] ??= {};
     of[answer.choice] = (of[answer.choice] ?? 0) + 1;
@@ -81,23 +81,23 @@ async function recordChase(page, seconds, log) {
     log(`chase, wrong at ${(answer.at / 1000).toFixed(1)} s: ${answer.choice} ${answer.probability.toFixed(2)}, with the ball ${Math.round(Math.abs(off(answer)))} px ${off(answer) < 0 ? "left" : "right"} of the crosshair`);
   });
   // The picture goes out up to a fifteenth of a second after the page draws it.
-  log(`chase: about ${Math.round(waits[waits.length >> 1] / 10) * 10} ms from picture to answer, the median. Last catch ${await page.locator("#tally dd").first().textContent()}`);
+  log(`chase: about ${Math.round(waits[waits.length >> 1] / 10) * 10} ms from picture to answer, the median`);
   return { frames, answers };
 }
 
-/** Pauses in the middle of a throw. The model goes on answering, and the page must not. */
+/** Pauses while the ball is moving. The model goes on answering, and the page must not. */
 async function pauseChase(page, log) {
   const pause = page.locator("#pause"), held = () => page.evaluate(() => [window.tour.frames.length, window.tour.answers.length, document.querySelector("#tally").textContent]);
   if (await pause.textContent() === "Play") await pause.click();
-  await page.locator("[data-throw='1']").click();
+  await page.locator("[data-push='1']").click();
   await page.waitForTimeout(400);
   await pause.click();
   const before = await held();
   await page.waitForTimeout(2000);
   assert.deepEqual([await words(page, "#verdict-state"), await held()], ["Paused", before], "Chase went on after Pause");
-  await page.locator("[data-throw='-1']").click();
+  await page.locator("[data-push='-1']").click();
   await page.locator("#verdict[data-answered=true][data-state=live]").waitFor({ timeout: 10_000 });
-  log("chase, paused: nothing moved and nothing counted for 2 s, and a throw went on");
+  log("chase, paused: nothing moved and nothing counted for 2 s, and moving the ball went on");
 }
 
 /** Starts the session on the camera's checklist, and changes what the camera shows. Camera is still
@@ -122,10 +122,10 @@ async function change(page, selector) {
     node.click();
     const get = id => document.getElementById(id);
     return { answered: get("verdict").dataset.answered, score: get("verdict-score").textContent, said: get("live-said").textContent, step: get("live-step").textContent,
-      bars: get("video-answers").children.length, times: !get("video-times").hidden, aim: get("live-viewer").dataset.aim,
+      bars: get("video-answers").children.length, times: !get("video-times").hidden,
       seen: [...document.querySelectorAll("#live-items b")].filter(state => state.textContent !== "Not checked").length };
   });
-  assert.deepEqual(left, { answered: "false", score: "", said: "", step: "—", bars: 0, times: false, aim: "", seen: 0 }, "The last answer was still up after " + selector);
+  assert.deepEqual(left, { answered: "false", score: "", said: "", step: "—", bars: 0, times: false, seen: 0 }, "The last answer was still up after " + selector);
 }
 
 /** `page` shows Camera, with the fake camera from browser.mjs and no session yet. This opens one and
@@ -172,9 +172,13 @@ async function visit(page, chaseSeconds, log) {
   await answer();
   for (const item of ["Mug", "Notebook", "Mug", "Notebook"]) {
     await page.locator("[data-item]", { hasText: item }).click();
-    const caught = page.locator("#tally dd", { hasText: /^\d/ });
-    const right = await caught.waitFor({ timeout: 15_000 }).then(() => true, () => false);
-    log(`checklist, ${item} changed: ${(await words(page, "#verdict-answer")).replace(/\s+/g, " ")}, ${right ? "right after " + await caught.textContent() : "NOT RIGHT within 15 s"}`);
+    // The last list stays up until the next one comes, so compare the list with the table, not just the note.
+    const right = await page.waitForFunction(() => {
+      const list = document.querySelector("#verdict-answer").textContent;
+      return [...document.querySelectorAll("[data-item]")].every(({ dataset: { item, there } }) =>
+        list.includes((there === "true" ? "✓ " : "− ") + item[0].toUpperCase() + item.slice(1)));
+    }, undefined, { timeout: 15_000 }).then(() => true, () => false);
+    log(`checklist, ${item} changed: ${(await words(page, "#verdict-answer")).replace(/\s+/g, " ")}, ${right ? "right" : "NOT RIGHT within 15 s"}`);
     await answer();
   }
 

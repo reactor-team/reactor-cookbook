@@ -54,19 +54,18 @@ const LOST = "The model was given another task. Try again to go back to this one
 /** The model's own labels, as answers to the question on the page. */
 const AIMS: Record<Aim, string> = { left: "Left", right: "Right", fire: "On target", wait: "Not in view" };
 const QUESTIONS: Record<Exclude<Demo, "camera">, string> = {
-  chase: "Where is the ball?", checklist: "What’s on the table?", cartons: "Is this box intact and closed? Model says:",
+  chase: "Which way is the ball?", checklist: "What’s on the table?", cartons: "Is this box intact and closed? Model says:",
 };
 /** The model's labels for a box, in the words of the question and of the model's own instructions. */
 const BOXES: Record<string, string> = { pass: "Intact and closed", reject: "Damaged or open", review: "Can’t tell" };
 /** What the belt does with a box after each answer. */
 const SORTED: Record<string, string> = { pass: "Boxes kept", reject: "Boxes removed", review: "Set aside" };
-const FIRST_RIGHT = "Time to first correct list";
 /** Only the camera shows something real, and nothing else may look as if it did. */
 const SOURCES: Record<Demo, string> = { chase: "Drawn scene", checklist: "Drawings", cartons: "AI-generated photos", camera: "Your camera" };
-/** Every answer the model can pick, for the demos where that's always the same few. */
-const CHOICES: Partial<Record<Demo, string[]>> = { chase: Object.values(AIMS), cartons: Object.values(BOXES) };
+/** The answers to expect, for the demos where that's always the same few. The ball is never out of view. */
+const CHOICES: Partial<Record<Demo, string[]>> = { chase: [AIMS.left, AIMS.fire, AIMS.right], cartons: Object.values(BOXES) };
 const INVITES: Record<Demo, [answer: string, note: string]> = {
-  chase: ["Throw the ball", "In a live session, the model chases it."],
+  chase: ["Find the ball", "The model says which way the crosshair should go."],
   checklist: ["", ""], cartons: ["", ""],
   camera: ["Ask your camera", "Pick a question to try on your camera."],
 };
@@ -75,11 +74,6 @@ const get = <T extends HTMLElement = HTMLElement>(id: string) => document.getEle
 const showStep = (time: string) => { for (const id of ["live-step", "step-again"]) get(id).textContent = time; };
 const title = (text: string) => text[0].toUpperCase() + text.slice(1);
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
-/** For recordings, which have the times in milliseconds. */
-const short = (ms: number) => (ms / 1000).toFixed(2) + " s";
-/** For what this page times itself. A picture is sent up to a fifteenth of a second after it's drawn,
- * and nothing says when, so more digits would mean nothing. */
-const rough = (ms: number) => (ms / 1000).toFixed(1) + " s";
 const recordedOn = ({ gpu, recorded }: { gpu: string; recorded: string }) => gpu.replace(/^NVIDIA[ _]/, "") + ", " +
   new Date(recorded.slice(0, 10) + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 
@@ -168,9 +162,9 @@ export function createLive() {
   let agreed: string[] | undefined;
   let latest = "", warning = "", saidAt = 0, taggedAt = 0;
   /** For this visit to a demo: answers and how many were right, boxes sorted, and when the table changed. */
-  let heard = 0, right = 0, caught: number | undefined;
+  let heard = 0, right = 0;
   let sorted: Record<string, number> = {};
-  let now: Table = { mug: true, notebook: true }, changedAt: number | undefined;
+  let now: Table = { mug: true, notebook: true };
 
   const program = createProgram(canvas, () => visible || !!session?.published, () => {
     // Each Chase picture that's sent gets a tag of its own.
@@ -198,10 +192,6 @@ export function createLive() {
         }
         canvas.setAttribute("aria-label", `A drawn table with ${ITEMS.filter(([item]) => now[item]).map(([, name]) => "a " + name.toLowerCase()).join(" and ") || "nothing on it"}`);
         get("stage").style.setProperty("--ground", table.color);
-        if (!session?.published) return;
-        changedAt = performance.now();
-        // The last time was about the last change.
-        if (demo === "checklist") tally([[FIRST_RIGHT, "…"]]);
       },
       onShown(shown) {
         const names = ITEMS.map(([, name]) => name);
@@ -209,7 +199,6 @@ export function createLive() {
         if (!shown) return verdict({ note: "" });
         showStep(Math.round(shown.step) + " ms");
         verdict({ answer: shown.unclear ? "Unclear" : listed(names, shown.visible), note: shown.right ? "Matches the picture" : "Doesn’t match the picture" });
-        tally([[FIRST_RIGHT, shown.after === undefined ? "…" : short(shown.after)]]);
       },
     });
     return { table, source: recordedOn({ gpu: "B200", recorded: recording.sessions[0].recorded }) };
@@ -298,9 +287,9 @@ export function createLive() {
     if (demo === "chase") {
       chase.auto = moving;
       chase.start(live);
-      canvas.setAttribute("aria-label", "An orange ball on a dark field, and a white crosshair in the middle");
+      canvas.setAttribute("aria-label", "An orange ball and a white crosshair on a line");
       if (as === "recorded") void loadRun().then(run => {
-        if (!run || mine !== step || session || chase.thrown) return;
+        if (!run || mine !== step || session) return;
         // Held still, it has no answer to show yet, so it isn't called a recording until it has.
         chase.play(run, (sight, judged) => {
           get("live-source").textContent = recordedOn(run.source);
@@ -309,15 +298,13 @@ export function createLive() {
       }, () => {
         // By now the visitor may be in a session or on another demo, which this has nothing to do with.
         if (mine !== step || session) return;
-        get("live-said").textContent = get("verdict-note").textContent = "The recording didn’t load. You can still throw.";
+        get("live-said").textContent = get("verdict-note").textContent = "The recording didn’t load.";
         retry.hidden = false;
         // Trying again took the button away, so give the keyboard its place back.
         if (document.activeElement === status) retry.focus({ preventScroll: true });
       });
     } else if (demo === "checklist") {
       table!.table.start(as !== "recorded", moving && !chosen);
-      if (live) tally([[FIRST_RIGHT, "…"]]);
-      changedAt = undefined;
     } else if (demo === "cartons") {
       get("stage").style.setProperty("--ground", belt!.belt.color);
       belt!.mark(belt!.belt.index);
@@ -386,15 +373,10 @@ export function createLive() {
   function aimed({ choice, probability, inference_ms }: Sight, judged: Judged) {
     heard++;
     if (judged.right) right++;
-    if (judged.caught !== undefined) {
-      caught = judged.caught;
-      get("catch").replaceChildren(document.createElement("i"));
-    }
-    viewer.dataset.aim = choice;
     latest = AIMS[choice];
     showStep(Math.round(inference_ms) + " ms");
-    verdict({ answer: latest, score: probability, note: `${judged.right ? "" : choice === "wait" ? "Wrong, it was in view. " : "Wrong, it wasn’t there. "}About ${rough(judged.elapsed)} after the picture` });
-    tally([...(session ? [["Last catch", caught === undefined ? "…" : rough(caught)]] : []), ["Correct answers", `${right} of ${heard}`]]);
+    verdict({ answer: latest, score: probability, note: judged.right ? "" : choice === "wait" ? "Wrong, it was in view" : "Wrong, it wasn’t there" });
+    tally([["Correct answers", `${right} of ${heard}`]]);
   }
 
   /** What the model will be asked, before it has been. */
@@ -408,7 +390,6 @@ export function createLive() {
     clearTimeout(stale);
     recent.clear();
     latest = "";
-    viewer.dataset.aim = "";
     showStep("—");
     get("live-said").textContent = "";
     saidAt = 0;
@@ -464,7 +445,7 @@ export function createLive() {
 
   /** Paused, Chase has no answer to show: the model is still sent the picture, but nothing counts. */
   function showPaused() {
-    clearAnswer("Paused", "Throw the ball or press Play.");
+    clearAnswer("Paused", "Move the ball or press Play.");
     stand("paused");
     status.textContent = "Paused";
   }
@@ -514,6 +495,9 @@ export function createLive() {
     get("time-left").hidden = !session;
     get("live-empty").hidden = !needsCamera;
     canvas.hidden = needsCamera;
+    // Without the model nothing would follow the ball, so only a session lets the visitor move it.
+    get("live-panel").dataset.play = String(demo === "chase" && !!session?.published);
+    get("hint").textContent = session?.published ? "Move the ball. The model moves the crosshair to it." : "The model moves the crosshair to the ball.";
     pause.hidden = demo === "camera";
     pause.textContent = moves() ? "Pause" : "Play";
     if (!session && (wait > 0 || waiting)) ticking = window.setTimeout(() => {
@@ -571,7 +555,6 @@ export function createLive() {
     program.show(undefined);
     warning = get("video-error").textContent = get("items-error").textContent = "";
     heard = right = 0;
-    caught = undefined;
     sorted = {};
     agreed = undefined;
     tally([]);
@@ -789,10 +772,6 @@ export function createLive() {
         if (demo === "checklist") {
           const fits = !unclear && ITEMS.every(([item, name]) => now[item] === there.includes(name));
           note = fits ? "Matches the picture" : "Doesn’t match the picture";
-          if (fits && changedAt !== undefined) {
-            tally([[FIRST_RIGHT, rough(performance.now() - changedAt)]]);
-            changedAt = undefined;
-          }
         }
         verdict({ answer: latest, note });
         fresh(inference_ms, STALE_MS);
@@ -1000,29 +979,23 @@ export function createLive() {
 
   // The ball: drag it, tap where it should go, press an arrow key or use the buttons.
   const mine = () => {
-    // In a session, Try again means that everything has stopped. Without one, only the recording is missing.
-    if (demo !== "chase" || session && !retry.hidden) return false;
-    if (chase.replaying) {
-      chase.start(false);
-      tally([]);
-      clearAnswer();
-      get("live-source").textContent = SOURCES.chase;
-    }
-    if (chase.still && session?.published) goOn();
+    // Try again means that everything has stopped.
+    if (demo !== "chase" || !session?.published || !retry.hidden) return false;
+    if (chase.still) goOn();
     return true;
   };
   const spot = (event: PointerEvent) => {
-    const box = canvas.getBoundingClientRect(), scale = WIDE / box.width;
-    return [(event.clientX - box.left) * scale, (event.clientY - box.top) * scale] as const;
+    const box = canvas.getBoundingClientRect();
+    return (event.clientX - box.left) * WIDE / box.width;
   };
   canvas.onpointerdown = event => {
     if (event.button || !mine()) return;
     canvas.setPointerCapture(event.pointerId);
-    chase.press(...spot(event));
+    chase.press(spot(event));
   };
-  canvas.onpointermove = event => { if (demo === "chase") chase.drag(...spot(event)); };
+  canvas.onpointermove = event => { if (demo === "chase") chase.drag(spot(event)); };
   canvas.onpointerup = canvas.onpointercancel = () => { if (demo === "chase") chase.release(); };
-  for (const push of document.querySelectorAll<HTMLButtonElement>("[data-throw]")) push.onclick = () => { if (mine()) chase.push(Number(push.dataset.throw)); };
+  for (const push of document.querySelectorAll<HTMLButtonElement>("[data-push]")) push.onclick = () => { if (mine()) chase.push(Number(push.dataset.push)); };
   viewer.addEventListener("keydown", event => {
     const side = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
     if (!side || demo !== "chase" || !mine()) return;

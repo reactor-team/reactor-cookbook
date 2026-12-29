@@ -6,13 +6,13 @@
  * the replies it gave then, when they came, right or wrong.
  */
 import type { Source } from "./program";
-import { catchUp, GPUS, replyAt, sceneAt, type Recording, type Session } from "./recording";
+import { GPUS, replyAt, sceneAt, type Recording, type Session } from "./recording";
 
 export type Item = "mug" | "notebook";
 export const ITEMS: [Item, string][] = [["mug", "Mug"], ["notebook", "Notebook"]];
 export type Table = Record<Item, boolean>;
-/** What the list said at some moment of a recording. `after` is set once it was right. */
-export interface Shown { visible: string[]; unclear: boolean; step: number; right: boolean; after?: number }
+/** What the list said at some moment of a recording. `step` is the model's own time for it. */
+export interface Shown { visible: string[]; unclear: boolean; step: number; right: boolean }
 
 const WIDE = 448, HIGH = 336;
 /** The rows of frames.png. Each has the same eight arrangements of the table. */
@@ -108,7 +108,7 @@ export function createTable(sheet: HTMLImageElement, recording: Recording, view:
   }
 
   function show() {
-    const at = sceneAt(session, time), [start, frame, expected] = session.scenes[at];
+    const at = sceneAt(session, time), [, frame, expected] = session.scenes[at];
     if (scene !== at) {
       scene = at;
       place = frame % 8;
@@ -117,9 +117,9 @@ export function createTable(sheet: HTMLImageElement, recording: Recording, view:
     }
     const reply = replyAt(session, time);
     if (!reply) return view.onShown(undefined);
-    const choice = recording.choices[reply[2]], after = catchUp(session, at);
+    const choice = recording.choices[reply[2]];
     view.onShown({ visible: ITEMS.filter(([item]) => holds(choice, item)).map(([, label]) => label), unclear: choice === "unclear",
-      step: reply[3], right: reply[2] === expected, after: time - start >= after ? after : undefined });
+      step: reply[3], right: reply[2] === expected });
   }
 
   function tick(ms: number) {

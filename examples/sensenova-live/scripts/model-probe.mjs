@@ -5,8 +5,8 @@
 //   node scripts/model-probe.mjs <folder>                      only draws the pictures
 //   node scripts/model-probe.mjs <folder> <python> --weights <folder> --source <folder> [--device mps]
 //
-// The ball is drawn at fixed places: across the picture both ways, near the edge of the crosshair,
-// above and below it, and out of view. The four boxes come from the built page itself. Everything
+// The ball is drawn at fixed places on each side of the crosshair, with the crosshair in the middle
+// and near both ends. The four boxes come from the built page itself. Everything
 // the model says is kept in <folder>/answers.json, right or wrong. See scripts/decide.py for the
 // packages Python needs. Times are for this computer and say nothing about Reactor.
 import assert from "node:assert/strict";
@@ -23,9 +23,8 @@ assert.ok(folder, "Name a folder for the pictures and answers.");
 assert.ok(existsSync("dist/index.html"), "Run pnpm build first.");
 await mkdir(folder, { recursive: true });
 
-/** Where the ball is from the crosshair, across and down. Undefined is out of view. */
-const PLACES = [[-440, 0], [-360, 60], [-260, 0], [-180, -90], [-120, 0], [-90, 0], [-60, 0], [-30, 0], [0, 0], [0, 90], [0, -90],
-  [30, 0], [60, 0], [90, 0], [120, 0], [180, 90], [260, 0], [360, -60], [440, 0], [900, 0], [-900, 0]];
+/** Where the ball and the crosshair are, from the middle of the picture. */
+const PLACES = [-300, 0, 300].flatMap(crosshair => [-380, -300, -200, -100, -60, -30, 0, 30, 60, 100, 200, 300, 380].map(ball => [ball, crosshair]));
 const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2" };
 
 const { code } = await transformWithEsbuild(await readFile("src/chase.ts", "utf8"), "chase.ts", { target: "es2022" });
@@ -52,19 +51,19 @@ try {
       return { width, height, rgb: btoa(text), png: canvas.toDataURL() };
     };
   });
-  for (const [x, y] of PLACES) {
-    const expected = await page.evaluate(async x => {
+  for (const [ball, crosshair] of PLACES) {
+    const expected = await page.evaluate(async off => {
       const { fits } = await import("/chase.js");
-      return ["left", "right", "fire", "wait"].filter(choice => fits(choice, x, x));
-    }, x);
-    await shoot(`ball ${x} ${y}`, "arena", expected, async ([x, y]) => {
+      return ["left", "right", "fire", "wait"].filter(choice => fits(choice, off, off));
+    }, ball - crosshair);
+    await shoot(`ball ${ball} crosshair ${crosshair}`, "arena", expected, async places => {
       const { drawChase, WIDE, HIGH } = await import("/chase.js");
       const canvas = document.createElement("canvas");
       canvas.width = WIDE;
       canvas.height = HIGH;
-      drawChase(canvas.getContext("2d"), { x, y, speed: 0 }, 0, WIDE * 1.5);
+      drawChase(canvas.getContext("2d"), ...places);
       return window.read(canvas);
-    }, [x, y]);
+    }, [ball, crosshair]);
   }
   const { cartons } = JSON.parse(await readFile("dist/cartons/replies.json", "utf8"));
   const boxes = page.locator("#live-boxes button");

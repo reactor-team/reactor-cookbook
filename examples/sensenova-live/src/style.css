@@ -121,15 +121,11 @@ main > .intro, main > .experience { isolation: auto; }
 /* As large as fits. The canvas is one part in twenty taller, and that strip holds the turn tag. */
 .crop { position: relative; width: min(100cqw, 100cqh * var(--ratio, 1.8667)); aspect-ratio: var(--ratio, 1.8667); overflow: hidden; }
 #program { display: block; width: 100%; height: auto; }
-[data-demo=chase] #program { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
-[data-demo=chase] #program:active { cursor: grabbing; }
+[data-play=true] #program { cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+[data-play=true] #program:active { cursor: grabbing; }
 [data-demo=checklist] #program { cursor: pointer; }
-/* The latest answer, drawn over the picture and not in it. The side it points to lights up. */
-[data-demo=chase] .stage::before, [data-demo=chase] .stage::after { content: ""; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 16%; pointer-events: none; opacity: 0; background: linear-gradient(90deg, rgb(214 207 168 / 42%), transparent); border-left: 4px solid var(--gold); transition: opacity .16s ease-out; }
-[data-demo=chase] .stage::after { inset: 0 0 0 auto; rotate: 180deg; }
-[data-aim=left] .stage::before, [data-aim=right] .stage::after { opacity: 1; }
-.catch { position: absolute; inset: 0; pointer-events: none; }
-.catch i { position: absolute; top: 50%; left: 50%; width: 18%; aspect-ratio: 1; translate: -50% -50%; border: 4px solid var(--gold); border-radius: 50%; opacity: 0; }
+/* Over the picture and not in it, so the model never gets these words. */
+.hint { position: absolute; inset: clamp(5px, 2cqw, 14px) 8px auto; margin: 0; color: #d9d5c8; font-size: clamp(13px, 2.2cqw, 17px); font-weight: 500; line-height: 1.3; text-align: center; text-wrap: balance; pointer-events: none; }
 .pause { position: absolute; z-index: 2; right: 12px; bottom: 12px; padding: 0 16px; font-size: 14px; font-weight: 500; background: rgb(8 8 7 / 82%); border-color: rgb(255 255 255 / 24%); }
 .pause:hover:not(:disabled) { background: #1b1a17; }
 .empty { position: absolute; inset: 0; display: grid; place-content: center; padding: 8px 20px; text-align: center; background: radial-gradient(circle at 50% 50%, #2c2a20, #0b0b0a 72%); }
@@ -185,6 +181,7 @@ main > .intro, main > .experience { isolation: auto; }
 
 .controls { grid-area: controls; display: grid; gap: 8px; min-width: 0; padding: 6px var(--pad) 12px; border-left: 1px solid var(--edge); }
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; container-type: inline-size; }
+[data-demo=chase][data-play=false] .controls { display: none; }
 .pair button { min-height: 52px; padding-inline: 6px; white-space: nowrap; font-weight: 500; letter-spacing: -.02em; }
 /* A minus takes the thing out of the picture, and a plus puts it in. */
 .pair button[data-there]::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 10px; vertical-align: -1px; background: linear-gradient(currentColor, currentColor) center / 100% 2px no-repeat; }
@@ -234,12 +231,8 @@ summary::-webkit-details-marker { display: none; }
 .notes p { max-width: 68ch; }
 .note, small { font-size: 14px; line-height: 1.5; color: var(--muted); }
 .example { min-width: 0; overflow: hidden; border-radius: var(--round); background: var(--surface); color: var(--ink); box-shadow: 0 30px 70px -30px rgb(20 19 14 / 45%); }
-.example .switch { padding: 0; gap: 0; border-radius: 0; border-bottom: 1px solid var(--edge); background: #080807; }
-.example .switch button { min-height: 56px; border-radius: 0; font: 500 14px var(--mono); }
-.example .switch button + button { border-left: 1px solid var(--edge); }
-.example .switch button[aria-pressed=true], .example .switch button[aria-pressed=true]:hover { background: #1b1a15; color: #fff; box-shadow: inset 0 3px var(--gold); }
 
-.answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; margin-top: 10px; }
+.answers { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 18px; margin-top: 10px; }
 .answers li { position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 4px 0 6px; font-size: 14px; line-height: 20px; color: var(--muted); }
 /* A hairline for the scale and a bar for the score, so a low score still reads as one. */
 .answers li::before, .answers li::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: var(--line); }
@@ -310,8 +303,6 @@ select { appearance: none; -webkit-appearance: none; padding-right: 34px;
 figcaption { max-width: 62ch; margin-bottom: 20px; font-size: 14px; color: var(--muted); }
 figcaption b { display: block; margin-bottom: 6px; font-size: 22px; font-weight: 700; line-height: 1.1; letter-spacing: -.04em; color: var(--ink); }
 .chart { position: relative; min-height: 340px; }
-.mark { stroke: var(--line-strong); stroke-dasharray: 3 4; }
-.dot { fill: var(--gold); }
 .chart svg { display: block; touch-action: pan-y; }
 .chart text { fill: var(--muted); font-size: 13px; }
 .chart .name { fill: var(--ink); font-size: 15px; }
@@ -355,17 +346,17 @@ tbody tr:first-child td { font: 700 24px/1.2 var(--sans); letter-spacing: -.045e
 .actions .second { display: inline-flex; align-items: center; min-height: 56px; padding: 0 22px; border: 1px solid var(--line-strong); border-radius: 14px; background: #fff; color: var(--ink); font-size: 17px; font-weight: 500; letter-spacing: -.02em; text-decoration: none; }
 .actions .second:hover { background: #f1efe6; }
 .actions a:active { scale: .98; }
-.status div { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 14px 0 16px; border-top: 1px solid var(--line); }
+.status div { display: grid; gap: 4px; padding: 14px 0 16px; border-top: 1px solid var(--line); }
 .status dt { font-size: 18px; font-weight: 700; letter-spacing: -.03em; }
-.status dd { font-size: 15px; color: var(--muted); }
-.status dt + dd { align-self: center; padding: 0 8px; border-radius: 7px; box-shadow: inset 0 0 0 1px var(--line-strong); color: var(--ink); font: 500 12px/22px var(--mono); text-transform: uppercase; }
-.status dt + dd[data-ready] { background: #0b0b0a; box-shadow: none; color: #fff; }
-.status dd:last-child { grid-column: 1 / -1; max-width: 52ch; }
+.status dd { max-width: 52ch; font-size: 15px; color: var(--muted); }
+.status a { color: var(--ink); }
 .status code { font: 14px var(--mono); overflow-wrap: anywhere; }
 .guide { min-width: 0; }
 .guide h3 { margin: 44px 0 16px; font-size: 28px; font-weight: 700; letter-spacing: -.045em; }
 .flow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
 .flow li { padding: 14px 0 18px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+.guide .start { padding-top: 16px; border-top: 1px solid var(--line); font-size: 15px; color: var(--muted); }
+.guide .start a { color: var(--ink); }
 .flow b { display: block; margin-bottom: 4px; font-size: 18px; font-weight: 700; letter-spacing: -.03em; color: var(--ink); }
 pre { margin: 0; padding: 26px 28px; overflow-x: auto; font-size: 14px; line-height: 1.65; color: #dcd9cf; }
 pre:focus-visible { outline-offset: -2px; }
@@ -374,13 +365,11 @@ footer nav { font-size: inherit; }
 footer nav a:hover { text-decoration: underline; }
 
 @media (prefers-reduced-motion: no-preference) {
-  .catch i { animation: caught .7s var(--ease); }
   .answers li::after { transition: transform .45s var(--ease); }
   /* A new answer lands white, then settles to gold. The same answer again doesn't flash. */
   .keys [data-lit] { animation: land .5s ease-out; }
   @keyframes land { from { background: #fff; } }
-  @keyframes caught { from { opacity: 1; scale: .8; } to { opacity: 0; scale: 3.4; } }
-}
+  }
 @media (prefers-reduced-motion: reduce) {
   :root { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; }
@@ -429,6 +418,15 @@ footer nav a:hover { text-decoration: underline; }
   .ask { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-height: 780px) { .answer .answers { display: none; } }
+/* Camera has the most to show, so its time is in the top corner at every size. */
+@media (min-width: 901px) {
+  [data-demo=camera] .answer { position: relative; }
+  [data-demo=camera] .speed { position: absolute; right: var(--pad); top: 16px; padding: 0; }
+  [data-demo=camera] .speed div { flex-direction: row; align-items: baseline; gap: 7px; }
+  [data-demo=camera] .speed dd { font-size: 20px; line-height: 22px; letter-spacing: -.045em; }
+  [data-demo=camera] .speed dt { padding: 0; font: 13px/22px var(--sans); white-space: nowrap; color: var(--muted); }
+  [data-demo=camera] .speed :is(.time, .latest, .aside) { display: none; }
+}
 /* A small laptop: the counts take one line each, and the time is smaller. */
 @media (min-width: 901px) and (max-width: 1279px), (min-width: 901px) and (max-height: 860px) {
   .tally { margin-top: 8px; }
@@ -480,6 +478,7 @@ footer nav a:hover { text-decoration: underline; }
   .actions a { flex: 1 1 100%; justify-content: center; }
   .flow, .scores { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .flow { gap: 0; }
+  .example pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   th, thead td, td { padding-right: 10px; }
   td { font-size: 13px; letter-spacing: -.03em; }
   tbody tr:first-child td { font-size: 18px; }
@@ -512,13 +511,13 @@ footer nav a:hover { text-decoration: underline; }
   .unit { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); height: calc(100svh - var(--top) - 2px); }
   .unit > .stage { grid-row: 1 / -1; }
   .answer { padding: 7px 14px 2px; }
-  .asked { margin-top: 2px; font-size: 14px; }
+  .asked { margin-top: 2px; font-size: 14px; line-height: 1.2; }
   .said, .said:has([data-long=true]) { margin-block: 0; font-size: 23px; }
   .result { flex-wrap: nowrap; gap: 0 10px; margin-block: 2px; padding: 3px 10px; font-size: 13px; line-height: 1.2; }
   .result b { font-size: 20px; }
-  .after { font-size: 13px; line-height: 17px; min-height: 17px; }
+  .after { font-size: 13px; line-height: 15px; min-height: 15px; }
   .answer .answers { display: none; }
-  .tally { margin-top: 2px; gap: 0 16px; }
+  .tally { margin-top: 1px; gap: 0 16px; }
   .tally div { display: flex; gap: 6px; }
   .tally dd { font-size: 14px; line-height: 18px; }
   .items { margin-block: 1px; }

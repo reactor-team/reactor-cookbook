@@ -66,114 +66,104 @@ const measure = `(picture, left = 0, top = 0) => {
   return { robot: (dark[0] + dark.at(-1) + 1) / 2 - 1, red: r > 180 && g < 120 };
 }`;
 
-/** The commands must work on the download, and the code must run as printed against a stand-in
- * that answers like the model package. Anything unpublished must say so and must not be a link.
- *
- * Once the example and the model are on the cookbook's main branch, update "Get the code" in
- * index.html: link the Cookbook button to examples/sensenova-live, change both "Coming soon"
- * labels and the notes that say the model package isn't published, then change the checks here.
- * Deploy the page again after that. The note on what has run stays until more has. */
+/** The commands must be the ones in the README, and the links must go to folders that exist. */
 async function checkExamples(page) {
   const { scripts } = JSON.parse(await readFile("package.json", "utf8"));
   const commands = await page.locator("#example-run").textContent();
   for (const line of commands.split("\n").filter(line => line && line[0] !== "#")) {
-    assert.match(line, /^(unzip sensenova-cookbook\.zip|cd sensenova-live|pnpm install --frozen-lockfile|pnpm (build|preview).*)$/);
+    assert.match(line, /^(git clone https:\/\/github\.com\/reactor-team\/reactor-cookbook\.git|cd reactor-cookbook\/examples\/sensenova-live|pnpm install --frozen-lockfile|pnpm (build|preview).*)$/);
     const script = line.match(/^pnpm (build|preview)/)?.[1];
     if (script) assert.ok(scripts[script], line);
-    assert.ok((await readFile("README.md", "utf8")).includes(line) || line.startsWith("unzip") || line.startsWith("cd"), `${line} isn't in the README`);
+    assert.ok((await readFile("README.md", "utf8")).includes(line), `${line} isn't in the README`);
   }
   const outside = await page.locator("a[href^=http]").evaluateAll(nodes => nodes.map(node => node.href));
-  assert.ok(outside.includes("https://github.com/reactor-team/reactor-cookbook/tree/main/examples"));
-  assert.ok(!outside.some(link => /reactor-cookbook.*sensenova/.test(link)), "The Cookbook example isn't published, so nothing may link to it");
-  assert.deepEqual(await page.locator(".status dt + dd").allTextContents(), ["Available now", "Coming soon", "Coming soon"]);
-  for (const [button, id, command, type] of [
-    ["Ask about video", "question", "set_video_question", "video_decision"],
+  for (const folder of ["examples/sensenova-live", "models/sensenova-decision-4b"]) {
+    assert.ok(outside.includes("https://github.com/reactor-team/reactor-cookbook/tree/main/" + folder), `Nothing links to ${folder}`);
+    assert.ok(existsSync(join("../..", folder)) || !existsSync("../../models"), `${folder} isn't in the cookbook`);
+  }
+  assert.doesNotMatch(await page.locator("#build").textContent(), /coming soon|available now|published yet/i);
+}
+
+/** The guide's code must run as printed, against a stand-in that answers like the model package. */
+async function checkGuide() {
+  const code = (await readFile("docs/live-camera.md", "utf8")).match(/```js\n([\s\S]*?)\n```/)[1];
+  const before = { task: "video", question: "Before", revision: 1, source_id: 7 }, asked = { task: "video", question: "Asked", revision: 2, source_id: 7 };
+  for (const [outcome, failure, notice] of [
+    ["accepted"],
+    ["refused", "invalid_question", "refused"],
+    ["taken without a reply", "command_timeout", "unconfirmed"],
+    ["never taken", "command_timeout", "unconfirmed"],
+    ["failed without a code", undefined, "unconfirmed"],
   ]) {
-    await page.getByRole("button", { name: button }).click();
-    assert.equal(await page.locator(".example pre:visible").count(), 1, "Only one example may show");
-    const code = await page.locator("#example-" + id).textContent();
-    assert.match(code, /isn't published yet[\s\S]*stand-in for the model\. One B200 session also ran all four\n\/\/ demos, on synthetic or fixed inputs\. That doesn't measure accuracy\./);
-    // The guide teaches the same code, without the three lines on its status.
-    const guide = (await readFile("docs/live-camera.md", "utf8")).match(/```js\n([\s\S]*?)\n```/)[1];
-    assert.equal(code.split("\n").slice(3).join("\n"), guide, "docs/live-camera.md has different code");
-    const before = { task: "video", question: "Before", revision: 1, source_id: 7 }, asked = { task: "video", question: "Asked", revision: 2, source_id: 7 };
-    for (const [outcome, failure, notice] of [
-      ["accepted"],
-      ["refused", "invalid_question", "refused"],
-      ["taken without a reply", "command_timeout", "unconfirmed"],
-      ["never taken", "command_timeout", "unconfirmed"],
-      ["failed without a code", undefined, "unconfirmed"],
-    ]) {
-      const calls = [], notices = [], handlers = {};
-      let screen; // The answer a reader's page would have up
-      const receive = (type, data) => handlers.message({ type, data });
-      const result = (revision, source_id = 7) => receive(type, { revision, source_id, choice: "unclear", probability: 1 });
-      const reactor = {
-        on(name, handler) { calls.push(name); handlers[name] = handler; },
-        async sendCommand(name, data) {
-          calls.push(name);
-          assert.ok(data.window_seconds >= 4 && data.window_seconds <= 30);
-          assert.ok(data.options.split("\n").length >= 2 && data.options.split("\n").length <= 8);
-          receive("state_update", before);
-          result(1);
-          assert.equal(screen, undefined, "An answer showed before the page knew its own connection");
-          receive("connection_info", { connection_id: 7 });
-          result(1, 8);
-          assert.equal(screen, undefined, "Another connection's answer to the same question showed");
-          result(1);
-          assert.deepEqual(screen, ["Before", "unclear", 1]);
-          if (outcome === "accepted") {
-            receive("state_update", asked); // The model broadcasts before it replies.
-            return { type: "video_question_set", data: asked };
-          }
-          if (failure) handlers.error({ operation: "sendCommand", code: failure });
-        },
-      };
-      await new Function("reactor", "show", "clearAnswer", "notify", `return (async () => { ${code}\n })()`)(
-        reactor, (...values) => { screen = values; }, () => { screen = undefined; }, value => notices.push(value));
-      assert.deepEqual(calls, ["message", "error", command], "Subscribe first, then send one command");
-      assert.deepEqual(notices, notice ? [notice] : [], outcome);
-      // A failed command alone leaves the old answer up. The model moving on takes it down.
-      assert.deepEqual(screen, outcome === "accepted" ? undefined : ["Before", "unclear", 1], outcome);
-      if (outcome === "taken without a reply") {
-        receive("state_update", asked);
-        assert.equal(screen, undefined, "The old answer stayed up after the model took the new question");
-      }
-      const taken = outcome === "accepted" || outcome === "taken without a reply";
-      if (taken) {
+    const calls = [], notices = [], handlers = {};
+    let screen; // The answer a reader's page would have up
+    const receive = (type, data) => handlers.message({ type, data });
+    const result = (revision, source_id = 7) => receive("video_decision", { revision, source_id, choice: "unclear", probability: 1 });
+    const reactor = {
+      on(name, handler) { calls.push(name); handlers[name] = handler; },
+      async sendCommand(name, data) {
+        calls.push(name);
+        assert.ok(data.window_seconds >= 4 && data.window_seconds <= 30);
+        assert.ok(data.options.split("\n").length >= 2 && data.options.split("\n").length <= 8);
+        receive("state_update", before);
         result(1);
-        assert.equal(screen, undefined, "A late answer to the old question came back");
-      }
-      result(taken ? 2 : 1);
-      const answer = [taken ? "Asked" : "Before", "unclear", 1];
-      result(taken ? 1 : 2);
-      assert.deepEqual(screen, answer, outcome);
-      receive("state_update", { ...(taken ? asked : before) });
-      assert.deepEqual(screen, answer, "The same question was sent again, so its answer stays");
-      // Another connection's video takes over the same question, and then this one's comes back.
-      const revision = taken ? 2 : 1;
-      result(revision, 8);
-      assert.deepEqual(screen, answer);
-      receive("state_update", { ...(taken ? asked : before), source_id: 8 });
-      assert.equal(screen, undefined, "The answer stayed up after the video's source changed");
-      result(revision, 8);
-      result(revision);
-      assert.equal(screen, undefined, "An answer showed while another connection's video was in use");
-      receive("state_update", { ...(taken ? asked : before) });
-      result(revision);
-      assert.deepEqual(screen, answer);
-      receive("connection_info", { connection_id: 9 });
-      result(revision);
-      assert.equal(screen, undefined, "An answer to an earlier connection showed after reconnecting");
-      receive("connection_info", { connection_id: 7 });
-      result(revision);
-      assert.deepEqual(screen, answer);
-      // Same number as the question, but it counts checklists.
-      receive("state_update", { task: "packing", revision: taken ? 2 : 1 });
-      assert.equal(screen, undefined, "The answer stayed up after the model left the question");
-      result(taken ? 2 : 1);
-      assert.equal(screen, undefined, "The model has left the question");
+        assert.equal(screen, undefined, "An answer showed before the page knew its own connection");
+        receive("connection_info", { connection_id: 7 });
+        result(1, 8);
+        assert.equal(screen, undefined, "Another connection's answer to the same question showed");
+        result(1);
+        assert.deepEqual(screen, ["Before", "unclear", 1]);
+        if (outcome === "accepted") {
+          receive("state_update", asked); // The model broadcasts before it replies.
+          return { type: "video_question_set", data: asked };
+        }
+        if (failure) handlers.error({ operation: "sendCommand", code: failure });
+      },
+    };
+    await new Function("reactor", "show", "clearAnswer", "notify", `return (async () => { ${code}\n })()`)(
+      reactor, (...values) => { screen = values; }, () => { screen = undefined; }, value => notices.push(value));
+    assert.deepEqual(calls, ["message", "error", "set_video_question"], "Subscribe first, then send one command");
+    assert.deepEqual(notices, notice ? [notice] : [], outcome);
+    // A failed command alone leaves the old answer up. The model moving on takes it down.
+    assert.deepEqual(screen, outcome === "accepted" ? undefined : ["Before", "unclear", 1], outcome);
+    if (outcome === "taken without a reply") {
+      receive("state_update", asked);
+      assert.equal(screen, undefined, "The old answer stayed up after the model took the new question");
     }
+    const taken = outcome === "accepted" || outcome === "taken without a reply";
+    if (taken) {
+      result(1);
+      assert.equal(screen, undefined, "A late answer to the old question came back");
+    }
+    result(taken ? 2 : 1);
+    const answer = [taken ? "Asked" : "Before", "unclear", 1];
+    result(taken ? 1 : 2);
+    assert.deepEqual(screen, answer, outcome);
+    receive("state_update", { ...(taken ? asked : before) });
+    assert.deepEqual(screen, answer, "The same question was sent again, so its answer stays");
+    // Another connection's video takes over the same question, and then this one's comes back.
+    const revision = taken ? 2 : 1;
+    result(revision, 8);
+    assert.deepEqual(screen, answer);
+    receive("state_update", { ...(taken ? asked : before), source_id: 8 });
+    assert.equal(screen, undefined, "The answer stayed up after the video's source changed");
+    result(revision, 8);
+    result(revision);
+    assert.equal(screen, undefined, "An answer showed while another connection's video was in use");
+    receive("state_update", { ...(taken ? asked : before) });
+    result(revision);
+    assert.deepEqual(screen, answer);
+    receive("connection_info", { connection_id: 9 });
+    result(revision);
+    assert.equal(screen, undefined, "An answer to an earlier connection showed after reconnecting");
+    receive("connection_info", { connection_id: 7 });
+    result(revision);
+    assert.deepEqual(screen, answer);
+    // Same number as the question, but it counts checklists.
+    receive("state_update", { task: "packing", revision: taken ? 2 : 1 });
+    assert.equal(screen, undefined, "The answer stayed up after the model left the question");
+    result(taken ? 2 : 1);
+    assert.equal(screen, undefined, "The model has left the question");
   }
 }
 
@@ -185,6 +175,7 @@ async function checkRecordings() {
   await page.locator('#experience[data-ready="true"]').waitFor();
   await checkVideoEvidence(page);
   await checkExamples(page);
+  await checkGuide();
 
   // Four boxes, each with exactly the answers it got, in order and at their own times.
   const says = id => page.locator(id).textContent();
@@ -281,15 +272,15 @@ async function checkVideoEvidence(page) {
 
 /** Without a session, a change to the table plays a change that was really recorded. */
 async function checkReplay() {
-  const rows = (await readFile("benchmark/results/scenes.csv", "utf8")).trim().split(/\r?\n/).slice(1).map(line => line.split(","));
-  /** How long each recorded change of this kind took, from the published table. */
-  const waits = (before, after) => rows.filter((row, at) => row[0] === "NVIDIA_B200" && row[5] === after && row[3] !== "1" && rows[at - 1][5] === before)
-    .map(row => (Number(row[8]) / 1000).toFixed(2) + " s");
+  /** The model's own time for every recorded answer of this kind. kit-data.mjs checks the file against the captures. */
+  const { choices, sessions } = JSON.parse(await readFile("public/kit/replies.json", "utf8"));
+  const steps = answer => sessions.filter(({ gpu }) => gpu === "NVIDIA_B200").flatMap(({ replies }) => replies)
+    .filter(([, , choice]) => choices[choice] === answer).map(([, , , step]) => Math.round(step) + " ms");
   const { page, close } = await open({ api: offline, path: "/?demo=kit" });
   await page.locator('#experience[data-ready="true"]').waitFor();
   assert.equal(await page.locator("#tab-checklist").getAttribute("aria-selected"), "true", "An old link must still lead here");
   await page.locator("#verdict-note", { hasText: "Matches the picture" }).waitFor();
-  assert.equal(await page.locator("#tally dt").textContent(), "Time to first correct list");
+  assert.equal(await page.locator("#tally div").count(), 0, "The only time shown is the model's own");
   const mug = page.locator("[data-item=mug]"), notebook = page.locator("[data-item=notebook]");
   /** A thing is in the picture when its button offers to remove it, and the picture's description must agree. */
   const table = async () => {
@@ -304,9 +295,9 @@ async function checkReplay() {
     const after = await table();
     const clicked = await button.getAttribute("data-item"), there = (item, at) => at === "both" || at === item;
     for (const item of ["mug", "notebook"]) assert.equal(there(item, before) !== there(item, after), item === clicked, `A click on ${clicked} changed ${before} to ${after}`);
-    await page.waitForFunction(() => /^\d/.test(document.querySelector("#tally dd")?.textContent ?? ""));
-    const took = await page.locator("#tally dd").textContent();
-    assert.ok(waits(before, after).includes(took), `${took} isn't a recorded change from ${before} to ${after}`);
+    await page.locator("#verdict-note", { hasText: "Matches the picture" }).waitFor();
+    const took = await page.locator("#live-step").textContent();
+    assert.ok(steps(after).includes(took), `${took} isn't the model's time for a recorded answer of ${after}`);
     assert.deepEqual(await page.locator("#live-items b").allTextContents(), ["mug", "notebook"].map(item => after === "both" || after === item ? "In view" : "Missing"));
     // The picture has the pixels of a recorded frame with those things in it.
     const row = await page.evaluate(async () => {
@@ -346,10 +337,10 @@ async function checkReplay() {
     await page.keyboard.press("Enter");
     await page.locator(inside).waitFor();
   }
-  assert.deepEqual(await page.locator("#numbers td").allTextContents(), ["387 ms", "596 ms", "98%", "21%", "170 ms", "167 ms"]);
+  assert.deepEqual(await page.locator("#numbers td").allTextContents(), ["170 ms", "167 ms", "174 ms", "758 ms", "1,896", "1,374"]);
   assert.ok(await page.locator("#chart svg").evaluate(node => node.getBoundingClientRect().width) > 300, "The chart wasn't drawn when its dropdown opened");
   // The words beside the figures have to say what they don't show.
-  assert.match(await page.locator("#speed-data").textContent(), /timed the model’s first correct list\. Its later answers could still be wrong\./);
+  assert.match(await page.locator("#speed-data").textContent(), /timed the model on every answer, right or wrong\..*without the network/);
   assert.match(await page.locator("#accuracy-data").textContent(), /Our speed test used drawings, so it doesn’t show how often the model is right on real footage\..*They weren’t measured on Reactor/s);
   assert.doesNotMatch(await page.locator("main").textContent(), /caught up|right again/i);
   // The GPUs weren't compared under equal conditions. The chart and the table both have to say so.
@@ -473,8 +464,8 @@ async function checkBackdrop(page, where) {
   assert.equal(bright, 0, `Bright grain behind the words in ${where}`);
 }
 
-/** With reduced motion nothing starts by itself, and the grain holds still. Otherwise both move. The ball
- * can be played with either way, and never gets an answer without a session or a recording. */
+/** With reduced motion nothing starts by itself, and the grain holds still. Otherwise both move. Play
+ * starts it, and the ball never gets an answer without a session or a recording. */
 async function checkMotion() {
   for (const reducedMotion of ["reduce", "no-preference"]) {
     const { page, close } = await open({ api: offline, reducedMotion, path: "/?demo=chase" });
@@ -486,10 +477,12 @@ async function checkMotion() {
     const after = await Promise.all(["#program", "#backdrop"].map(drawn));
     assert.deepEqual(after.map((picture, at) => picture === before[at]), [still, still], `Movement with ${reducedMotion}`);
     assert.equal(await page.locator("#pause").textContent(), still ? "Play" : "Pause");
-    await page.locator("[data-throw='1']").click();
-    await page.waitForTimeout(300);
-    assert.notEqual(await drawn("#program"), after[0], "The ball didn't move");
-    if (still) assert.equal(await drawn("#backdrop"), after[1]);
+    if (still) {
+      await page.locator("#pause").click();
+      await page.waitForTimeout(1500);
+      assert.notEqual(await drawn("#program"), after[0], "Play didn't start the recording");
+      assert.equal(await drawn("#backdrop"), after[1]);
+    }
     if (!existsSync("src/chase-run.json")) {
       assert.deepEqual([await page.locator("#verdict").getAttribute("data-answered"), await page.locator("#verdict-state").textContent()], ["false", "Not live"]);
       assert.equal(await page.locator("#tally div").count(), 0);
@@ -548,22 +541,23 @@ async function checkRecordedChase() {
   assert.deepEqual(heard.slice(0, answers.length + 1).map(([, , answer, count]) => [answer, count]),
     [...answers, answers[0]].map(({ choice }, at) => [words[choice], counts[at % answers.length]]));
   assert.ok(heard.every(([state, where]) => state === "Recorded" && from.test(where)), "Every recorded answer must be labelled");
-  await page.locator("[data-throw='1']").click();
-  await page.waitForTimeout(300);
-  assert.deepEqual([...await label(), await page.locator("#tally div").count()], ["Not live", "Drawn scene", 0], "The visitor's own ball has no recorded answer");
+  // It's only for watching: a press on the ball or an arrow key changes nothing.
+  await page.locator("#program").click();
+  await page.locator("#pause").press("ArrowRight");
+  assert.deepEqual([(await label())[0], await page.locator(".controls").isVisible()], ["Recorded", false]);
   await close();
   console.log(`Passed the recorded Chase: ${answers.length} answers, each shown once and labelled, and the count starts over with it.`);
 }
 
 /** If the recorded Chase won't load, the page says so by the picture, reads it out and offers another try.
- * The ball still works. A failure that comes late leaves another demo, or a session, alone. */
+ * A failure that comes late leaves another demo, or a session, alone. */
 async function checkMissingChase() {
   const file = (await readdir("dist/assets")).find(name => /^chase-run-.*\.json$/.test(name));
   if (!file) return console.log("Skipped a recorded Chase that won't load: there isn't one.");
   assert.deepEqual(JSON.parse(await readFile(join("dist/assets", file), "utf8")), JSON.parse(await readFile("src/chase-run.json", "utf8")));
-  const path = "/assets/" + file, words = "The recording didn’t load. You can still throw.";
+  const path = "/assets/" + file, words = "The recording didn’t load.";
   const look = page => page.evaluate(() => [...["#verdict-state", "#live-source", "#verdict-answer", "#verdict-note", "#live-said"].map(id => document.querySelector(id).textContent), document.querySelectorAll("#tally div").length]);
-  const missing = ["Not live", "Drawn scene", "Throw the ball", words, words, 0];
+  const missing = ["Not live", "Drawn scene", "Find the ball", words, words, 0];
 
   await Promise.all([[320, 568, online], [390, 844, offline], [667, 375, online], [1280, 800, offline]].map(async ([width, height, config]) => {
     // Not found, then a page that isn't the recording, then the real one.
@@ -588,12 +582,6 @@ async function checkMissingChase() {
     await broken.keyboard.press("Enter");
     await broken.waitForFunction(() => document.activeElement?.id === "retry");
     assert.deepEqual([asked, ...await look(broken)], [2, ...missing]);
-    // The ball moves, and gets no answer.
-    const before = await broken.locator("#program").evaluate(node => node.toDataURL());
-    await broken.locator("[data-throw='1']").click();
-    await broken.waitForTimeout(300);
-    assert.notEqual(await broken.locator("#program").evaluate(node => node.toDataURL()), before, "The ball didn't move");
-    assert.deepEqual(await look(broken), missing);
     await retry.click();
     await broken.locator("#verdict-state", { hasText: "Recorded" }).waitFor();
     assert.deepEqual([asked, await retry.isVisible(), (await look(broken))[4]], [3, false, ""]);
@@ -661,15 +649,19 @@ async function checkTryLive() {
   console.log("Passed the live button on every demo, on and off.");
 }
 
-/** The speed section's example must be a change that was really recorded, at its real time. */
+/** The speed section's example must be a change that was really recorded, with the model's real time for it. */
 async function checkStory() {
-  const rows = (await readFile("benchmark/results/scenes.csv", "utf8")).trim().split(/\r?\n/).slice(1).map(line => line.split(","));
-  const changes = rows.filter((row, index) => row[0] === "NVIDIA_B200" && row[5] === "both" && row[3] !== "1" && rows[index - 1][5] === "notebook");
+  const { choices, sessions } = JSON.parse(await readFile("public/kit/replies.json", "utf8"));
+  const steps = sessions.filter(({ gpu }) => gpu === "NVIDIA_B200").flatMap(({ scenes, replies, end }) => scenes.flatMap(([start, , expected], at) => {
+    if (choices[expected] !== "both" || !at || choices[scenes[at - 1][2]] !== "notebook") return [];
+    const until = scenes[at + 1]?.[0] ?? end, first = replies.find(([sent, , choice]) => sent >= start && sent < until && choice === expected);
+    return first ? [Math.round(first[3]) + " ms"] : [];
+  }));
   for (const width of [390, 773, 1280]) {
     const { page, close } = await open({ api: offline, width });
     await page.locator('#experience[data-ready="true"]').waitFor();
     const time = await page.locator("#example-time").textContent();
-    assert.ok(changes.some(row => Math.round(Number(row[8])) + " ms" === time), `${time} isn't a recorded notebook to both change`);
+    assert.ok(steps.includes(time), `${time} isn't the model's time for a recorded notebook to both change`);
     for (const view of ["cartons", "checklist"]) {
       await page.locator("#tab-" + view).click();
       await page.locator("#verdict-state", { hasText: "Recorded" }).waitFor();
@@ -694,7 +686,7 @@ export async function checkSeen(page, where) {
   const found = await page.evaluate(() => {
     const unit = [...document.querySelectorAll(".unit")].find(node => node.getBoundingClientRect().height);
     const box = node => node.getBoundingClientRect().toJSON();
-    const says = [...unit.querySelectorAll(".state, #live-source, .asked, .said, .result, .result > *, .after, .items li, .tally div, [data-answered=true] .speed dt, [data-answered=true] .speed dd")].filter(node => node.textContent && node.getBoundingClientRect().height);
+    const says = [...unit.querySelectorAll(".state, #live-source, .asked, .said, .result, .result > *, .after, .items li, .answers li, .tally div, [data-answered=true] .speed dt, [data-answered=true] .speed dd")].filter(node => node.textContent && node.getBoundingClientRect().height);
     const spilt = says.filter(node => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).display !== "inline").map(node => node.textContent);
     const score = unit.querySelector("#verdict-score");
     if (score?.textContent && score.getBoundingClientRect().height > 40) spilt.push("The score takes two lines");
@@ -702,6 +694,11 @@ export async function checkSeen(page, where) {
       const { left, top, height } = box(node), at = document.elementFromPoint(left + 4, top + height / 2);
       return !at || !(node.contains(at) || at.contains(node));
     }).map(node => node.textContent);
+    // The panel clips what doesn't fit, and half a number would still pass the check above.
+    const panel = unit.querySelector(".answer"), end = panel.getBoundingClientRect().bottom + 1;
+    hidden.push(...says.filter(node => panel.contains(node) && box(node).bottom > end).map(node => "Clipped: " + node.textContent));
+    const hint = unit.querySelector("#hint"), drawn = box(unit.querySelector("#program"));
+    if (hint?.offsetHeight && box(hint).bottom > drawn.top + drawn.height * 153 / 540) hidden.push("The hint runs into the crosshair");
     return { stage: box(unit.querySelector(".stage")), answer: box(unit.querySelector(".answer")), says: says.map(box), spilt, hidden, wide: innerWidth, high: innerHeight };
   });
   const { stage, answer, says, wide, high } = found;
@@ -771,7 +768,9 @@ async function checkLayout() {
         await fits(mode + ", with its form open");
         const field = page.locator(mode === "Event" ? "#video-event" : "#video-options");
         await field.evaluate(node => { document.documentElement.style.scrollBehavior = "auto"; node.blur(); node.focus(); });
+        // The page scrolls the field clear a moment after it's focused. Give a busy machine time for that, and check below.
         await page.waitForTimeout(150);
+        await page.waitForFunction(node => { const box = node.getBoundingClientRect(); return document.elementFromPoint(box.left + 20, box.top + 20) === node; }, await field.elementHandle(), { timeout: 2000 }).catch(() => {});
         const [picture, box] = [await page.locator("#stage").boundingBox(), await field.boundingBox()];
         assert.ok(picture.y >= -1 && box.y + 44 <= height, `The ${mode} form at ${width}: the picture is at ${picture.y} and the field at ${box.y}`);
         assert.ok(await field.evaluate(node => { const box = node.getBoundingClientRect(); return document.elementFromPoint(box.left + 20, box.top + 20) === node; }), `The ${mode} field is covered at ${width}: ${await field.evaluate(node => { const box = node.getBoundingClientRect(), at = document.elementFromPoint(box.left + 20, box.top + 20); return [box.top, box.bottom, at?.id, at?.className, document.querySelector("#live-viewer").offsetHeight, getComputedStyle(node).scrollMarginTop].join(" "); })}`);

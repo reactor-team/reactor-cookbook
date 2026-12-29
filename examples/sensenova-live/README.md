@@ -10,13 +10,12 @@ and a small server that connects a camera to your own private deployment of it.
 
 *The page playing back a recorded run from a B200 on Reactor Serve.*
 
-- **Four things to try.** Throw a ball and the model turns the view to follow it. Take things off
+- **Four things to try.** Move a ball and the model moves the crosshair to it. Take things off
   a table and it updates a list. Send boxes down a belt and it sorts them. Or ask about your camera.
 - **Runs without a GPU or a key.** Chase, Checklist and Cartons replay answers the model really gave.
-- **Quick to update.** Our test switched a drawn table between a mug, a notebook, both and
-  neither. Running on a B200, the model's first correct checklist arrived within 500 ms after
-  98% of the changes, including network time. Later answers could still be wrong.
-  [How it was measured](benchmark/README.md).
+- **Quick to answer.** On a B200, the model took 170 ms to check a typical picture of a drawn table,
+  and 174 ms or less for 95% of them. That's preparing the picture and running the model, without
+  the network. [How it was measured](benchmark/README.md#typical-latency-and-the-slow-tail).
 - **Live when you want it.** One session covers all four demos, and wrong answers show as they come.
 - **Private.** Live sessions use a model you deploy to your own Reactor account.
 - **Scoped access.** The API key stays on the server. Each visitor gets a token for
@@ -27,8 +26,8 @@ and a small server that connects a camera to your own private deployment of it.
 > [!NOTE]
 > Live sessions are built in, and stay off until you
 > [connect your own deployment](#use-your-camera). All four demos got live answers in one test session on
-> a B200, with a synthetic camera. That shows they work together, not how accurate they are. A physical
-> camera hasn't been tried. See [what has run](#what-has-run).
+> a B200, with a synthetic camera, and Camera has also been used with a real one. That shows they work,
+> not how accurate they are. See [what has run](#what-has-run).
 
 ## Try it without a GPU
 
@@ -47,7 +46,7 @@ start at `pnpm install`.
 
 | Demo | What to try | Where the recorded answers come from |
 | --- | --- | --- |
-| Chase | Throw the ball. Live, the model's answers are the only thing that turns the view | One 21-second [run on a B200](docs/recordings.md#chase), on Reactor Serve |
+| Chase | Move the ball. Live, the model's answers are the only thing that moves the crosshair | One 21-second [run on a B200](docs/recordings.md#chase), on Reactor Serve |
 | Checklist | Remove or add the mug or notebook and watch the list update | The [benchmark](benchmark/README.md), on Reactor Serve |
 | Cartons | Send a box down the belt and see if the model can tell whether it's intact and closed | One run on a B200, on Reactor Serve. The page shows four of its six boxes and counts the answers for all six |
 | Camera | Pick a sample question or write your own, look for an event, or check for up to three objects | None. It's always live, and off by default |
@@ -191,9 +190,8 @@ Turnstile in front of `/api/join`.
   [still appear after a switch](docs/live-camera.md#change-demos-in-one-session).
 - **Chase borrows a task made for a game.** The model package's `arena` prompt describes an orange
   drone and a crosshair. The page draws a ball that fits it. It isn't a general tracker.
-- **Chase's times and scores are approximate.** The page can't tell exactly which moment the model saw,
-  so times are to about a tenth of a second, and an answer counts as correct if it
-  [fitted at any point while its picture was up](docs/live-camera.md#how-chase-is-scored).
+- **Chase's scores are approximate.** The page can't tell exactly which moment the model saw,
+  so an answer counts as correct if it [fitted at any point while its picture was up](docs/live-camera.md#how-chase-is-scored).
 - **Use one client per session.** Checklist, Cartons and Chase answers don't say whose video they're
   about. If another client sends video, [the page can't tell them apart](docs/live-camera.md#change-demos-in-one-session).
 - **Matching answers to pictures is best effort.** The numbers it relies on repeat, so a very late answer
@@ -207,9 +205,9 @@ Turnstile in front of `/api/join`.
 | --- | --- |
 | The page and its recorded demos | Checked in a browser by `pnpm test` |
 | The server | Its code is checked by `pnpm test`, with a stand-in for Reactor. On December 29, 2026, two visitors with synthetic cameras took turns on one B200 through the deployed site. Longer lines and several GPUs have only been tested with the stand-in |
-| One-frame checks | Run on Reactor Serve: the packing check on a B200 and an RTX PRO 6000, and cartons on a B200. Chase has had two 21-second runs on a B200, with 81 and 82 answers. Each took about 350 ms from picture to answer at the median, and none was wrong by [the page's own scoring](docs/live-camera.md#how-chase-is-scored), which favors the model. The page plays the second run. Two short runs of one drawn scene don't measure accuracy |
-| Questions and events about video | Pinned weights run offline on a Mac, and the model's commands are tested with a stand-in for the weights. On a B200, sample questions and one event that never happened got answers, from a synthetic camera. We didn't measure whether they were right, or how long they took |
-| Live sessions on the page | All four demos, and changing between them, are tested with a stand-in for the Reactor SDK. On December 28, 2026, `pnpm smoke --record` [went through all four on a B200](docs/live-camera.md#what-the-test-session-did) in one session, with a synthetic camera, and closed it. An earlier session had stopped partway because of mistakes in the test script. A physical camera hasn't been tried |
+| One-frame checks | Run on Reactor Serve: the packing check on a B200 and an RTX PRO 6000, and cartons on a B200. The 21-second Chase run on the page is from a B200. It has 81 answers, all correct by [the page's own scoring](docs/live-camera.md#how-chase-is-scored), which favors the model, and the model took 193 ms per answer at the median. One short run of one drawn scene doesn't measure accuracy |
+| Questions and events about video | Pinned weights run offline on a Mac, and the model's commands are tested with a stand-in for the weights. On a B200, sample questions and one event that never happened got answers, from a synthetic camera. We didn't measure how often they were right, or do a timing study |
+| Live sessions on the page | All four demos, and changing between them, are tested with a stand-in for the Reactor SDK. On December 28, 2026, `pnpm smoke --record` [went through all four on a B200](docs/live-camera.md#what-the-test-session-did) in one session, with a synthetic camera, and closed it. An earlier session had stopped partway because of mistakes in the test script. On December 29, 2026, one person used their own camera through the deployed site, and the model recognized a hand sign |
 
 ## Check your changes
 

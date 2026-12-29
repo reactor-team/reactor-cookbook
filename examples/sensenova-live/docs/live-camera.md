@@ -7,8 +7,8 @@ The whole path is here: a picture streams to the model, the model keeps a rollin
 recent frames, and structured answers come back to the page. We've tested the model package's
 commands with a stand-in for the weights, and the page with a stand-in for the Reactor SDK.
 All four demos have also got live answers from a B200 on Reactor Serve, in [one test session with a
-synthetic camera](#what-the-test-session-did). We haven't timed video questions there, or tried a
-physical camera.
+synthetic camera](#what-the-test-session-did). One person has also used Camera with their own camera, through
+the deployed site. We haven't done a timing study of video questions there.
 
 ## Ask your own question
 
@@ -177,25 +177,23 @@ shows it:
 ### How Chase is scored
 
 The page knows where the ball is, because it draws it. It uses that to say whether each answer was
-right, and never to turn the view. The rules follow the model's own prompt:
+right, and never to steer. The rules follow the model's own prompt:
 
 | The model says | The page shows | Right if |
 | --- | --- | --- |
-| `fire` | On target | The middle of the crosshair is on the ball. Only left and right count, and the ball never goes far enough up or down to matter |
-| `wait` | Not in view | None of the ball is in the picture. If even its edge shows, the answer is wrong |
-| `left`, `right` | Left, Right | The ball or its glow is in the picture, on that side of the middle |
+| `fire` | On target | The middle of the crosshair is on the ball |
+| `wait` | Not in view | Never, because all of the ball is always in the picture |
+| `left`, `right` | Left, Right | The middle of the ball is on that side of the crosshair, by at least half the ball's radius |
 
 Things move while a number is up, and nothing says which moment the model saw. So an answer is right if
-it fitted at any point in that time, which favors the model a little. Near a boundary, two answers can be
-right. Times on the page are from drawing a picture to getting its answer, to about a tenth of a second.
-They include the wait for the next video frame.
+it fitted at any point in that time, which favors the model a little. On the outer half of the ball, two answers can be
+right. The time on the page is the model's own, without the network.
 
 ### Pause
 
-In a live Chase session, **Pause** holds the ball and the view, and the page says **Paused**. The
+In a live Chase session, **Pause** holds the ball and the crosshair, and the page says **Paused**. The
 session stays open and its time runs on. The model still gets the picture and may go on answering, but
-the page shows and counts nothing. Press **Play** or move the ball to go on. A catch isn't timed
-across a pause.
+the page shows and counts nothing. Press **Play** or move the ball to go on.
 
 In live Checklist and Cartons, Pause stops new things from happening by themselves. The picture is still
 then, so its answers go on. Without a session, it holds the recording.
@@ -208,8 +206,8 @@ model package 0.7.0. The camera was synthetic, and the boxes were the page's own
 | Demo | What came back |
 | --- | --- |
 | Camera | Answers to a checklist, to two sample questions, and to an event that never happened, someone waving. This shows that they work live. We didn't score them |
-| Checklist | The list matched the table after each of four changes, about 0.5 to 0.8 seconds later |
-| Chase | 82 answers to 253 numbered pictures in 21 seconds, none wrong by [the page's own scoring](#how-chase-is-scored). The median was about 350 ms from picture to answer. Pause held for the two seconds we checked. [The page plays this run](recordings.md#chase) |
+| Checklist | The list matched the table after each of four changes |
+| Chase | 82 answers to 253 numbered pictures in 21 seconds, none wrong by [the page's own scoring](#how-chase-is-scored). Pause held for the two seconds we checked. That was an earlier drawing, where the view moved and the crosshair didn't. The page now plays [a later run](recordings.md#chase) |
 | Cartons | The expected answer all seven times for each of the four boxes: sealed, torn, sealed and tall, and open |
 
 It then went back to Cartons, and the session closed. This is one session with drawn or fixed pictures, so

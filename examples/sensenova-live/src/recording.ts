@@ -1,6 +1,6 @@
 /** The packing benchmark, as scripts/kit-data.mjs wrote it. Times are in
  * milliseconds from the first scored frame, on the client's clock. A scene starts
- * when its first frame is sent. */
+ * when its first frame is sent. `step` is the model's own time, measured on the server. */
 export interface Recording {
   choices: string[];
   frames: string[];
@@ -53,28 +53,21 @@ export const sceneAt = (session: Session, time: number) =>
 export const replyAt = (session: Session, time: number): Reply | undefined =>
   session.replies[lastAt(session.replies, time, reply => reply[1])];
 
-/** The time from sending a scene's first frame until its first correct answer arrived. */
-export function catchUp(session: Session, index: number) {
+/** The model's own time for the first correct answer to a scene, if one came before the next scene. */
+function firstRight(session: Session, index: number) {
   const [start, , expected] = session.scenes[index];
   const end = session.scenes[index + 1]?.[0] ?? session.end;
-  const sent = session.replies.filter(reply => reply[0] >= start && reply[0] < end);
-  const first = sent.find(reply => reply[2] === expected && reply[1] <= end);
-  return first ? first[1] - start : Infinity;
+  return session.replies.find(reply => reply[0] >= start && reply[0] < end && reply[2] === expected && reply[1] <= end)?.[3] ?? Infinity;
 }
 
-/** The catch-up time of every scene change, fastest first. */
-export function catchUps(sessions: readonly Session[]) {
-  return sessions.flatMap(session => session.scenes.map((_, index) => catchUp(session, index))).sort((a, b) => a - b);
-}
-
-/** The recorded change from one checklist to another whose time is closest to `target`. */
+/** The recorded change from one checklist to another whose model time is closest to `target`. */
 export function typicalChange({ choices, sessions }: Recording, gpu: string, from: string, to: string, target: number) {
   const changes = sessions.filter(session => session.gpu === gpu).flatMap(session => session.scenes.flatMap((scene, index) => {
     const previous = session.scenes[index - 1];
     if (!previous || choices[previous[2]] !== from || choices[scene[2]] !== to) return [];
-    return [{ before: previous[1], after: scene[1], time: catchUp(session, index) }];
+    return [{ before: previous[1], after: scene[1], step: firstRight(session, index) }];
   }));
-  return changes.sort((a, b) => Math.abs(a.time - target) - Math.abs(b.time - target))[0];
+  return changes.sort((a, b) => Math.abs(a.step - target) - Math.abs(b.step - target))[0];
 }
 
 /** Nearest-rank percentile, the same rule the study uses. */
