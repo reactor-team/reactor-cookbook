@@ -47,14 +47,6 @@ tabs.forEach((tab, index) => {
   };
 });
 
-const examples = [...document.querySelectorAll<HTMLButtonElement>("[data-example]")];
-for (const button of examples) button.onclick = () => {
-  for (const other of examples) {
-    other.setAttribute("aria-pressed", String(other === button));
-    document.getElementById("example-" + other.dataset.example)!.hidden = other !== button;
-  }
-};
-
 const asked = new URLSearchParams(location.search).get("demo") ?? "";
 // The page opens on a demo that already has answers from the model.
 const [first, mode] = moved[asked] ?? [demos.find(name => name === asked) ?? (live.hasRun ? "chase" : "cartons")];

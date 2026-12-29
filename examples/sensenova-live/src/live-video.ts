@@ -21,7 +21,7 @@ export const seconds = (value: number) => value.toFixed(1) + " s";
 const SAMPLES: Record<VideoKind, Sample[]> = {
   question: [
     { name: "Gesture", text: "What is the person doing with their hand?",
-      options: "waving\nthumbs up\npointing\nsomething else\nno hand in view" },
+      options: "waving\nthumbs up\npointing\nvictory sign\nrock horns\nOK sign\nsomething else\nno hand in view" },
     { name: "Hand direction", text: "Which way does the hand move across the picture?",
       options: "left to right\nright to left\nno movement\ncan’t tell" },
     { name: "Pick up or put down", text: "What happens to the object?",

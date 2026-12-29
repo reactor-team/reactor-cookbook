@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { fakeCamera } from "./browser.mjs";
 import { commands, createLine, decide, forget, happened, names, panel, ready, SDK, settle, status, tell, text, until, verdict } from "./session-check.mjs";
 
-const LABELS = ["waving", "thumbs up", "pointing", "something else", "no hand in view"];
+const LABELS = ["waving", "thumbs up", "pointing", "victory sign", "rock horns", "OK sign", "something else", "no hand in view"];
 const error = (page, words) => page.locator("#video-error").filter({ hasText: words }).waitFor();
 const asked = (page, words) => page.locator("#verdict-asked").filter({ hasText: words }).waitFor();
 const chosen = page => page.locator('#video-answers [aria-current="true"] span').allTextContents();
@@ -37,7 +37,7 @@ async function checkQuestions(open, shot) {
 
   await decide(page, "waving");
   assert.deepEqual(await page.locator("#video-answers li").allTextContents(),
-    ["waving0.70", "thumbs up0.10", "pointing0.10", "something else0.10", "no hand in view0.10"]);
+    ["waving0.70", ...LABELS.slice(1).map(label => label + "0.10")]);
   assert.deepEqual([await verdict(page), await text(page, "#verdict-score"), await text(page, "#verdict-note")], ["Waving", "0.70", "7.5 s of video"]);
   assert.deepEqual([await text(page, "#video-covered"), await text(page, "#video-gap"), await text(page, "#video-clock"), await text(page, "#live-step")],
     ["7.5 s", "0.5 s", "Approximate", "182 ms"]);

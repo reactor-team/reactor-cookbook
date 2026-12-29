@@ -11,7 +11,7 @@ import { tour } from "./live-tour.mjs";
  * Keeps the state that the model package keeps, and answers commands the way it does. During
  * `inspection` and `arena` it reads the turn tag from the canvas behind the published track, at the
  * model's own sample points. No video is encoded, so this can't show that the tag survives a real
- * connection. For `arena` it finds the orange ball in the canvas's pixels and answers 150 ms later,
+ * connection. For `arena` it finds the orange ball and the white crosshair in the canvas's pixels and answers 150 ms later,
  * which exercises the page's steering but says nothing about how well the model would do it.
  * Tests send every other answer themselves.
  *
@@ -62,11 +62,14 @@ export class Reactor {
     const small = new OffscreenCanvas(96, 54).getContext("2d");
     small.drawImage(this.track.canvas, 0, 0, 96, 54);
     const { data } = small.getImageData(0, 0, 96, 51);
-    let sum = 0, count = 0;
+    let sum = 0, count = 0, white = 0, whites = 0;
     for (let at = 0; at < data.length; at += 4) if (data[at] > 190 && data[at + 1] < 150 && data[at + 2] < 70) { sum += at / 4 % 96; count++; }
-    if (count < 6) return "wait";
-    const off = sum / count - 47.5;
-    return Math.abs(off) < 7 ? "fire" : off < 0 ? "left" : "right";
+    // One full-size row above the ball, which only the crosshair crosses. It's too thin to look for in the small picture.
+    const { width, height } = this.track.canvas, row = this.track.canvas.getContext("2d").getImageData(0, Math.round(height * 167 / 540), width, 1).data;
+    for (let at = 0; at < row.length; at += 4) if (Math.min(row[at], row[at + 1], row[at + 2]) > 200) { white += at / 4 * 96 / width; whites++; }
+    if (count < 6 || !whites) return "wait";
+    const off = sum / count - white / whites;
+    return Math.abs(off) < 6 ? "fire" : off < 0 ? "left" : "right";
   }
   colors() {
     const small = new OffscreenCanvas(64, 48).getContext("2d");
@@ -271,14 +274,13 @@ async function checkSwitching(open) {
   assert.equal(await text(page, "#verdict-note"), "Matches the picture");
   await panel(page, "Remove mug").click();
   await checked(page, ["Mug", "Notebook"]);
-  assert.deepEqual([await states(page), await text(page, "#verdict-note"), await facts(page)], [["In view", "In view"], "Doesn’t match the picture", ["…"]]);
+  assert.deepEqual([await states(page), await text(page, "#verdict-note"), await facts(page)], [["In view", "In view"], "Doesn’t match the picture", []]);
   await checked(page, ["Notebook"]);
   assert.deepEqual([await states(page), await text(page, "#verdict-note")], [["Missing", "In view"], "Matches the picture"]);
-  assert.match((await facts(page))[0], /^\d+\.\d s$/, "The page can't time its own pictures to a hundredth of a second");
+  assert.deepEqual(await facts(page), [], "The only time shown is the model's own");
   await panel(page, "Add mug").click();
-  assert.deepEqual([await facts(page), await text(page, "#verdict-answer")], [["…"], "− Mug   ✓ Notebook"], "The last change's time stayed up after another change");
   await checked(page, ["Mug", "Notebook"]);
-  assert.match((await facts(page))[0], /^\d+\.\d s$/);
+  assert.deepEqual([await states(page), await text(page, "#verdict-note"), await facts(page)], [["In view", "In view"], "Matches the picture", []]);
 
   await forget(page);
   await page.locator("#tab-chase").click();
@@ -341,39 +343,42 @@ export async function checkChase(open, root, shots) {
     document.querySelector("#program").addEventListener("sent", event => { sent.push(event.detail); });
   });
   const last = () => page.evaluate(() => sent.at(-1));
-  const caught = () => page.waitForFunction(() => /^\d/.test(document.querySelector("#tally dd")?.textContent ?? ""));
+  const settled = () => page.waitForFunction(() => sent.length > 40 && Math.abs(sent.at(-1).ball - sent.at(-1).crosshair) < 76 &&
+    ["ball", "crosshair"].every(what => Math.abs(sent.at(-1)[what] - sent.at(-15)[what]) < 3), undefined, { timeout: 15_000 })
+    .catch(async error => { throw new Error("The crosshair didn't settle on the ball: " + JSON.stringify(await page.evaluate(() => sent.filter((_, at) => !(at % 8)).slice(-24).map(({ ball, crosshair }) => [Math.round(ball), Math.round(crosshair)]))), { cause: error }); });
+  assert.deepEqual([await page.locator(".controls").isVisible(), await text(page, "#hint")], [false, "The model moves the crosshair to the ball."], "Without a session nothing would follow the visitor's ball");
   await page.locator("#start:enabled").click();
   await said(page, "On target");
-  assert.deepEqual(await last().then(({ x, view }) => [x, view]), [0, 0], "With reduced motion the ball waits for the visitor");
-  assert.equal((await facts(page))[0], "…", "A catch needs a throw");
+  assert.deepEqual([await page.locator(".controls").isVisible(), await text(page, "#hint")], [true, "Move the ball. The model moves the crosshair to it."]);
+  const { ball, crosshair } = await last();
+  assert.equal(ball, crosshair, "With reduced motion the ball waits for the visitor, on the crosshair");
 
-  // Thrown out of view, it's found again by the model's answers alone.
-  for (const [press, side] of [[() => page.locator("[data-throw='1']").click(), 1], [() => page.locator("[data-throw='-1']").press("ArrowLeft"), -1]]) {
+  // Moved to either side, it's followed by the model's answers alone.
+  for (const [press, side] of [[() => page.locator("[data-push='1']").click(), 1], [() => page.locator("[data-push='-1']").press("ArrowLeft"), -1]]) {
     const from = await last();
     await press();
-    await page.waitForFunction(side => sent.at(-1).x * side > 300, side);
-    await caught();
-    await page.waitForFunction(() => Math.abs(sent.at(-1).x - sent.at(-1).view) < 100);
-    assert.ok(((await last()).view - from.view) * side > 100, "The view didn't follow the ball");
+    await page.waitForFunction(([ball, side]) => (sent.at(-1).ball - ball) * side > 250, [from.ball, side]);
+    await settled();
+    assert.ok(((await last()).crosshair - from.crosshair) * side > 100, "The crosshair didn't follow the ball");
   }
-  // Picked up and thrown by hand.
-  const { x, y, width, height } = await page.locator(".crop").boundingBox();
-  await page.waitForFunction(() => sent.length > 40 && Math.abs(sent.at(-1).x - sent.at(-20).x) < 3 && Math.abs(sent.at(-1).view - sent.at(-20).view) < 3, undefined, { timeout: 15_000 });
-  const start = await last(), at = x + width * (.5 + (start.x - start.view) / 960);
-  await page.mouse.move(at, y + height / 2);
+  // Dragged by hand, and then sent to where the picture is pressed.
+  const { x, y, width, height } = await page.locator(".crop").boundingBox(), across = at => x + width * (.5 + at / 960);
+  const start = await last();
+  await page.mouse.move(across(start.ball), y + height / 2);
   await page.mouse.down();
-  await page.mouse.move(at + 60, y + height / 2, { steps: 4 });
-  await page.waitForFunction(from => sent.at(-1).x > from + 40, start.x);
+  await page.mouse.move(across(start.ball + 120), y + height / 2, { steps: 4 });
+  await page.waitForFunction(from => Math.abs(sent.at(-1).ball - from - 120) < 8, start.ball);
   await page.mouse.up();
+  await page.mouse.click(across(-300), y + height / 2);
+  await page.waitForFunction(() => Math.abs(sent.at(-1).ball + 300) < 8);
 
   // Every picture has a tag of its own, and they go round without a gap.
   const turns = await page.evaluate(() => sent.map(({ turn }) => turn));
   assert.ok(turns.every((turn, index) => !index || turn === turns[index - 1] % 255 + 1), "A tag was skipped or used twice");
 
   // Wrong answers are shown and counted. One about no picture, or an old one, does nothing.
-  await page.waitForFunction(() => Math.abs(sent.at(-1).x - sent.at(-1).view) < 76 && Math.abs(sent.at(-1).x - sent.at(-10).x) < 5, undefined, { timeout: 15_000 })
-    .catch(async error => { throw new Error("The view didn't settle on the ball: " + JSON.stringify(await page.evaluate(() => sent.filter((_, at) => !(at % 8)).slice(-24).map(({ x, view }) => [Math.round(x), Math.round(view)]))), { cause: error }); });
-  // The note is read with its answer: the view turns away after this, and then the same answer is right.
+  await settled();
+  // The note is read with its answer: the next one takes its place soon after.
   const note = await page.evaluate(() => new Promise(done => {
     const read = id => document.getElementById(id).textContent;
     new MutationObserver((_, observer) => {
@@ -383,10 +388,10 @@ export async function checkChase(open, root, shots) {
     }).observe(document.getElementById("verdict"), { childList: true, characterData: true, subtree: true });
     window.aim = "wait";
   }));
-  assert.match(note, /^Wrong, it was in view\. About \d\.\d s after the picture$/);
+  assert.match(note, /^Wrong, it was in view$/);
   await page.evaluate(() => { window.blind = true; });
   await page.waitForTimeout(400);
-  const [count, view] = [(await facts(page))[1], await page.evaluate(() => sent.length)];
+  const [count, view] = [(await facts(page))[0], await page.evaluate(() => sent.length)];
   const [right, all] = count.split(" of ").map(Number);
   assert.ok(right < all && right > 5, count);
   await page.waitForTimeout(1600);
@@ -394,16 +399,16 @@ export async function checkChase(open, root, shots) {
     await tell(page, "visual_decision", { task: "arena", choice: "fire", probability: 1, inference_ms: 1, frame_turn });
   }
   await tell(page, "visual_decision", { task: "inspection", choice: "pass", probability: 1, inference_ms: 1, frame_turn: (await last()).turn });
-  assert.equal((await facts(page))[1], count, "An answer about an old picture counted");
-  // With nothing to go on, the view stops, and the last answer comes down.
+  assert.equal((await facts(page))[0], count, "An answer about an old picture counted");
+  // With nothing to go on, the crosshair stops, and the last answer comes down.
   await status(page, "Waiting for a fresh answer");
   assert.equal(await answered(page), "false");
-  assert.ok(await page.evaluate(() => Math.abs(sent.at(-1).view - sent.at(-8).view) < 1), "The view went on turning without an answer");
+  assert.ok(await page.evaluate(() => Math.abs(sent.at(-1).crosshair - sent.at(-8).crosshair) < 1), "The crosshair went on without an answer");
   await page.evaluate(() => { window.aim = undefined; window.blind = false; });
   await page.locator("#verdict[data-answered=true]").waitFor();
   if (shots) await page.screenshot({ path: join(shots, "live-chase-loop.png") });
   await close();
-  console.log("Passed throwing, dragging, steering by answers alone, tags, wrong, old and missing answers in Chase with a stand-in SDK.");
+  console.log("Passed moving the ball by button, key, hand and press, steering by answers alone, tags, wrong, old and missing answers in Chase with a stand-in SDK.");
 }
 
 /** Pause in a live session: the picture and the count hold, whatever the model goes on saying. */
@@ -428,9 +433,9 @@ export async function checkPause(open, root) {
   await page.locator("#verdict[data-answered=true]").waitFor();
   assert.equal(await pause.textContent(), "Pause");
 
-  // In the middle of a throw, with answers on their way.
-  await page.locator("[data-throw='1']").click();
-  await page.waitForFunction(() => sent.length > 9 && Math.abs(sent.at(-1).x - sent.at(-5).x) > 40);
+  // While the ball is moving, with answers on their way.
+  await page.locator("[data-push='1']").click();
+  await page.waitForFunction(() => sent.length > 9 && Math.abs(sent.at(-1).ball - sent.at(-5).ball) > 30);
   await pause.click();
   assert.deepEqual([await pause.textContent(), await answered(page), await verdict(page)], ["Play", "false", "Paused"]);
   await holds("Something went on after Pause");
@@ -439,17 +444,17 @@ export async function checkPause(open, root) {
   await tell(page, "visual_decision", { task: "arena", choice: "fire", probability: 1, inference_ms: 1, frame_turn: await page.evaluate(() => sent.at(-1).turn) });
   assert.deepEqual([await text(page, "#tally"), await answered(page)], [count, "false"]);
 
-  const { length, x } = await page.evaluate(() => ({ length: sent.length, x: sent.at(-1).x }));
+  const { length, ball } = await page.evaluate(() => ({ length: sent.length, ball: sent.at(-1).ball }));
   await pause.click();
   await page.locator("#verdict[data-answered=true]").waitFor();
   assert.deepEqual([await pause.textContent(), await state()], ["Pause", "Live"]);
-  await page.waitForFunction(([length, x]) => sent.length > length + 5 && Math.abs(sent.at(-1).x - x) > 5, [length, x]);
+  await page.waitForFunction(([length, ball]) => sent.length > length + 5 && Math.abs(sent.at(-1).ball - ball) > 5, [length, ball]);
   assert.equal(await page.evaluate(length => sent[length].turn === sent[length - 1].turn % 255 + 1, length), true);
 
   // Moving the ball goes on too, and then nothing else moves by itself.
   await pause.click();
   await holds("The second Pause didn't hold");
-  await page.locator("[data-throw='-1']").click();
+  await page.locator("[data-push='-1']").click();
   await page.locator("#verdict[data-answered=true]").waitFor();
   assert.deepEqual([await pause.textContent(), await state()], ["Play", "Live"]);
 
@@ -474,7 +479,7 @@ export async function checkPause(open, root) {
   await page.locator("#tab-chase").click();
   await said(page, "On target");
   await close();
-  console.log("Passed Pause in a live Chase session: during a throw, twice, after a lost task and during a change, with a stand-in SDK.");
+  console.log("Passed Pause in a live Chase session: while the ball moves, twice, after a lost task and during a change, with a stand-in SDK.");
 }
 
 /** Things that go wrong while changing, none of which may end the session. */
@@ -803,7 +808,7 @@ async function checkWaiting(open, shots) {
  * they stay there while the visitor uses the controls and what's under them. */
 async function checkInView(open, shots, seen) {
   const demos = [["cartons", "inspection"], ["chase", "arena"], ["checklist", "set_checklist"], ["camera", "set_video_question"]];
-  await Promise.all([[320, 568], [390, 844], [773, 978], [667, 375], [1280, 800]].map(async ([width, height]) => {
+  await Promise.all([[320, 568], [390, 844], [773, 978], [667, 375], [1024, 768], [1280, 800], [1440, 900], [1920, 1080]].map(async ([width, height]) => {
     const { page, close } = await open(ready, "/?demo=cartons", { width, height });
     const jump = selector => page.locator(selector).evaluate(node => node.click()); // A real click could scroll.
     const state = () => text(page, "#verdict-state");
@@ -834,7 +839,7 @@ async function checkInView(open, shots, seen) {
       await onScreen("#stop", where);
       if (demo === "chase") {
         await page.evaluate(() => { window.aim = "wait"; });
-        await page.locator("#verdict-note", { hasText: "Wrong, it was in view." }).waitFor();
+        await page.locator("#verdict-note", { hasText: "Wrong, it was in view" }).waitFor();
         await seen(page, where + ", with a wrong answer");
         if (shots) await page.screenshot({ path: join(shots, `live-chase-wrong-${width}.png`) });
         await jump("#pause");
@@ -843,7 +848,7 @@ async function checkInView(open, shots, seen) {
         await seen(page, where + ", paused");
         if (shots) await page.screenshot({ path: join(shots, `live-chase-paused-${width}.png`) });
         await page.evaluate(() => { window.aim = undefined; });
-        await jump("[data-throw='1']");
+        await jump("[data-push='1']");
         await page.locator("#verdict[data-answered=true]").waitFor();
       }
       if (shots) await page.screenshot({ path: join(shots, `live-${demo}-${width}.png`) });
@@ -863,6 +868,25 @@ async function checkInView(open, shots, seen) {
       assert.deepEqual(small, [], `Small controls in ${where}`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${where} overflows`);
     }
+    // The most answers there can be, about as long as the model’s limit on text allows. The list may scroll, but nothing else gives way.
+    await panel(page, "Your own").evaluate(node => node.click());
+    await page.locator("#video-question").fill("Which of these is it?");
+    await page.locator("#video-options").evaluate((node, value) => { node.value = value; node.dispatchEvent(new Event("input", { bubbles: true })); },
+      Array.from({ length: 8 }, (_, at) => `answer ${at} with a longer name`).join("\n"));
+    await forget(page);
+    await page.locator("#ask:enabled").waitFor();
+    await jump("#ask");
+    await until(page, "set_video_question").catch(async error => { throw new Error(`The long list wasn't asked: ${await text(page, "#video-error")}`, { cause: error }); });
+    await jump("#video-edit > summary");
+    await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
+    await settle(page);
+    await decide(page, "answer 0 with a longer name");
+    const kept = await page.evaluate(() => {
+      const panel = document.querySelector("#verdict").getBoundingClientRect(), time = document.querySelector(".speed").getBoundingClientRect();
+      return { time: !time.height || time.top >= panel.top && time.bottom <= panel.bottom + 1, open: document.querySelector("#video-edit").open };
+    });
+    assert.deepEqual(kept, { time: true, open: false }, `The model time with eight long answers at ${width} by ${height}`);
+    if (shots) await page.screenshot({ path: join(shots, `live-long-${width}.png`) });
     // The longest answer, a low estimate and an open form.
     await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
     await jump("[data-live=event]");
@@ -876,7 +900,7 @@ async function checkInView(open, shots, seen) {
     assert.deepEqual([await state(), await answered(page)], ["Not live", "false"], "An answer outlived its session");
     await close();
   }));
-  console.log("Passed the live picture and its answer in view together, without scrolling, on five screens in every demo.");
+  console.log("Passed the live picture and its answer in view together, without scrolling, on eight screens in every demo, and with the longest list of answers.");
 }
 
 /** The tour that smoke.mjs takes of a real deployment, on the stand-in. This is a check of the tour. */
@@ -898,17 +922,17 @@ export async function checkTour(open, root) {
   assert.equal([...matrix.matchAll(/: (\d+)/g)].reduce((sum, [, count]) => sum + Number(count), 0), answers.length, matrix);
   const wrong = Number(said.find(line => / answers about /.test(line)).match(/, (\d+) wrong/)[1]);
   assert.equal(said.filter(line => /^chase, wrong at \d/.test(line)).length, wrong, said.join("\n"));
-  assert.ok(said.includes("chase, paused: nothing moved and nothing counted for 2 s, and a throw went on"), said.join("\n"));
+  assert.ok(said.includes("chase, paused: nothing moved and nothing counted for 2 s, and moving the ball went on"), said.join("\n"));
   // Each change is reported with its own answer and time, not those of the change before.
-  assert.deepEqual(said.filter(line => / changed: /.test(line)).map(line => line.replace(/\d+\.\d s$/, "")), [
+  assert.deepEqual(said.filter(line => / changed: /.test(line)), [
     ["Mug", "− Mug ✓ Notebook"], ["Notebook", "− Mug − Notebook"], ["Mug", "✓ Mug − Notebook"], ["Notebook", "✓ Mug ✓ Notebook"],
-  ].map(([item, list]) => `checklist, ${item} changed: ${list}, right after `), said.join("\n"));
+  ].map(([item, list]) => `checklist, ${item} changed: ${list}, right`), said.join("\n"));
   assert.ok(said.some(line => /^camera, .*: 0\.10 \(Its estimate/.test(line)), said.join("\n"));
   for (const start of ["camera, Mug and Notebook: Missing,Missing, ", "camera, checklist of Mug and Notebook: − Mug ✓ Notebook, ",
     "camera, What is the person doing with their hand? (last 4 s): Waving 0.70 (", "camera, Which way does the hand move across the picture? (last 4 s): Left to right 0.70 ("]) {
     assert.ok(said.some(line => line.startsWith(start)), start + "\n" + said.join("\n"));
   }
-  assert.ok(frames.length > 60 && frames.every((frame, at) => frame.length === 4 && frame.every(Number.isFinite) && (!at || frame[0] >= frames[at - 1][0])));
+  assert.ok(frames.length > 60 && frames.every((frame, at) => frame.length === 3 && frame.every(Number.isFinite) && (!at || frame[0] >= frames[at - 1][0])));
   checkRun({ frames, answers });
   assert.ok(answers.every(({ elapsed }) => elapsed > 0 && elapsed < 1500));
   // Each score and its bounds are the ones the page gave, to the last digit.

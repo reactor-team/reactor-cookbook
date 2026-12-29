@@ -6,25 +6,25 @@ what, and how to check it. It also covers four offline video questions that the 
 
 ## Chase
 
-`src/chase-run.json` is one 21-second run on Reactor Serve, from December 28, 2026, on a B200 with model
-package 0.7.0. It holds where the ball and the view were in 253 pictures, and all 82 answers. The page opens on it.
+`src/chase-run.json` is one 21-second run on Reactor Serve, from December 29, 2026, on a B200 with model
+package 0.7.0. It holds where the ball and the crosshair were in 315 pictures, and all 81 answers. The page
+opens on it.
 
-None of the 82 is wrong by [the page's own scoring](live-camera.md#how-chase-is-scored). That favors the
-model: for 11 of them, the ball was near a boundary where a second answer would have counted too. From picture
-to answer took about 350 ms at the median and 430 ms at most.
+All 81 are correct by [the page's own scoring](live-camera.md#how-chase-is-scored). The scoring favors the
+model: for 25 of them, the ball was near a boundary where a second answer would have counted too. The model
+took 193 ms per answer at the median and 199 ms at most, without the network.
 
 | Where the ball was when its picture went up | Answers |
 | --- | --- |
-| On the crosshair | On target 4 |
-| In view, to the right | Right 37 |
-| In view, to the left | Left 31 |
-| Out of view | Not in view 9, Left 1 |
+| On the crosshair | On target 31, Right 5, Left 3 |
+| To the right | Right 16 |
+| To the left | Left 26 |
 
-In that last Left, the ball was just past the left edge and its glow was in view, so it counts
-as right. It's one short run of one drawn scene, so it doesn't measure accuracy.
+It's one short run of one drawn scene, so it doesn't measure accuracy.
 
 The file's own note says that the GPU and version were typed in and the script didn't check them. That's
-true of the script. Just before this run, we separately compared both with the running deployment, and they matched.
+true of the script. Just before this run, we checked that the deployment still ran on a B200, with the same image as when we
+compared both for an earlier run. This one was recorded through the deployed site's line, in a turn of its own and not with the command below.
 
 ### Record your own
 
@@ -37,7 +37,7 @@ pnpm smoke --record B200 0.7.0
 pnpm build
 ```
 
-It goes through all four demos. In Chase, it throws the ball both ways for 21 seconds. If every demo
+It goes through all four demos. In Chase, it moves the ball both ways for 21 seconds. If every demo
 worked and Reactor confirmed that the session closed, it saves each picture's position and each answer in
 `src/chase-run.json`, right or wrong, in place of the run that's there. Otherwise it saves nothing. The page then plays that run, with its times and its count of
 correct answers, and opens on Chase. Each answer keeps the [score it got live](live-camera.md#how-chase-is-scored)

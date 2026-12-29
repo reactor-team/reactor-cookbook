@@ -42,7 +42,7 @@
           <div id="stage" class="stage">
             <div class="crop">
               <canvas id="program" width="960" height="540" role="img" aria-label="The picture the model gets"></canvas>
-              <div id="catch" class="catch" data-part="chase" aria-hidden="true"></div>
+              <p id="hint" class="hint" data-part="chase"></p>
             </div>
             <video id="camera" class="feed" muted playsinline aria-hidden="true" tabindex="-1"></video>
             <div id="live-empty" class="empty" hidden><p>Your camera goes&nbsp;here</p></div>
@@ -66,9 +66,9 @@
           <p id="live-said" class="heard" role="status"></p>
 
           <div class="controls">
-            <div class="pair" role="group" aria-label="Throw the ball" data-part="chase">
-              <button type="button" data-throw="-1"><span aria-hidden="true">←</span> Throw left</button>
-              <button type="button" data-throw="1">Throw right <span aria-hidden="true">→</span></button>
+            <div class="pair" role="group" aria-label="Move the ball" data-part="chase">
+              <button type="button" data-push="-1"><span aria-hidden="true">←</span> Ball left</button>
+              <button type="button" data-push="1">Ball right <span aria-hidden="true">→</span></button>
             </div>
             <div class="pair" role="group" aria-label="Change the picture" data-part="checklist" hidden>
               <button type="button" data-item="mug" data-there="true">Remove mug</button>
@@ -96,7 +96,7 @@
             <summary>Edit the question and its answers</summary>
             <form id="video-form" class="ask">
               <label data-kind="question">Question <input id="video-question" maxlength="240" autocomplete="off"></label>
-              <label data-kind="question">Two to eight answers, one per line <textarea id="video-options" rows="5" maxlength="480"></textarea></label>
+              <label data-kind="question">Two to eight answers, one per line <textarea id="video-options" rows="8" maxlength="480"></textarea></label>
               <label data-kind="event" hidden>Event <input id="video-event" maxlength="240" autocomplete="off"></label>
               <div class="row">
                 <label>Look back over <select id="video-window"><option value="4" selected>4 seconds</option><option value="8">8 seconds</option><option value="15">15 seconds</option><option value="30">30 seconds</option></select></label>
@@ -122,12 +122,12 @@
           <summary>How this works</summary>
           <div class="columns">
             <div class="notes">
-              <p data-part="chase">The model gets this picture and picks one of four labels: left, right, fire or wait. The page words the last two as “On target” and “Not in view”.</p>
-              <p data-part="chase">In a live session, only those answers turn the view. The page decides how far, in shorter steps when an answer flips. The page draws the ball, so it can check each answer, but it never steers with that.</p>
-              <p data-part="chase">“On target” is correct if the middle of the crosshair is on the ball, and “Not in view” only if none of the ball shows. The ball moves a little while a picture is up, so an answer is correct if it fitted at any point in that time. Near a boundary, two answers can be correct. Times are to about a tenth of a second.</p>
-              <p data-part="chase">The model’s instructions are for an arcade game with an orange drone. We haven’t measured how accurate it is on this scene.</p>
+              <p data-part="chase">The model gets this picture and says which way the ball is from the crosshair: left, right or on target. It answers about four times a second.</p>
+              <p data-part="chase">Only those answers move the crosshair. An answer says which way but not how far, so the page guesses that, in shorter steps once it has gone past the ball. The page draws the ball, so it can check each answer, but it never steers with that.</p>
+              <p data-part="chase">“On target” is correct if the middle of the crosshair is on the ball. Things move a little while a picture is up, so an answer is correct if it fitted at any point in that time. Near the edge of the ball, two answers can be correct.</p>
+              <p data-part="chase">The model’s instructions are for an arcade game with an orange drone, and have a fourth answer for when there’s none in view. Here that would be wrong. We haven’t measured how accurate it is on this scene.</p>
               <p data-part="checklist" hidden>The table is one of 32 drawings from the speed test below. Without a live session, each change plays one from that test, with the B200’s own answers and timing.</p>
-              <p data-part="checklist" hidden>“Time to first correct list” stops when the first correct list arrives, so it includes the network. In the recording, it starts when the new picture was sent. In a live session, it starts when the picture changes on this page. Later lists can still be wrong.</p>
+              <p data-part="checklist" hidden>The time shown is the model’s own, without the network. The recording keeps the test’s real delays, so a list appears a little later than that. Later lists can still be wrong.</p>
               <p data-part="cartons" hidden>The model picks one of three labels: pass, reject or review. The page words them as “Intact and closed”, “Damaged or open” and “Can’t tell”. “Correct” and “Wrong” are the page’s own check against what the photo shows.</p>
               <p data-part="cartons" hidden><span id="carton-facts"></span> <a href="/cartons/replies.json">Every recorded answer</a></p>
               <p data-part="cartons" hidden>The recorded run showed the model the same photos with their own background, on a more detailed belt. A few boxes don’t show how accurate it would be on yours.</p>
@@ -163,22 +163,22 @@
     <section id="measured" class="measured" aria-labelledby="measured-title">
       <canvas class="grain" aria-hidden="true"></canvas>
       <div class="words">
-        <h2 id="measured-title">How fast does the model react?</h2>
-        <p>We put a mug on a drawn table and timed how long the model took to add it to its list.</p>
+        <h2 id="measured-title">How fast does the model answer?</h2>
+        <p>We put a mug on a drawn table and timed the model as it checked the new picture.</p>
       </div>
       <ol id="example" class="story" aria-label="One picture change from the test">
         <li><i class="shot" id="shot-before"></i><b>Before</b><span>There’s only a notebook on the table.</span></li>
         <li><i class="shot" id="shot-after"></i><b>A mug appears</b><span>We send the model the new picture.</span></li>
-        <li><div class="shot arrived"><strong id="example-time"></strong><span>✓ Mug</span><span>✓ Notebook</span></div><b>The model spots it</b><span>Its first correct list arrives. This is a typical time on a B200 GPU, including the network.</span></li>
+        <li><div class="shot arrived"><strong id="example-time"></strong><span>✓ Mug</span><span>✓ Notebook</span></div><b>The model spots it</b><span>It checks the picture and gets the list right. This is a typical time on a B200 GPU, for the model alone, without the network.</span></li>
       </ol>
       <div class="folds">
         <details id="speed-data">
           <summary>Speed on two GPUs</summary>
           <div class="fold">
-            <p>You can run this model on two NVIDIA GPUs on Reactor Serve: the B200, which these demos use, and the RTX PRO 6000. We ran the same test on both. We changed the picture 192 times on each and timed the model’s first correct list. Its later answers could still be wrong.</p>
+            <p>You can run this model on two NVIDIA GPUs on Reactor Serve: the B200, which these demos use, and the RTX PRO 6000. We ran the same test on both. We changed the picture 192 times on each and timed the model on every answer, right or wrong. The times are for preparing the picture and running the model, without the network.</p>
             <figure class="board" aria-describedby="gpu-note">
               <div>
-                <figcaption><b>How long until the model’s first correct list?<span aria-hidden="true">*</span></b> A line that climbs sooner means less waiting.</figcaption>
+                <figcaption><b>How long does the model take to answer?<span aria-hidden="true">*</span></b> A line that climbs sooner means faster answers.</figcaption>
                 <div id="chart" class="chart"><div id="chart-tip" class="tip" hidden></div></div>
               </div>
               <div class="scroll" tabindex="0" role="region" aria-label="Speed test numbers" aria-describedby="gpu-note">
@@ -189,7 +189,7 @@
               </div>
               <p id="gpu-note" class="footnote"><span aria-hidden="true">* </span>The two GPUs were tested under different conditions, so the results aren’t directly comparable.</p>
             </figure>
-            <p class="note">Tested December 23, 2026. <a href="/benchmark.html">Full replay</a> · <a href="/kit/replies.json">Recorded replies</a></p>
+            <p class="note">Tested December 23, 2026. <a href="/benchmark.html">Full replay, with the network included</a> · <a href="/kit/replies.json">Recorded replies</a></p>
           </div>
         </details>
         <details id="accuracy-data">
@@ -210,63 +210,24 @@
       <canvas class="grain" aria-hidden="true"></canvas>
       <div class="words">
         <h2 id="build-title">Get the code</h2>
-        <p>Run this demo on your computer today. The full example, with the model package for live video, is coming to the Reactor Cookbook.</p>
-        <p class="actions"><a class="primary" href="/sensenova-cookbook.zip" download>Download source</a><a class="second" href="https://github.com/reactor-team/reactor-cookbook/tree/main/examples">Browse Cookbook examples</a></p>
+        <p>Run this demo on your computer, or deploy the model and use it live. Both are in the Reactor Cookbook.</p>
+        <p class="actions"><a class="primary" href="https://github.com/reactor-team/reactor-cookbook/tree/main/examples/sensenova-live">View on GitHub</a><a class="second" href="/sensenova-cookbook.zip" download>Download demo (.zip)</a></p>
         <dl class="status">
-          <div><dt>Demo app</dt><dd data-ready="true">Available now</dd><dd>This page, its recordings, the benchmark and the server code for live sessions. The recorded demos need no API key or GPU.</dd></div>
-          <div><dt>Cookbook example</dt><dd>Coming soon</dd><dd>The same app, in <code>examples/sensenova-live</code>.</dd></div>
-          <div><dt>Model package</dt><dd>Coming soon</dd><dd>What you deploy to Reactor Serve to use the live demos, in <code>models/sensenova-decision-4b</code>.</dd></div>
+          <div><dt>Demo app</dt><dd>This page, its recordings, the benchmark and the server code for live sessions. The recorded demos need no API key or GPU. It’s in <a href="https://github.com/reactor-team/reactor-cookbook/tree/main/examples/sensenova-live"><code>examples/sensenova-live</code></a>.</dd></div>
+          <div><dt>Model package</dt><dd>What you deploy to Reactor Serve to use the live demos. It’s in <a href="https://github.com/reactor-team/reactor-cookbook/tree/main/models/sensenova-decision-4b"><code>models/sensenova-decision-4b</code></a>.</dd></div>
         </dl>
       </div>
       <div class="guide">
         <div class="example">
-          <div class="switch" role="group" aria-label="Choose a code example">
-            <button type="button" data-example="run" aria-pressed="true">Run the demo</button>
-            <button type="button" data-example="question" aria-pressed="false">Ask about video</button>
-          </div>
           <pre id="example-run" tabindex="0" role="region" aria-label="Commands that run the demo"><code># Needs Node 24, pnpm 12, zip and unzip
-unzip sensenova-cookbook.zip
-cd sensenova-live
+git clone https://github.com/reactor-team/reactor-cookbook.git
+cd reactor-cookbook/examples/sensenova-live
 pnpm install --frozen-lockfile
 pnpm build
 pnpm preview --ip 127.0.0.1 --port 8787
 
-# Then open http://localhost:8787</code></pre>
-          <pre id="example-question" tabindex="0" role="region" aria-label="Code that asks a video question" hidden><code>// Needs the model package, which isn't published yet.
-// Tested with a stand-in for the model. One B200 session also ran all four
-// demos, on synthetic or fixed inputs. That doesn't measure accuracy.
-// What the model says it's answering, and this page's own connection
-let current, me, failure;
-reactor.on("message", ({ type, data }) =&gt; {
-  if (type === "connection_info") {
-    if (me !== data.connection_id) clearAnswer();
-    me = data.connection_id;
-  }
-  if (type === "state_update") {
-    const next = data.task === "video" ? data : undefined;
-    // Another question, or video from another connection
-    if (next?.revision !== current?.revision || next?.source_id !== current?.source_id) clearAnswer();
-    current = next;
-  }
-  // Every client in the session gets every result, so check whose video it's about.
-  if (type !== "video_decision" || me === undefined || data.source_id !== me) return;
-  if (data.revision !== current?.revision || current.source_id !== me) return;
-  show(current.question, data.choice, data.probability);
-});
-reactor.on("error", error =&gt; {
-  if (error.operation === "sendCommand") failure = error;
-});
-
-// Once the status is "ready" and your camera is published
-const reply = await reactor.sendCommand("set_video_question", {
-  question: "Which way does the robot move?",
-  options: "left to right\nright to left\nunclear",
-  window_seconds: 8,
-});
-// With these codes the model said no, and its question hasn't changed.
-// After any other failure, it may still have taken yours.
-const refusals = ["no_active_session", "invalid_question", "invalid_options", "text_too_long"];
-if (!reply) notify(refusals.includes(failure?.code) ? "refused" : "unconfirmed");</code></pre>
+# Then open http://localhost:8787
+# From the zip, start at pnpm install</code></pre>
         </div>
         <h3>How a live session works</h3>
         <ol class="flow">
@@ -275,6 +236,7 @@ if (!reply) notify(refusals.includes(failure?.code) ? "refused" : "unconfirmed")
           <li><b>Ask</b> The browser sends its picture and a question with two to eight answers. It can change either during the session.</li>
           <li><b>Use the answer</b> Each result arrives as a message with the chosen answer and a score. Include a “can’t tell” answer, because the model always picks one.</li>
         </ol>
+        <p class="start">Reactor Serve is in early access, so <a href="https://www.reactor.inc/product/serve#access">request access</a> first. Then <a href="https://github.com/reactor-team/reactor-cookbook/tree/main/examples/sensenova-live#use-your-camera">set up live sessions</a>.</p>
       </div>
     </section>
   </main>

@@ -16,7 +16,7 @@ export function describeSource(gpu, version, recorded = new Date()) {
 export function checkRun({ frames, answers }) {
   assert.ok(frames.length > 1 && answers.length, "The run is empty");
   frames.forEach((frame, at) => {
-    assert.ok(frame.length === 4 && frame.every(Number.isFinite) && (!at || frame[0] >= frames[at - 1][0]), `Frame ${at} is broken`);
+    assert.ok(frame.length === 3 && frame.every(Number.isFinite) && (!at || frame[0] >= frames[at - 1][0]), `Frame ${at} is broken`);
   });
   answers.forEach(({ at, frame, choice, probability, inference_ms, right, elapsed, from, to }, index) => {
     const where = `Answer ${index}`;

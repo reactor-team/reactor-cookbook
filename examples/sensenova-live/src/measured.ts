@@ -1,7 +1,7 @@
-import { catchUps, GPUS, percentile, typicalChange, type Recording } from "./recording";
+import { GPUS, percentile, typicalChange, type Recording } from "./recording";
 
 const NS = "http://www.w3.org/2000/svg";
-const LIMIT = 2500;
+const LIMIT = 1000;
 const HEIGHT = 340;
 const PAD = { left: 44, right: 16, top: 38, bottom: 56 };
 
@@ -22,12 +22,13 @@ export function createMeasured(recording: Recording) {
   const chart = document.getElementById("chart")!;
   const tip = document.getElementById("chart-tip")!;
   const series = GPUS.map(gpu => {
-    const sessions = recording.sessions.filter(session => session.gpu === gpu.id);
-    const replies = sessions.flatMap(session => session.replies);
-    return { ...gpu, times: catchUps(sessions), steps: replies.map(reply => reply[3]) };
+    const replies = recording.sessions.filter(session => session.gpu === gpu.id).flatMap(session => session.replies);
+    // The model's own time for every answer, fastest first. The network isn't in it.
+    return { ...gpu, times: replies.map(reply => reply[3]).sort((a, b) => a - b) };
   });
   const ms = (value: number) => Math.round(value).toLocaleString("en-US") + " ms";
-  const percent = (value: number) => Math.round(value * 100) + "%";
+  // Nearly all isn't all, so 99.9% isn't rounded up.
+  const percent = (value: number) => (value > .99 && value < 1 ? Math.floor(value * 1000) / 10 : Math.round(value * 100)) + "%";
   const share = (times: number[], limit: number) => times.filter(time => time <= limit).length / times.length;
 
   // The example is a real change from the test, the one nearest the B200's median.
@@ -38,7 +39,7 @@ export function createMeasured(recording: Recording) {
     style.backgroundSize = `${recording.columns * 100}% ${sheetRows * 100}%`;
     style.backgroundPosition = `${frame % recording.columns / (recording.columns - 1) * 100}% ${Math.floor(frame / recording.columns) / (sheetRows - 1) * 100}%`;
   }
-  document.getElementById("example-time")!.textContent = Math.round(example.time) + " ms";
+  document.getElementById("example-time")!.textContent = ms(example.step);
 
   function render() {
     const width = chart.clientWidth;
@@ -46,29 +47,25 @@ export function createMeasured(recording: Recording) {
     const x = (time: number) => PAD.left + time / LIMIT * (width - PAD.left - PAD.right);
     const y = (value: number) => PAD.top + (1 - value) * (HEIGHT - PAD.top - PAD.bottom);
     const svg = draw("svg", { viewBox: `0 0 ${width} ${HEIGHT}`, width, height: HEIGHT, role: "img",
-      "aria-label": "For each GPU, the share of 192 picture changes for which the model’s first correct list had arrived, by seconds since the new picture was sent. The table has the key values." });
-    svg.append(draw("text", { x: 0, y: 14 }, width < 420 ? "Changes with a correct list so far" : "Picture changes with a correct list so far"));
-    svg.append(draw("text", { x: (PAD.left + width - PAD.right) / 2, y: HEIGHT - 6, "text-anchor": "middle" }, "Seconds since the new picture was sent"));
+      "aria-label": "For each GPU, the share of the model’s answers that took up to a given time, from 0 to 1,000 milliseconds. The table has the key values." });
+    svg.append(draw("text", { x: 0, y: 14 }, "Share of answers done"));
+    svg.append(draw("text", { x: (PAD.left + width - PAD.right) / 2, y: HEIGHT - 6, "text-anchor": "middle" }, "Time in the model, in milliseconds"));
     for (const value of [0, .5, 1]) {
       svg.append(draw("line", { class: "grid", x1: PAD.left, x2: width - PAD.right, y1: y(value), y2: y(value) }));
       svg.append(draw("text", { x: PAD.left - 8, y: y(value) + 4, "text-anchor": "end" }, value * 100 + "%"));
     }
-    for (const time of width < 420 ? [0, 1000, 2000] : [0, 500, 1000, 1500, 2000, 2500]) {
-      svg.append(draw("text", { x: x(time), y: HEIGHT - 32, "text-anchor": time === LIMIT ? "end" : "middle" }, time / 1000 + " s"));
+    for (const time of width < 420 ? [0, 500, 1000] : [0, 200, 400, 600, 800, 1000]) {
+      svg.append(draw("text", { x: x(time), y: HEIGHT - 32, "text-anchor": time === LIMIT ? "end" : "middle" }, time.toLocaleString("en-US")));
     }
     for (const { id, name, times } of series) {
       let path = `M${x(0)} ${y(0)}`;
       times.forEach((time, index) => { path += `H${x(Math.min(time, LIMIT))}V${y((index + 1) / times.length)}`; });
       svg.append(draw("path", { class: "curve", "data-gpu": id, d: path + `H${x(LIMIT)}` }));
-      // The faster curve is labeled on its left, the slower on its right, so neither crosses the other.
-      const faster = id === "NVIDIA_B200", at = faster ? .6 : .4;
-      svg.append(draw("text", { class: "name", x: x(percentile(times, at)) + (faster ? -10 : 12), y: y(at) + 5,
-        "text-anchor": faster ? "end" : "start" }, name));
+      // The steep curve is labeled on its left, the long one under its flat part, so neither name touches a line.
+      const steep = id === "NVIDIA_B200", at = steep ? .9 : .76;
+      svg.append(draw("text", { class: "name", x: x(percentile(times, at)) + (steep ? -10 : 0), y: y(at) + (steep ? 5 : 26),
+        "text-anchor": steep ? "end" : "start" }, name));
     }
-    const soon = share(b200.times, 500), top = y(soon);
-    svg.append(draw("line", { class: "mark", x1: x(500), x2: x(500), y1: top, y2: y(0) }));
-    svg.append(draw("circle", { class: "dot", cx: x(500), cy: top, r: 4 }));
-    if (width >= 420) svg.append(draw("text", { class: "name", x: x(500) + 10, y: top + 20 }, `${percent(soon)} by 0.5 s`));
     const cursor = draw("line", { class: "cursor", y1: PAD.top, y2: HEIGHT - PAD.bottom, visibility: "hidden" });
     svg.append(cursor);
     const hide = () => { tip.hidden = true; cursor.setAttribute("visibility", "hidden"); };
@@ -90,9 +87,9 @@ export function createMeasured(recording: Recording) {
   }
 
   const rows: [string, (item: typeof series[number]) => string][] = [
-    ["Typical time to a correct list", item => ms(percentile(item.times, .5))],
-    ["Correct list within half a second", item => percent(share(item.times, 500))],
-    ["Typical time in the model itself", item => ms(percentile(item.steps, .5))],
+    ["Typical answer", item => ms(percentile(item.times, .5))],
+    ["95% of answers within", item => ms(percentile(item.times, .95))],
+    ["Answers timed", item => item.times.length.toLocaleString("en-US")],
   ];
   document.getElementById("numbers")!.replaceChildren(...rows.map(([name, value]) => {
     const row = document.createElement("tr");
