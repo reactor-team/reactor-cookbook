@@ -108,6 +108,34 @@ review enforces them. Writing or reviewing a model, check that:
 A change to the weights folder's layout, or to where `load()` reads it, is at
 least a minor `model.version` bump.
 
+## Reactor MCP and Reactor Docs MCP
+
+**Reactor MCP**, at `https://mcp.reactor.inc/mcp`, connects an agent to the
+developer's Reactor account: projects, environments, revisions, instances,
+models, sessions, logs, usage, GPU capacity and pricing. Use it to check a
+model after `reactor deploy` (is the environment up, how many instances, what
+the logs say) and to check the sessions and usage an example runs up. In
+Claude Code:
+
+```sh
+claude mcp add --transport http reactor https://mcp.reactor.inc/mcp
+claude mcp login reactor
+```
+
+Other clients are on the [Reactor MCP](https://docs.reactor.inc/resources/mcp-server)
+page. Make sure the developer has authorized a write before calling it. Some
+writes execute on the first call (for example, a small scale change on
+staging), while others return a plan first and require a second call with
+`confirm: true`—show the developer that plan and wait for their yes before
+confirming. A connection gets at most 6 writes in 5 minutes, and it can be
+read only.
+
+**Reactor Docs MCP**, at `https://docs.reactor.inc/mcp` (installed as
+`reactor-docs`), searches the docs and has no account access. Use it, or
+[llms.txt](https://docs.reactor.inc/llms.txt), to look up a model's slug and
+schema, a `reactor` CLI command, or a runtime page; append `.md` to any docs
+URL for Markdown.
+
 ## Layout
 
 - `models/` — deployable models; each folder is a `reactor` CLI workspace
