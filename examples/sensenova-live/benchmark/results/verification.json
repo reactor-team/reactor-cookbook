@@ -1,0 +1,11 @@
+{
+  "verified": true,
+  "protocol_sha256": "17a7f84b0086866debfb284491d7de7567097549484d44d16ab38e43bf838dac",
+  "fresh_starts": 4,
+  "main_sessions": 12,
+  "diagnostic_sessions": 1,
+  "planned_frame_slots": 18525,
+  "scene_changes": 384,
+  "fixture_arrays_verified": 32,
+  "deployment_stopped_in_capture_log": true
+}

@@ -1,0 +1,32 @@
+$schema: reactor/v2
+
+model:
+  name: sensenova-decision-4b
+  version: v0.7.0
+  description: Check packing lists, inspect cartons, play games, read tower signals, and identify soccer phases and events from live video. Ask questions about the last few seconds, or find when an event happened.
+
+runtime:
+  import: sensenova_decision_4b:SenseNovaDecision4B
+  weights_path: hf://sensenova/SenseNova-Decision-4B@66d5fc1631f7adc3f51c59b71c2ad3a494bfcf77
+  recording:
+    enabled: false
+
+build:
+  runtime_version: "3.14.1"
+  python_version: "3.12"
+  cuda_version: "13.2.1"
+  python_requirements: requirements.txt
+  system_packages:
+    - git
+  run:
+    - >-
+      git init /opt/sensenova-decision
+      && git -C /opt/sensenova-decision fetch --depth 1
+      https://github.com/OpenSenseNova/SenseNova-Decision.git
+      6320962c3725325120cf174a84d2b77f2eb7ddbe
+      && git -C /opt/sensenova-decision checkout --detach FETCH_HEAD
+    - PYTHONPATH=/opt/sensenova-decision python -c "from sensenova_decision.inference import load_model"
+  runtime_env:
+    HF_HUB_OFFLINE: "1"
+    TOKENIZERS_PARALLELISM: "false"
+    SENSENOVA_DECISION_MAX_CTX: "2048"

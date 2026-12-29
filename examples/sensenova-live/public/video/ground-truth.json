@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "fps": 12,
+  "frame_count": 96,
+  "duration_seconds": 8,
+  "dimensions": [
+    768,
+    432
+  ],
+  "audio": false,
+  "clips": [
+    {
+      "file": "robot-right-alert.mp4",
+      "events": [
+        {
+          "description": "The blue mobile robot moves from left to right",
+          "start_seconds": 0.0,
+          "end_seconds": 8.0
+        },
+        {
+          "description": "The status lamp is red",
+          "start_seconds": 2.5,
+          "end_seconds": 5.0
+        },
+        {
+          "description": "A person enters the scene",
+          "present": false
+        }
+      ]
+    },
+    {
+      "file": "robot-reversed-alert.mp4",
+      "events": [
+        {
+          "description": "The blue mobile robot moves from right to left",
+          "start_seconds": 0.0,
+          "end_seconds": 8.0
+        },
+        {
+          "description": "The status lamp is red",
+          "start_seconds": 3.0,
+          "end_seconds": 5.5
+        },
+        {
+          "description": "A person enters the scene",
+          "present": false
+        }
+      ]
+    }
+  ],
+  "interval_convention": "Half-open intervals [start,end); each displayed frame occupies 1/12 second. The final displayed frame begins at 7.9166667 seconds."
+}

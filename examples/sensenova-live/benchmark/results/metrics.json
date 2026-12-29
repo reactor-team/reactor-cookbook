@@ -1,0 +1,848 @@
+{
+  "gpu": {
+    "NVIDIA_B200": {
+      "summary": {
+        "stats": {
+          "step_ms": {
+            "n": 1896,
+            "p50": 170.07581377401948,
+            "p95": 174.06955687329173,
+            "p99": 175.50132097676396
+          },
+          "frame_ms": {
+            "n": 1896,
+            "p50": 285.1615829858929,
+            "p95": 310.69408310577273,
+            "p99": 313.73124988749623
+          },
+          "scene_ms": {
+            "n": 192,
+            "p50": 387.3483748175204,
+            "p95": 484.8076670896262,
+            "p99": 520.8633339498192
+          }
+        },
+        "counts": {
+          "frames": 7200,
+          "frames_without_matched_decision": 5304,
+          "matched": 1896,
+          "correct_ontime": 1692,
+          "incorrect_ontime": 2,
+          "late": 202,
+          "incorrect_late": 0,
+          "unmatched": 0,
+          "unmatched_measured": 0,
+          "duplicate": 0,
+          "warmup_matched": 338,
+          "scene_ontime": 192,
+          "scene_late_correct": 0,
+          "scene_incorrect_only": 0,
+          "scene_missing": 0,
+          "scene_no_frame": 0,
+          "skipped_slots": 0
+        },
+        "scenes": 192,
+        "duration_s": 480.0,
+        "usable_per_second": 3.525,
+        "thresholds": {
+          "500": 0.984375,
+          "1000": 1.0,
+          "2500": 1.0
+        },
+        "slow_steps": 0
+      },
+      "sessions": 6,
+      "starts": 2,
+      "p99_support": {
+        "step_ms": {
+          "n": 1896,
+          "sessions": 6,
+          "starts": 2,
+          "tail_n": 19,
+          "tail_starts": 2,
+          "tail_sessions": 4,
+          "passes_sample_rule": true
+        },
+        "frame_ms": {
+          "n": 1896,
+          "sessions": 6,
+          "starts": 2,
+          "tail_n": 19,
+          "tail_starts": 2,
+          "tail_sessions": 4,
+          "passes_sample_rule": true
+        },
+        "scene_ms": {
+          "n": 192,
+          "sessions": 6,
+          "starts": 2,
+          "tail_n": 2,
+          "tail_starts": 1,
+          "tail_sessions": 2,
+          "passes_sample_rule": false
+        }
+      },
+      "session_bootstrap_95": {
+        "usable_per_second": [
+          3.5208333333333335,
+          3.529166666666667
+        ],
+        "within_500_ms": [
+          0.984375,
+          0.984375
+        ],
+        "within_1000_ms": [
+          1.0,
+          1.0
+        ],
+        "within_2500_ms": [
+          1.0,
+          1.0
+        ],
+        "step_ms_p50": [
+          169.9026790447533,
+          170.4056141898036
+        ],
+        "step_ms_p95": [
+          173.0724941007793,
+          174.5335329324007
+        ],
+        "step_ms_p99": [
+          174.6813766658306,
+          176.7101977020502
+        ],
+        "frame_ms_p50": [
+          277.7330831158906,
+          287.0999579317868
+        ],
+        "frame_ms_p95": [
+          308.3347079809755,
+          311.6864589974284
+        ],
+        "frame_ms_p99": [
+          311.7009170819074,
+          315.08920807391405
+        ],
+        "scene_ms_p50": [
+          375.99470908753574,
+          389.09616717137396
+        ],
+        "scene_ms_p95": [
+          473.54883304797113,
+          487.2364590410143
+        ],
+        "scene_ms_p99": [
+          500.27370802126825,
+          678.8055840879679
+        ]
+      },
+      "leave_one_start_out_range": {
+        "usable_per_second": [
+          3.5166666666666666,
+          3.533333333333333
+        ],
+        "within_500_ms": [
+          0.96875,
+          1.0
+        ],
+        "within_1000_ms": [
+          1.0,
+          1.0
+        ],
+        "within_2500_ms": [
+          1.0,
+          1.0
+        ],
+        "step_ms_p50": [
+          168.48473902791739,
+          171.4233849197626
+        ],
+        "step_ms_p95": [
+          171.20952112600207,
+          174.61106507107615
+        ],
+        "step_ms_p99": [
+          173.63114887848496,
+          176.21879000216722
+        ],
+        "frame_ms_p50": [
+          282.43224998004735,
+          286.2210420425981
+        ],
+        "frame_ms_p95": [
+          310.5561248958111,
+          310.72941701859236
+        ],
+        "frame_ms_p99": [
+          313.19429096765816,
+          314.4332079682499
+        ],
+        "scene_ms_p50": [
+          387.19975017011166,
+          388.3312498219311
+        ],
+        "scene_ms_p95": [
+          477.9676250182092,
+          489.1478749923408
+        ],
+        "scene_ms_p99": [
+          487.2364590410143,
+          678.8055840879679
+        ]
+      }
+    },
+    "NVIDIA_RTX6000_PRO": {
+      "summary": {
+        "stats": {
+          "step_ms": {
+            "n": 1374,
+            "p50": 166.91960697062314,
+            "p95": 758.2805349957198,
+            "p99": 811.0219191294163
+          },
+          "frame_ms": {
+            "n": 1374,
+            "p50": 416.5602079592645,
+            "p95": 1022.6254579611123,
+            "p99": 1103.9020419120789
+          },
+          "scene_ms": {
+            "n": 192,
+            "p50": 596.0148328449577,
+            "p95": 1522.3860000260174,
+            "p99": 1702.5469169020653
+          }
+        },
+        "counts": {
+          "frames": 7200,
+          "frames_without_matched_decision": 5826,
+          "matched": 1374,
+          "correct_ontime": 1089,
+          "incorrect_ontime": 3,
+          "late": 282,
+          "incorrect_late": 0,
+          "unmatched": 0,
+          "unmatched_measured": 0,
+          "duplicate": 0,
+          "warmup_matched": 205,
+          "scene_ontime": 192,
+          "scene_late_correct": 0,
+          "scene_incorrect_only": 0,
+          "scene_missing": 0,
+          "scene_no_frame": 0,
+          "skipped_slots": 0
+        },
+        "scenes": 192,
+        "duration_s": 480.0,
+        "usable_per_second": 2.26875,
+        "thresholds": {
+          "500": 0.21354166666666666,
+          "1000": 0.71875,
+          "2500": 1.0
+        },
+        "slow_steps": 306
+      },
+      "sessions": 6,
+      "starts": 2,
+      "p99_support": {
+        "step_ms": {
+          "n": 1374,
+          "sessions": 6,
+          "starts": 2,
+          "tail_n": 14,
+          "tail_starts": 2,
+          "tail_sessions": 4,
+          "passes_sample_rule": true
+        },
+        "frame_ms": {
+          "n": 1374,
+          "sessions": 6,
+          "starts": 2,
+          "tail_n": 14,
+          "tail_starts": 2,
+          "tail_sessions": 3,
+          "passes_sample_rule": true
+        },
+        "scene_ms": {
+          "n": 192,
+          "sessions": 6,
+          "starts": 2,
+          "tail_n": 2,
+          "tail_starts": 1,
+          "tail_sessions": 2,
+          "passes_sample_rule": false
+        }
+      },
+      "session_bootstrap_95": {
+        "usable_per_second": [
+          2.0770833333333334,
+          2.4625
+        ],
+        "within_500_ms": [
+          0.14583333333333334,
+          0.2708333333333333
+        ],
+        "within_1000_ms": [
+          0.6041666666666666,
+          0.8333333333333334
+        ],
+        "within_2500_ms": [
+          1.0,
+          1.0
+        ],
+        "step_ms_p50": [
+          159.836231963709,
+          170.26330716907978
+        ],
+        "step_ms_p95": [
+          704.0412621572614,
+          801.032077986747
+        ],
+        "step_ms_p99": [
+          795.676939887926,
+          839.3160807900131
+        ],
+        "frame_ms_p50": [
+          404.0965000167489,
+          431.09883391298354
+        ],
+        "frame_ms_p95": [
+          960.8211668673903,
+          1062.2062080074102
+        ],
+        "frame_ms_p99": [
+          1051.4640000183135,
+          1127.1064581815153
+        ],
+        "scene_ms_p50": [
+          574.4131249375641,
+          756.830208003521
+        ],
+        "scene_ms_p95": [
+          1389.5261660218239,
+          1593.5837090946734
+        ],
+        "scene_ms_p99": [
+          1658.0516658723354,
+          1896.1259999778122
+        ]
+      },
+      "leave_one_start_out_range": {
+        "usable_per_second": [
+          2.2625,
+          2.275
+        ],
+        "within_500_ms": [
+          0.19791666666666666,
+          0.22916666666666666
+        ],
+        "within_1000_ms": [
+          0.7083333333333334,
+          0.7291666666666666
+        ],
+        "within_2500_ms": [
+          1.0,
+          1.0
+        ],
+        "step_ms_p50": [
+          161.18261008523405,
+          171.38286703266203
+        ],
+        "step_ms_p95": [
+          715.2276220731437,
+          787.582800956443
+        ],
+        "step_ms_p99": [
+          806.0055759269744,
+          817.127123940736
+        ],
+        "frame_ms_p50": [
+          416.26054095104337,
+          416.9354159384966
+        ],
+        "frame_ms_p95": [
+          983.5267500020564,
+          1050.099999876693
+        ],
+        "frame_ms_p99": [
+          1067.5670001655817,
+          1108.8440830353647
+        ],
+        "scene_ms_p50": [
+          579.9387500155717,
+          608.9229579083622
+        ],
+        "scene_ms_p95": [
+          1481.4614169299603,
+          1593.5837090946734
+        ],
+        "scene_ms_p99": [
+          1630.1288329996169,
+          1896.1259999778122
+        ]
+      }
+    }
+  },
+  "starts": [
+    {
+      "gpu": "NVIDIA_B200",
+      "start": "start-01-b200",
+      "sessions": 3,
+      "summary": {
+        "stats": {
+          "step_ms": {
+            "n": 948,
+            "p50": 168.48473902791739,
+            "p95": 171.20952112600207,
+            "p99": 173.63114887848496
+          },
+          "frame_ms": {
+            "n": 948,
+            "p50": 286.2210420425981,
+            "p95": 310.5561248958111,
+            "p99": 314.4332079682499
+          },
+          "scene_ms": {
+            "n": 96,
+            "p50": 387.19975017011166,
+            "p95": 489.1478749923408,
+            "p99": 678.8055840879679
+          }
+        },
+        "counts": {
+          "frames": 3600,
+          "frames_without_matched_decision": 2652,
+          "matched": 948,
+          "correct_ontime": 844,
+          "incorrect_ontime": 2,
+          "late": 102,
+          "incorrect_late": 0,
+          "unmatched": 0,
+          "unmatched_measured": 0,
+          "duplicate": 0,
+          "warmup_matched": 169,
+          "scene_ontime": 96,
+          "scene_late_correct": 0,
+          "scene_incorrect_only": 0,
+          "scene_missing": 0,
+          "scene_no_frame": 0,
+          "skipped_slots": 0
+        },
+        "scenes": 96,
+        "duration_s": 240.0,
+        "usable_per_second": 3.5166666666666666,
+        "thresholds": {
+          "500": 0.96875,
+          "1000": 1.0,
+          "2500": 1.0
+        },
+        "slow_steps": 0
+      }
+    },
+    {
+      "gpu": "NVIDIA_B200",
+      "start": "start-03-b200",
+      "sessions": 3,
+      "summary": {
+        "stats": {
+          "step_ms": {
+            "n": 948,
+            "p50": 171.4233849197626,
+            "p95": 174.61106507107615,
+            "p99": 176.21879000216722
+          },
+          "frame_ms": {
+            "n": 948,
+            "p50": 282.43224998004735,
+            "p95": 310.72941701859236,
+            "p99": 313.19429096765816
+          },
+          "scene_ms": {
+            "n": 96,
+            "p50": 388.3312498219311,
+            "p95": 477.9676250182092,
+            "p99": 487.2364590410143
+          }
+        },
+        "counts": {
+          "frames": 3600,
+          "frames_without_matched_decision": 2652,
+          "matched": 948,
+          "correct_ontime": 848,
+          "incorrect_ontime": 0,
+          "late": 100,
+          "incorrect_late": 0,
+          "unmatched": 0,
+          "unmatched_measured": 0,
+          "duplicate": 0,
+          "warmup_matched": 169,
+          "scene_ontime": 96,
+          "scene_late_correct": 0,
+          "scene_incorrect_only": 0,
+          "scene_missing": 0,
+          "scene_no_frame": 0,
+          "skipped_slots": 0
+        },
+        "scenes": 96,
+        "duration_s": 240.0,
+        "usable_per_second": 3.533333333333333,
+        "thresholds": {
+          "500": 1.0,
+          "1000": 1.0,
+          "2500": 1.0
+        },
+        "slow_steps": 0
+      }
+    },
+    {
+      "gpu": "NVIDIA_RTX6000_PRO",
+      "start": "start-02-rtx",
+      "sessions": 3,
+      "summary": {
+        "stats": {
+          "step_ms": {
+            "n": 686,
+            "p50": 171.38286703266203,
+            "p95": 715.2276220731437,
+            "p99": 806.0055759269744
+          },
+          "frame_ms": {
+            "n": 686,
+            "p50": 416.26054095104337,
+            "p95": 983.5267500020564,
+            "p99": 1067.5670001655817
+          },
+          "scene_ms": {
+            "n": 96,
+            "p50": 608.9229579083622,
+            "p95": 1481.4614169299603,
+            "p99": 1630.1288329996169
+          }
+        },
+        "counts": {
+          "frames": 3600,
+          "frames_without_matched_decision": 2914,
+          "matched": 686,
+          "correct_ontime": 546,
+          "incorrect_ontime": 1,
+          "late": 139,
+          "incorrect_late": 0,
+          "unmatched": 0,
+          "unmatched_measured": 0,
+          "duplicate": 0,
+          "warmup_matched": 103,
+          "scene_ontime": 96,
+          "scene_late_correct": 0,
+          "scene_incorrect_only": 0,
+          "scene_missing": 0,
+          "scene_no_frame": 0,
+          "skipped_slots": 0
+        },
+        "scenes": 96,
+        "duration_s": 240.0,
+        "usable_per_second": 2.275,
+        "thresholds": {
+          "500": 0.22916666666666666,
+          "1000": 0.7083333333333334,
+          "2500": 1.0
+        },
+        "slow_steps": 158
+      }
+    },
+    {
+      "gpu": "NVIDIA_RTX6000_PRO",
+      "start": "start-04-rtx",
+      "sessions": 3,
+      "summary": {
+        "stats": {
+          "step_ms": {
+            "n": 688,
+            "p50": 161.18261008523405,
+            "p95": 787.582800956443,
+            "p99": 817.127123940736
+          },
+          "frame_ms": {
+            "n": 688,
+            "p50": 416.9354159384966,
+            "p95": 1050.099999876693,
+            "p99": 1108.8440830353647
+          },
+          "scene_ms": {
+            "n": 96,
+            "p50": 579.9387500155717,
+            "p95": 1593.5837090946734,
+            "p99": 1896.1259999778122
+          }
+        },
+        "counts": {
+          "frames": 3600,
+          "frames_without_matched_decision": 2912,
+          "matched": 688,
+          "correct_ontime": 543,
+          "incorrect_ontime": 2,
+          "late": 143,
+          "incorrect_late": 0,
+          "unmatched": 0,
+          "unmatched_measured": 0,
+          "duplicate": 0,
+          "warmup_matched": 102,
+          "scene_ontime": 96,
+          "scene_late_correct": 0,
+          "scene_incorrect_only": 0,
+          "scene_missing": 0,
+          "scene_no_frame": 0,
+          "skipped_slots": 0
+        },
+        "scenes": 96,
+        "duration_s": 240.0,
+        "usable_per_second": 2.2625,
+        "thresholds": {
+          "500": 0.19791666666666666,
+          "1000": 0.7291666666666666,
+          "2500": 1.0
+        },
+        "slow_steps": 148
+      }
+    }
+  ],
+  "rtx_slow_gate": {
+    "threshold_ms": 400,
+    "per_start": {
+      "start-02-rtx": 158,
+      "start-04-rtx": 148
+    },
+    "affected_sessions": 6,
+    "repeats": true
+  },
+  "input_files": [
+    "start-01-b200/capture.json",
+    "start-02-rtx/capture.json",
+    "start-03-b200/capture.json",
+    "start-04-rtx/capture.json",
+    "start-04-rtx/fixed.json"
+  ],
+  "setup_errors": [],
+  "capture_errors": [],
+  "diagnostic": [
+    {
+      "start": "start-04-rtx",
+      "mode": "main",
+      "seed": 1204,
+      "summary": {
+        "stats": {
+          "step_ms": {
+            "n": 202,
+            "p50": 168.4907479211688,
+            "p95": 803.7519061472267,
+            "p99": 817.127123940736
+          },
+          "frame_ms": {
+            "n": 202,
+            "p50": 428.0906249769032,
+            "p95": 1075.4052500706166,
+            "p99": 1109.994542086497
+          },
+          "scene_ms": {
+            "n": 32,
+            "p50": 653.2186670228839,
+            "p95": 1695.1918329577893,
+            "p99": 1702.5469169020653
+          }
+        },
+        "counts": {
+          "frames": 1200,
+          "frames_without_matched_decision": 998,
+          "matched": 202,
+          "correct_ontime": 157,
+          "incorrect_ontime": 0,
+          "late": 45,
+          "incorrect_late": 0,
+          "unmatched": 0,
+          "unmatched_measured": 0,
+          "duplicate": 0,
+          "warmup_matched": 25,
+          "scene_ontime": 32,
+          "scene_late_correct": 0,
+          "scene_incorrect_only": 0,
+          "scene_missing": 0,
+          "scene_no_frame": 0,
+          "skipped_slots": 0
+        },
+        "scenes": 32,
+        "duration_s": 80.0,
+        "usable_per_second": 1.9625,
+        "thresholds": {
+          "500": 0.3125,
+          "1000": 0.5625,
+          "2500": 1.0
+        },
+        "slow_steps": 61
+      }
+    },
+    {
+      "start": "start-04-rtx",
+      "mode": "main",
+      "seed": 1205,
+      "summary": {
+        "stats": {
+          "step_ms": {
+            "n": 228,
+            "p50": 165.38256406784058,
+            "p95": 786.0892941243947,
+            "p99": 839.3160807900131
+          },
+          "frame_ms": {
+            "n": 228,
+            "p50": 436.7634588852525,
+            "p95": 1054.0946249384433,
+            "p99": 1131.9922080729157
+          },
+          "scene_ms": {
+            "n": 32,
+            "p50": 602.9595830477774,
+            "p95": 1451.5688340179622,
+            "p99": 1896.1259999778122
+          }
+        },
+        "counts": {
+          "frames": 1200,
+          "frames_without_matched_decision": 972,
+          "matched": 228,
+          "correct_ontime": 176,
+          "incorrect_ontime": 0,
+          "late": 52,
+          "incorrect_late": 0,
+          "unmatched": 0,
+          "unmatched_measured": 0,
+          "duplicate": 0,
+          "warmup_matched": 41,
+          "scene_ontime": 32,
+          "scene_late_correct": 0,
+          "scene_incorrect_only": 0,
+          "scene_missing": 0,
+          "scene_no_frame": 0,
+          "skipped_slots": 0
+        },
+        "scenes": 32,
+        "duration_s": 80.0,
+        "usable_per_second": 2.2,
+        "thresholds": {
+          "500": 0.0625,
+          "1000": 0.71875,
+          "2500": 1.0
+        },
+        "slow_steps": 48
+      }
+    },
+    {
+      "start": "start-04-rtx",
+      "mode": "main",
+      "seed": 1206,
+      "summary": {
+        "stats": {
+          "step_ms": {
+            "n": 258,
+            "p50": 151.8125948496163,
+            "p95": 689.843586878851,
+            "p99": 789.7889111191034
+          },
+          "frame_ms": {
+            "n": 258,
+            "p50": 396.5573329478502,
+            "p95": 940.7348339445889,
+            "p99": 1024.0545410197228
+          },
+          "scene_ms": {
+            "n": 32,
+            "p50": 549.648875137791,
+            "p95": 1257.3969159275293,
+            "p99": 1658.0516658723354
+          }
+        },
+        "counts": {
+          "frames": 1200,
+          "frames_without_matched_decision": 942,
+          "matched": 258,
+          "correct_ontime": 210,
+          "incorrect_ontime": 2,
+          "late": 46,
+          "incorrect_late": 0,
+          "unmatched": 0,
+          "unmatched_measured": 0,
+          "duplicate": 0,
+          "warmup_matched": 36,
+          "scene_ontime": 32,
+          "scene_late_correct": 0,
+          "scene_incorrect_only": 0,
+          "scene_missing": 0,
+          "scene_no_frame": 0,
+          "skipped_slots": 0
+        },
+        "scenes": 32,
+        "duration_s": 80.0,
+        "usable_per_second": 2.625,
+        "thresholds": {
+          "500": 0.21875,
+          "1000": 0.90625,
+          "2500": 1.0
+        },
+        "slow_steps": 39
+      }
+    },
+    {
+      "start": "start-04-rtx",
+      "mode": "fixed",
+      "seed": 1206,
+      "summary": {
+        "stats": {
+          "step_ms": {
+            "n": 228,
+            "p50": 167.7855879534036,
+            "p95": 723.9057500846684,
+            "p99": 801.1749561410397
+          },
+          "frame_ms": {
+            "n": 228,
+            "p50": 430.44795794412494,
+            "p95": 991.1904581822455,
+            "p99": 1090.0642920751125
+          },
+          "scene_ms": {
+            "n": 32,
+            "p50": 664.2045420594513,
+            "p95": 1586.2483750097454,
+            "p99": 1691.8048339430243
+          }
+        },
+        "counts": {
+          "frames": 1200,
+          "frames_without_matched_decision": 972,
+          "matched": 228,
+          "correct_ontime": 183,
+          "incorrect_ontime": 0,
+          "late": 45,
+          "incorrect_late": 0,
+          "unmatched": 0,
+          "unmatched_measured": 0,
+          "duplicate": 0,
+          "warmup_matched": 43,
+          "scene_ontime": 32,
+          "scene_late_correct": 0,
+          "scene_incorrect_only": 0,
+          "scene_missing": 0,
+          "scene_no_frame": 0,
+          "skipped_slots": 0
+        },
+        "scenes": 32,
+        "duration_s": 80.0,
+        "usable_per_second": 2.2875,
+        "thresholds": {
+          "500": 0.21875,
+          "1000": 0.65625,
+          "2500": 1.0
+        },
+        "slow_steps": 54
+      }
+    }
+  ]
+}

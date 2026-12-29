@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; font-src data:; script-src 'sha256-SCRIPT_HASH'; style-src 'sha256-STYLE_HASH'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#080807">
+<title>Checklist speed replay · SenseNova Decision 4B on Reactor Serve</title>
+<style>/*STYLE*/</style>
+</head>
+<body>
+<canvas id="backdrop" aria-hidden="true"></canvas>
+<header class="top">
+  <a href="https://reactor.inc"><img src="LOGO" width="1600" height="184" alt="Reactor"></a>
+  <a href="/">Back to demo</a>
+</header>
+<main>
+  <div class="intro">
+    <h1>Checklist speed replay</h1>
+    <p>The same pictures, sent to two GPUs. Each checklist appears when its first correct answer arrived.</p>
+  </div>
+  <div class="panel">
+    <div class="viewer">
+      <div class="stage">
+        <img id="frame" width="448" height="336" alt="">
+        <div id="benchmark-overlay" aria-hidden="true">
+          <div class="overlay-card" data-gpu="b">
+            <div class="overlay-heading"><span>B200</span><strong>…</strong></div>
+            <span class="overlay-result">Waiting</span>
+          </div>
+          <div class="overlay-card" data-gpu="r">
+            <div class="overlay-heading"><span>RTX PRO 6000</span><strong>…</strong></div>
+            <span class="overlay-result">Waiting</span>
+          </div>
+        </div>
+      </div>
+      <div class="transport" role="group" aria-label="Playback">
+        <input aria-label="Playback position in seconds" type="range" min="0" max="80" step="0.01" value="0" id="seek">
+        <button id="play">Play</button>
+        <button id="again">Replay picture</button>
+        <select id="seed" aria-label="Recorded run"></select>
+        <span id="elapsed"></span>
+      </div>
+    </div>
+    <div class="side">
+      <div>
+        <div class="line"><h2 id="label"></h2><span id="position"></span></div>
+        <div class="line"><span class="since">Time since the picture changed</span><span id="clock"></span></div>
+      </div>
+      <article id="b">
+        <div class="line"><h3>B200</h3><strong>…</strong></div>
+        <div class="wait"><progress max="2500" aria-label="B200 wait in milliseconds"></progress></div>
+        <output></output>
+      </article>
+      <article id="r">
+        <div class="line"><h3>RTX PRO 6000</h3><strong>…</strong></div>
+        <div class="wait"><progress max="2500" aria-label="RTX PRO 6000 wait in milliseconds"></progress></div>
+        <output></output>
+      </article>
+      <p class="note">Each bar stops at the first correct answer. The white mark is 500 ms.</p>
+    </div>
+  </div>
+  <section class="summary" aria-labelledby="summary-title">
+    <div class="words">
+      <h2 id="summary-title">All six runs</h2>
+      <p>We timed from the first frame sent of each new picture to the first correct answer received, so network time is included. Each picture stayed up for 2.5 seconds, so an answer within 500 ms left about two seconds to act on it.</p>
+      <p>The two GPUs were tested under different conditions, so the results aren’t directly comparable.</p>
+      <p class="note">Recorded December 23, 2026, with four drawn scenes and single-frame checks. It shows speed, not accuracy on real footage. The replay leaves out wrong answers and anything after the first correct one. It runs in your browser, with no camera or live GPU.</p>
+    </div>
+    <div class="board">
+      <table>
+        <thead><tr><td></td><th scope="col">B200</th><th scope="col">RTX PRO 6000</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Correct within 500 ms</th><td>189 of 192</td><td>41 of 192</td></tr>
+          <tr><th scope="row">Correct within 1 second</th><td>192 of 192</td><td>138 of 192</td></tr>
+          <tr><th scope="row">Correct before the next change</th><td>192 of 192</td><td>192 of 192</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <noscript>Turn on JavaScript to play the recording.</noscript>
+</main>
+<script>
+const {pictures,runs} = /*DATA*/;
+const byId = id => document.getElementById(id);
+const seed = byId('seed'), play = byId('play'), seek = byId('seek');
+const overlay = byId('benchmark-overlay');
+Object.keys(runs).forEach((key,index,all) => seed.add(new Option('Run ' + (index+1) + ' of ' + all.length,key)));
+const labels = {neither:'Empty table',mug:'Mug only',notebook:'Notebook only',both:'Mug and notebook'};
+let time = 0, origin, raf, playing = false;
+/*GRAIN*/
+const intro = document.querySelector('.intro');
+createGrain([
+  [byId('backdrop'), (wide,high) => ({
+    oval: [wide*.4, high*1.04, Math.max(wide*.74,400), high*.94], turn: .16, gain: .86,
+    words: [wide/2, intro.offsetTop + intro.offsetHeight/2, Math.min(wide*.5,440), intro.offsetHeight/2],
+  })],
+]);
+function render() {
+  const index = Math.min(31,Math.floor(time/2500));
+  const delta = time - index*2500;
+  const scene = runs[seed.value][index];
+  const state = scene.name.split('-')[0];
+  const frame = byId('frame');
+  if (frame.dataset.name !== scene.name || frame.dataset.index !== String(index)) {
+    frame.dataset.index = String(index);
+    frame.dataset.name = scene.name;
+    frame.src = pictures[scene.name];
+    frame.alt = byId('label').textContent = labels[state];
+    byId('position').textContent = 'Picture ' + (index+1) + ' of 32';
+  }
+  byId('clock').textContent = Math.floor(delta) + ' ms';
+  byId('elapsed').textContent = (time/1000).toFixed(1) + ' of 80 s';
+  seek.value = time/1000;
+  for (const key of ['b','r']) {
+    const row = byId(key), wait = scene[key], ready = delta >= wait;
+    row.querySelector('progress').value = Math.min(delta,wait);
+    const items = ['Mug','Notebook'].map(item => (state === 'both' || state === item.toLowerCase() ? '✓ ' : '− ') + item);
+    const message = ready ? items.join('   ') : 'Waiting for a correct answer';
+    const output = row.querySelector('output');
+    if (output.textContent !== message || row.dataset.wait !== String(wait)) {
+      row.dataset.wait = String(wait);
+      row.classList.toggle('is-ready',ready);
+      output.textContent = message;
+      output.setAttribute('aria-label',ready ? labels[state] : message);
+      const latency = ready ? Math.round(wait) + ' ms' : '…';
+      row.querySelector('strong').textContent = latency;
+      const card = overlay.querySelector('[data-gpu=' + key + ']');
+      card.classList.toggle('is-ready',ready);
+      card.querySelector('strong').textContent = latency;
+      card.querySelector('.overlay-result').textContent = ready ? items.join(' · ') : 'Waiting';
+    }
+  }
+}
+function pause() {
+  playing = false;
+  cancelAnimationFrame(raf);
+  play.textContent = time === 80000 ? 'Play again' : time ? 'Resume' : 'Play';
+}
+function tick() {
+  time = Math.min(80000,performance.now()-origin);
+  render();
+  if (time === 80000) pause();
+  else raf = requestAnimationFrame(tick);
+}
+function start() {
+  cancelAnimationFrame(raf);
+  if (time === 80000) time = 0;
+  playing = true;
+  play.textContent = 'Pause';
+  origin = performance.now()-time;
+  tick();
+}
+play.onclick = () => playing ? pause() : start();
+byId('again').onclick = () => { time = Math.min(31,Math.floor(time/2500))*2500; start(); };
+seed.onchange = () => { time = 0; pause(); render(); };
+seek.oninput = () => { time = Number(seek.value)*1000; pause(); render(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+render();
+</script>
+</body>
+</html>
