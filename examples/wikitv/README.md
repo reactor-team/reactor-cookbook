@@ -219,7 +219,7 @@ name your site (Wikimedia asks every client to identify itself), and
 | `AI` | `wrangler.jsonc` | The binding to Cloudflare AI Gateway and Workers AI. |
 | `EPISODES` | `wrangler.jsonc` | A Workers KV store that keeps each planned episode for a week (its plan, script edit and shots), so the next viewer of the same article and show style starts without a language-model call. `npm run deploy` creates it the first time. |
 | `TOKEN_LIMIT` | `wrangler.jsonc` | Allows 6 session tokens per visitor per minute. |
-| `ACCESS` | `src/shared/config.ts` | Free episodes a visitor gets a day on your Reactor account (5), an address gets (100) and signing in with Reactor adds (10), how the TV waits when no GPU is free, and how long pages say the site is busy. See [Busy GPUs and free episodes](#busy-gpus-and-free-episodes). |
+| `ACCESS` | `src/shared/config.ts` | Free episodes a visitor gets a day on your Reactor account (5), an address gets (100) and signing in with Reactor adds (10), how the TV waits when no GPU is free, how long pages say the site is busy, and the longest a free video session may stay open (10 minutes, or 60 for a signed-in visitor). See [Busy GPUs and free episodes](#busy-gpus-and-free-episodes). |
 | `FREE_EPISODES` | optional var | Overrides `ACCESS.freeEpisodes`: `0` for no limit. Local dev has no limit unless `.dev.vars` sets it. |
 | `API_LIMIT` | `wrangler.jsonc` | Allows 90 calls per visitor per minute to the routes that run a language model (plan, script, director, face). An episode makes about 25. |
 | `AI_GATEWAY_ID` | optional var | A named gateway. Default: the account's `default` gateway. |
@@ -275,6 +275,14 @@ who is allowed to start an episode. `src/worker/capacity.ts` is about what
 happens next: a viewer who is allowed in asks Reactor for a session, and there
 either is a GPU free or there is not. Neither changes the other: a busy hour
 does not give an episode back, and the count says nothing about the GPUs.
+
+**How long a free session lasts.** Reactor closes a video session on your account
+after 10 minutes (`ACCESS.freeSessionMinutes`), or after 60
+(`ACCESS.signedInSessionMinutes`) for a visitor who is signed in with Reactor, even
+if the page is still open. Without this limit, a tab left on Pause would keep its
+GPUs, at your cost, for hours. A viewer who is still watching loses the signal and
+can start again from the article. A visitor on their own key pays for their
+sessions, so the app sets no limit on them.
 
 **When no GPU is free.** Reactor answers a new session with `429` when the
 model has no capacity, or when your account is at its limit of sessions at once

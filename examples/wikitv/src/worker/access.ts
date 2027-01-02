@@ -46,14 +46,17 @@ function ownKey(req: Request): string | null {
   return value && KEY_SHAPE.test(value) ? value : null;
 }
 
-/** Ask Reactor for a token that opens one Pika H3 Flex session and lasts `seconds`. */
-function mint(key: string, seconds: number): Promise<Response> {
+/**
+ * Ask Reactor for a token that opens one Pika H3 Flex session and lasts `seconds`. An open session
+ * outlives its token, so it can have its own limit: Reactor closes it after `sessionMinutes`.
+ */
+function mint(key: string, seconds: number, sessionMinutes?: number): Promise<Response> {
   return fetch("https://api.reactor.inc/tokens", {
     method: "POST",
     headers: { "Reactor-API-Key": key, "Content-Type": "application/json" },
     body: JSON.stringify({
       expires_after: seconds,
-      authorization_details: [{ type: "session", resources: { models: { match: [MODEL_NAME] } }, constraints: { max_sessions: 1 } }],
+      authorization_details: [{ type: "session", resources: { models: { match: [MODEL_NAME] } }, constraints: { max_sessions: 1, ...(sessionMinutes && { max_session_duration_seconds: sessionMinutes * 60 }) } }],
     }),
   });
 }
@@ -219,7 +222,9 @@ export async function token(req: Request, env: Env, ctx: ExecutionContext): Prom
         : "Today's free episodes for your network are used up.";
     return refuse(t.signIn ? "signin" : "limit", why, 403, { tries: { left: 0, of: t.of } });
   }
-  const res = await mint(key, 30 * 60);
+  // Only sessions on the site's account are cut short: a visitor on their own key pays for theirs.
+  const minutes = mine ? undefined : (await signedIn(req, env)) ? ACCESS.signedInSessionMinutes : ACCESS.freeSessionMinutes;
+  const res = await mint(key, 30 * 60, minutes);
   if (res.status === 429) {
     // Reactor is turning tokens away. No token, so no episode is counted.
     markBusy(env, ctx);

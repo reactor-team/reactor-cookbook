@@ -89,6 +89,14 @@ export const ACCESS = {
   /** A GPU usually comes in a few seconds. After this many the TV says it is waiting for one, and after `giveUpSeconds` it gives up. */
   slowSeconds: 20,
   giveUpSeconds: 90,
+  /**
+   * The longest a free video session (one on your account) may stay open, in minutes. Reactor closes it
+   * then, whatever the page is doing: a tab left open on Pause would otherwise hold its GPUs, at your
+   * cost, for hours. Someone still watching loses the signal and can start again. A visitor who is signed
+   * in with Reactor gets `signedInSessionMinutes`; one on their own key pays for it, and has no limit here.
+   */
+  freeSessionMinutes: 10,
+  signedInSessionMinutes: 60,
   /** How long a visitor's own Reactor key is kept in their browser. */
   keyDays: 90,
 } as const;

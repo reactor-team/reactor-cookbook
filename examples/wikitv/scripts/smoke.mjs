@@ -296,6 +296,8 @@ if (models) await check("session token (REACTOR_API_KEY)", async () => {
   for (const g of grants) {
     expect(JSON.stringify(g.resources?.models?.match) === JSON.stringify(["reactor/pika-h3-flex"]), `the token opens ${JSON.stringify(g.resources?.models?.match)}`);
     expect(g.constraints?.max_sessions === 1, `the token allows ${g.constraints?.max_sessions} sessions`);
+    const cap = g.constraints?.max_session_duration_seconds;
+    expect(cap > 0 && cap <= 3600, `the session's time limit is ${cap ?? "missing"}`);
   }
   return `expires in ${minutes.toFixed(0)} min`;
 });
